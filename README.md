@@ -2,7 +2,6 @@
 <img width="300" height="90" alt="OpenIFS logo" src="docs/img/openifs-logo.png" />
 </p>
 
-
 # ECMWF OpenIFS
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -50,7 +49,7 @@ The minimum software packages required to run OpenIFS on Linux (and UNIX-like op
 
 ## Installing and Building OpenIFS
 
-> Note: It is recommended to build and install OpenIFS only from **supported release** branches rather than from unsupported branches or the main branch.
+> Note: We recommend building and installing OpenIFS from a **supported release** branch, rather than from an unsupported branch or the main branch. See [OpenIFS branch naming convention](docs/openifs_branch_naming_convention.md) for details.  
 
 ### Clone OpenIFS
 
