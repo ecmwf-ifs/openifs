@@ -2,7 +2,7 @@
 
 ## Overview
 
-OpenIFS 49r1 is based on ECMWF IFS Cycle 49r1 and updates the forecast model, input data, build system and test environment relative to OpenIFS 48r1.1.
+OpenIFS 49r1 is based on ECMWF IFS Cycle 49r1, which was operational from 12 November 2024 until it was superseded by Cycle 50r1 on 12 May 2026, and updates the forecast model, input data, build system, and test environment relative to OpenIFS 48r1.1.
 
 OpenIFS contains the forecast-model components of IFS Cycle 49r1. Not all capabilities described in the IFS documentation are included in OpenIFS; in particular, data assimilation and operational production systems are outside its scope.
 
@@ -166,6 +166,12 @@ Users migrating existing experiments should therefore perform experiment-specifi
 Some Cycle 49r1 changes affect optional or specialised code paths that are not exercised by the standard OpenIFS test configurations. Users developing against these interfaces should perform appropriate targeted testing.
 
 These release notes focus on changes relevant to OpenIFS users and do not document every change in the underlying IFS Cycle 49r1 source.
+
+## Provenance
+
+OpenIFS 49r1 is extracted directly from ECMWF IFS Cycle 49r1, which was operational from 12 November 2024 to 12 May 2026, using the openifs-create workflow.
+
+The OpenIFS 49r1 source is based on the ECMWF IFS commit from 6 May 2026, commit 94fdf33d62. The corresponding IFS source repository and the openifs-create workflow are not publicly accessible.
 
 ## References
 
