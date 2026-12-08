@@ -90,9 +90,6 @@ SAVE
 !     L_SCREEN_LEVEL_OBSOP    L Use the new (SPPCF) obs operators for surface variables
 !     LPILOTLEVCALC           L Use for height pressure attribution FG instead of standard atmosphere
 !     R4DLAPSET2              R Lapse rate used in 4DVar for T2m
-!     L_EXTRACT_RH2M          L Set RH2m and Q2m (for DRIBU)
-!     L_OVERRIDE_RH2M         L Override reported RH2m with the computed value
-!     L_APPLY_TD_GT_T_CHECK   L Reject RH when Td > T
 !     LUSE_PSBIAS             L Apply SYNOP surface pressure bias correction
 !*
 
@@ -148,9 +145,7 @@ LOGICAL :: LBUFRTPLR
 LOGICAL :: L_SCREEN_LEVEL_OBSOP
 LOGICAL :: LPILOTLEVCALC
 LOGICAL :: LREDMO
-LOGICAL :: L_EXTRACT_RH2M
-LOGICAL :: L_OVERRIDE_RH2M
-LOGICAL :: L_APPLY_TD_GT_T_CHECK
+LOGICAL :: LTHINN  
 LOGICAL :: LUSE_PSBIAS
 !*
 INTEGER(KIND=JPIM) :: NSCATT_THIN
@@ -170,6 +165,7 @@ REAL(KIND=JPRB) :: RCOEFOCO2CO2
 REAL(KIND=JPRB) :: RCOEFIASICH4
 REAL(KIND=JPRB) :: RCOEFSCIACH4
 REAL(KIND=JPRB) :: RCOEFTANSOCH4
+REAL(KIND=JPRB) :: RCOEFS5PCH4
 !Coef to modify SO2 obs errors
 REAL(KIND=JPRB) :: RCOEFS5PSO2
 !Coef to modify CO obs errors

@@ -28,7 +28,7 @@ ecbuild_add_library(TARGET climfield.${PREC}
   SOURCES_GLOB climfield/src/[A-Z]*.cpp
                climfield/src/[A-Z]*.h
   OBJECTS climfield_filter2d # for filter_latlon, filter_orog
-  PUBLIC_INCLUDES $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/climfield/src>
+  PUBLIC_INCLUDES 
   PRIVATE_INCLUDES ${ECCODES_INCLUDE_DIRS} ${TIFF_INCLUDE_DIRS} ${ECREGRID_INCLUDE_DIRS}
   LIBS ifsaux.${PREC} ${ECCODES_LIBRARIES} ${TIFF_LIBRARIES} ${ECREGRID_LIBRARIES})
 

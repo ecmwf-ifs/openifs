@@ -1,0 +1,62 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+SUBROUTINE CPEULDYN_OTHERGFL (YDGEOMETRY, KST, KPROF, PDT, PRDELP, PT_EVEL, YDVARS)
+
+!**** *CPEULDYN_OTHERGFL*
+
+!     Author.
+!     -------
+!      Florian Suzat *METEO-FRANCE*
+!      Original : 28-11-2022
+
+USE PARKIND1, ONLY : JPIM, JPRB
+USE YOMHOOK, ONLY : DR_HOOK, LHOOK, JPHOOK
+
+USE GEOMETRY_MOD       , ONLY : GEOMETRY
+USE FIELD_VARIABLES_MOD, ONLY : FIELD_VARIABLES
+
+
+
+IMPLICIT NONE
+
+TYPE(GEOMETRY)            ,INTENT(IN)     :: YDGEOMETRY
+INTEGER(KIND=JPIM)        ,INTENT(IN)     :: KST
+INTEGER(KIND=JPIM)        ,INTENT(IN)     :: KPROF
+REAL(KIND=JPRB)           ,INTENT(IN)     :: PDT
+REAL(KIND=JPRB)           ,INTENT(IN)     :: PRDELP(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
+REAL(KIND=JPRB)           ,INTENT(IN)     :: PT_EVEL(YDGEOMETRY%YRDIM%NPROMA,0:YDGEOMETRY%YRDIMV%NFLEVG)
+TYPE(FIELD_VARIABLES)     ,INTENT(INOUT)  :: YDVARS
+
+INTEGER (KIND=JPIM) :: JLEV, JGFL, JROF
+REAL (KIND=JPIM) :: ZED
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('CPEULDYN_OTHERGFL',0,ZHOOK_HANDLE)
+
+DO JGFL = 1, SIZE (YDVARS%GFL_PTR)
+  IF (YDVARS%GFL_PTR (JGFL)%YCOMP%LADV) THEN
+    IF (YDVARS%GFL_PTR (JGFL)%YCOMP%CNAME /= 'Q') THEN
+      DO JLEV=1,YDGEOMETRY%YRDIMV%NFLEVG
+        DO JROF=KST,KPROF
+          ZED = PDT* PRDELP(JROF,YDGEOMETRY%YRDIMV%NFLEVG)* PT_EVEL(JROF,YDGEOMETRY%YRDIMV%NFLEVG)
+          YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV) = &
+           & YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV) +&
+           & ZED*YDVARS%GFL_PTR (JGFL)%T0 (JROF,JLEV)
+        ENDDO
+      ENDDO
+    ENDIF
+  ENDIF
+ENDDO
+
+IF (LHOOK) CALL DR_HOOK('CPEULDYN_OTHERGFL',1,ZHOOK_HANDLE)
+END SUBROUTINE CPEULDYN_OTHERGFL

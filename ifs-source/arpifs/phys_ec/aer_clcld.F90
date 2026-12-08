@@ -399,7 +399,7 @@ IF (LAERLIQAUTOLSP.OR.LAERLIQCOLL) THEN
 ! note - for the moment organic is combined with sulphate...
 
 !     N cm**-3
-      PCCN(JL,JK)=10.0_JPRB**(2.41+&
+      PCCN(JL,JK)=10.0_JPRB**(2.41_JPRB+&
 ! CCNSU factor average for sulphate 0.50 and organic 0.15
                     & RCCNSU*LOG10(MAX(ZMAER(JL,JK,JAERSU),ZEPSEC)) +&
                     & RCCNSS*LOG10(MAX(ZMAER(JL,JK,JAERSS),ZEPSEC)) )

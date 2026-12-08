@@ -1,0 +1,230 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def siskapi (gp, openmp)
+#:if gp
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SISKAPI${suff}$(YDCST, YDGEOMETRY, YDDYN, YDDYNA, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& PIN, POUT)
+
+!**** *SISKAPI${suff}$* - Semi-implicit scheme: compute Sstar_kap**-1 X
+
+!     Purpose.
+!     --------
+!           Semi-implicit scheme: compute Sstar_kap**-1 X
+!           This routine is called in the linear system of NHQE model
+
+!           Sstar_kap**-1 Z_l = [I - [ ((Cpd/Rd)-1)/Tstar ] tau]**-1 Z_l
+
+!           For VFD we invert a triangular matrix.
+
+!**   Interface.
+!     ----------
+!        *CALL* *SISKAPI${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        * INPUT:
+!          YDGEOMETRY    : structure containing geometry
+!          YDDYN         : structure containing dynamics
+#:if gp
+!          KLON : TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!                 (PIN,POUT)
+!          KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                  AND PROCESSED
+!          KDIA : FIRST COLUMN PROCESSED 
+!          KFDIA: LAST COLUMN PROCESSED      
+#:else
+!          KSPEC :TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!                 (PIN,POUT), AND PROCESSED
+!          KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                 AND PROCESSED
+#:endif
+!
+!
+!          PIN   : INPUT ARRAY                                              (IN)
+!
+!        * OUPUT:
+!          POUT  : OUPUT ARRAY                                              (OUT)
+!
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.
+!     ----------
+
+!     Reference.
+!     ----------
+!        ECMWF Research Department documentation of the IFS
+!        Documentation (IDSI)
+
+!     Author.
+!     -------
+!      K. Yessad (METEO-FRANCE/CNRM/GMAP)
+!      Original : march 2017
+
+!     Modifications.
+!     --------------
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+USE YOMDYNA      , ONLY : TDYNA
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+TYPE(TDYNA)       ,INTENT(IN)    :: YDDYNA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
+#:endif
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PIN(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: POUT(${dims[0]}$,${dims[1]}$)
+
+!     ------------------------------------------------------------------
+
+#:def zsum (i, j)
+#:if gp
+#:set z = "ZSUM(" + i + ", " + j + ")"
+#:else
+#:set z = "ZSUM(" + j + ", " + i + ")"
+#:endif
+$:z
+#:enddef
+
+#:if gp
+REAL(KIND=JPRB) :: ZSUM(${dimp}$,0:KLEV)
+#:else
+REAL(KIND=JPRB) :: ZSUM(0:KLEV,${dimp}$) 
+#:endif
+REAL(KIND=JPRB) :: ZFACC(KLEV,2)
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+REAL(KIND=JPHOOK)  :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+
+!     ------------------------------------------------------------------
+IF (LHOOK) CALL DR_HOOK('SISKAPI${suff}$',0,ZHOOK_HANDLE)
+!     ------------------------------------------------------------------
+
+IF (YDGEOMETRY%YRVERT_GEOM%YRCVER%LVERTFE .AND. .NOT.YDDYNA%LNHQE_SOLVER_QE) THEN
+ 
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO ${inds[1]}$=1,${dims[1]}$
+#:if gp
+    DO ${inds[0]}$=KIDIA,KFDIA
+#:else
+    DO ${inds[0]}$=1,${dims[0]}$
+#:endif
+      POUT(${inds[0]}$,${inds[1]}$)=PIN(${inds[0]}$,${inds[1]}$)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+ELSE
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO JLEV=1,KLEV
+    ZFACC(JLEV,1)=1.0_JPRB/(1.0_JPRB+(YDCST%RKAPPA-1.0_JPRB)*YDDYN%SIALPH_NH(JLEV))
+    ZFACC(JLEV,2)=(YDCST%RKAPPA-1.0_JPRB)*YDDYN%SILNPR_NH(JLEV)/YDDYN%SIDELP_NH(JLEV)
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+#:set z = zsum (":", "0")
+  ${z}$=0.0_JPRB
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO ${inds[1]}$=1,${dims[1]}$
+#:if gp
+    DO ${inds[0]}$=KIDIA,KFDIA
+#:else
+    DO ${inds[0]}$=1,${dims[0]}$
+#:endif
+#:set z0 = zsum (indp, "JLEV")
+#:set z1 = zsum (indp, "JLEV-1")
+      POUT(${inds[0]}$,${inds[1]}$)=ZFACC(JLEV,1)*(PIN(${inds[0]}$,${inds[1]}$)-ZFACC(JLEV,2)*${z1}$)
+      ${z0}$=${z1}$+YDDYN%SIDELP_NH(JLEV)*POUT(${inds[0]}$,${inds[1]}$)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+ENDIF 
+
+!      -----------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('SISKAPI${suff}$',1,ZHOOK_HANDLE)
+END SUBROUTINE SISKAPI${suff}$
+#:enddef
+
+!!======================================================================
+
+MODULE SISKAPI_MOD
+CONTAINS
+
+!! siskap_gp.fypp
+$:siskapi (gp=True, openmp=False)
+
+!! siskapi_sp_openmp.fypp
+$:siskapi (gp=False, openmp=True)
+
+!! siskapi_gp_openmp.fypp
+$:siskapi (gp=True, openmp=True)
+
+END MODULE SISKAPI_MOD

@@ -1,11 +1,24 @@
-
 ! (C) Copyright 1989- ECMWF.
-!
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE SRFWNG_MOD
+CONTAINS
+SUBROUTINE SRFWNG(KIDIA,KFDIA,KLEVS,KCWS,PTMST,KSOTY,&
+ & PWL,PWLMX,PWSA,&
+ & YDSOIL,&
+ & PROS,PROD,PWFSD,&
+ & LDLAND,PDHWLS)  
+ 
+USE PARKIND1  , ONLY : JPIM, JPRB
+USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_THF   , ONLY : RHOH2O
+USE YOS_SOIL  , ONLY : TSOIL
+USE YOMSURF_SSDP_MOD
 
 !**** *SRFWNG* -  COMPUTES CORRECTIONS TO AVOID NEGATIVE SOIL MOISTURE.
 
@@ -75,83 +88,6 @@
 !     I. Ayan-Miguez (BSC) Sep 2023 Added PSSDP3 object for spatially distributed parameters
 !     ------------------------------------------------------------------
 
-MODULE SRFWNG_MOD
-CONTAINS
-SUBROUTINE SRFWNG(KIDIA,KFDIA,KLEVS,PTMST,KSOTY,&
- & PWL,PWLMX,PWSA,&
- & YDSOIL,&
- & PROS,PROD,PWFSD,&
- & LDLAND,PDHWLS)  
- 
-USE PARKIND1  , ONLY : JPIM, JPRB
-USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_THF   , ONLY : RHOH2O
-USE YOS_SOIL  , ONLY : TSOIL
-
-!**** *SRFWNG* -  COMPUTES CORRECTIONS TO AVOID NEGATIVE SOIL MOISTURE.
-
-!     PURPOSE.
-!     --------
-!          THIS ROUTINE COMPUTES CORRECTIONS IN THE SOIL MOISTURE OF
-!     THE SKIN, SURFACE AND DEEP RESERVOIR AND RUN-OFF TO AVOID NEGATIVE
-!     SOIL MOISTURE VALUES.
-
-!**   INTERFACE.
-!     ----------
-!          *SRFWNG* IS CALLED FROM *SURF*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLEVS*      NUMBER OF SOIL LAYERS
-!    *KSOTY*      SOIL TYPE                                     (1-7)
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP FOR THE PHYSICS                       S
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LDLAND*     LAND/SEA MASK (TRUE/FALSE)
-
-!     INPUT PARAMETERS AT T-1 (ACCUMULATED,REAL):
-
-!     INPUT/OUTPUT PARAMETERS AT T+1 (UNFILTERED,REAL):
-!    *PWL*        SKIN RESERVOIR WATER CONTENT                   kg/m**2
-!    *PWLMX*      MAXIMUM SKIN RESERVOIR CONTENT                 kg/m**2
-!    *PWSA*       SOIL MOISTURE                                M**3/M**3
-
-!     INPUT/OUTPUT PARAMETERS (REAL):
-!    *PROS*       RUN-OFF FOR THE SURFACE LAYER                 kg/m**2
-!    *PROD*       RUN-OFF FOR DEEPER LAYERS (EXCEPT DRAINAGE)   kg/m**2
-!    *PWFSD*      WATER FLUX BETWEEN SURFACE AND DEEP LAYER     kg/m**2/s
-
-!     OUTPUT PARAMETERS (DIAGNOSTIC):
-!    *PDHWLS*     Diagnostic array for soil water (see module yomcdh)
-
-!     METHOD.
-!     -------
-!          STRAIGHTFORWARD ONCE THE DEFINITION OF THE CONSTANTS IS
-!     UNDERSTOOD. FOR THIS REFER TO DOCUMENTATION.
-
-!     EXTERNALS.
-!     ----------
-!          NONE.
-
-!     REFERENCE.
-!     ----------
-!          SEE SOIL PROCESSES' PART OF THE MODEL'S DOCUMENTATION FOR
-!     DETAILS ABOUT THE MATHEMATICS OF THIS ROUTINE.
-
-!     Original    P.VITERBO      E.C.M.W.F.     16/01/89
-!     Modified    P.VITERBO    99-03-26     Tiling of the land surface
-!     Modified    J.F. Estrade *ECMWF* 03-10-01 move in surf vob
-!     P. Viterbo    24-05-2004      Change surface units
-!     G. Balsamo    03-07-2006      Add soil type
-!     G. Balsamo    18-08-2015      Rewritten for soil multi-layer 
-!     ------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments
@@ -159,6 +95,7 @@ IMPLICIT NONE
 INTEGER(KIND=JPIM), INTENT(IN)   :: KIDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KFDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLEVS
+INTEGER(KIND=JPIM), INTENT(IN)   :: KCWS
 INTEGER(KIND=JPIM), INTENT(IN)   :: KSOTY(:)
 
 REAL(KIND=JPRB),    INTENT(IN)   :: PTMST
@@ -178,6 +115,7 @@ REAL(KIND=JPRB),    INTENT(OUT)  :: PROD(:)
 !                 ----------- -- ----- ----------
 
 INTEGER(KIND=JPIM) :: JL, JK, JS
+INTEGER(KIND=JPIM) :: KLEVS_WB,ILEVM1_WB
 
 REAL(KIND=JPRB) :: ZDI(KLEVS), ZIDI(KLEVS), ZRRRI(KLEVS)
 REAL(KIND=JPRB) :: ZDWD, ZDZWL,ZWSAT,ZTMST,ZHOH2O
@@ -201,6 +139,14 @@ DO JK=1,KLEVS
   ZIDI(JK)= 1.0_JPRB/RDAW(JK)
 ENDDO
 
+IF (KCWS .gt. 0_JPIM) THEN
+  KLEVS_WB=KLEVS-KCWS
+  ILEVM1_WB=KLEVS_WB-1
+ELSE
+  KLEVS_WB=KLEVS
+  ILEVM1_WB=KLEVS-1
+ENDIF
+
 !     ------------------------------------------------------------------
 !*         2. WATER CORRECTIONS AND VEGETATION RATIO UPDATE.
 !             ----- ----------- --- ---------- ----- -------
@@ -216,7 +162,7 @@ DO JL=KIDIA,KFDIA
     ENDIF
     PROD(JL) = 0._JPRB ! initialize sub-surface runoff to zero 
 !          LIMIT PW1,...,PW(n)       0. < PWD < WSAT
-    DO JK=1,KLEVS
+    DO JK=1,KLEVS_WB
       IF ( JK == 1_JPIM ) THEN
 !          LIMIT PWL        PWL < ZWLMX
         ZDZWL=MAX(0.0_JPRB,PWL(JL)-PWLMX(JL))
@@ -226,7 +172,7 @@ DO JL=KIDIA,KFDIA
 !          LIMIT PW(i)       0. < PW(i) < WSAT
       ZDWD=MIN(PWSA(JL,JK),0.0_JPRB)
       PWSA(JL,JK)=PWSA(JL,JK)-ZDWD
-      IF (JK < KLEVS) THEN
+      IF (JK < KLEVS_WB) THEN
 !          ACCOUNT for water correction on next level
         PWSA(JL,JK+1)=PWSA(JL,JK+1)+ZDWD*ZDI(JK)*ZIDI(JK+1)
       ENDIF
@@ -246,7 +192,7 @@ DO JL=KIDIA,KFDIA
       IF (SIZE(PDHWLS) > 0) THEN
 !      (negative values mean water lost by the layer)
         PDHWLS(JL,JK,6)=PDHWLS(JL,JK,6)-(RHOH2O*ZTMST)*ZDI(JK)*(ZDWD+ZRRRI(JK))
-        IF (JK < KLEVS) THEN
+        IF (JK < KLEVS_WB) THEN
           PDHWLS(JL,JK+1,6)=PDHWLS(JL,JK+1,6)+(RHOH2O*ZTMST)*ZDI(JK)*(ZDWD)
         ENDIF
       ENDIF

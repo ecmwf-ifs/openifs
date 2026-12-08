@@ -17,6 +17,7 @@ IMPLICIT NONE
 
 SAVE
 
+TYPE TCAPE
 !*
 !     ------------------------------------------------------------------
 
@@ -60,4 +61,9 @@ REAL(KIND=JPRB) :: GCINMAX ! Maximum value of CIN, to avoid compacting problems.
 LOGICAL :: LADAE ! activates ADAptative Entrainment. Uniform entrainment if .false..
 LOGICAL :: LMCAPEA ! activates Tiedtke-Bechtold Model-CAPE Algorithm to be that of CUASCN rather than CUBASEN.
 !     ------------------------------------------------------------------
+
+END TYPE
+
+TYPE (TCAPE), TARGET :: YRCAPE
+
 END MODULE YOMCAPE

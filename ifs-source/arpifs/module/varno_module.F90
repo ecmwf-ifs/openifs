@@ -88,7 +88,8 @@ type odb_varno
    integer(kind=jpim) :: cpt                                  = 130 !    characteristic of pressure tendency (used in synoptic maps)   
    integer(kind=jpim) :: tsts                                 = 12  !    sea water temperature (used in synoptic maps)   
    integer(kind=jpim) :: refl                                 = 192 !    radar reflectivity  
-   integer(kind=jpim) :: apdss                                = 128 !    atmospheric path delay in satellite signal   
+   integer(kind=jpim) :: apdss                                = 128 !    zenith total delay of GNSS signal
+   integer(kind=jpim) :: slantTotalDelay                      = 129 !    slant total delay of GNSS signal (satellite <-> station)   
    integer(kind=jpim) :: bend_angle                           = 162 !    radio occultation bending angle   
    integer(kind=jpim) :: los                                  = 187 !    horizontal line-of-sight wind component     
    integer(kind=jpim) :: aerod                                = 174 !    aerosol optical depth at 0.55 microns  
@@ -99,6 +100,7 @@ type odb_varno
    integer(kind=jpim) :: chem4                                = 184 !    chem4: hcho   
    integer(kind=jpim) :: chem5                                = 185 !    chem5: go3   
    integer(kind=jpim) :: chem6                                = 284 !    chem6: so2volc
+   integer(kind=jpim) :: chem7                                = 289 !    chem7: h2o
    integer(kind=jpim) :: cod                                  = 175 !    cloud optical depth   
    integer(kind=jpim) :: rao                                  = 176 !    Ratio of fine mode to total aerosol optical depth at 0.55 microns   
    integer(kind=jpim) :: od                                   = 177 !    optical depth   
@@ -133,10 +135,13 @@ type odb_varno
    integer(kind=jpim) :: lidar_rayleigh_backscatter           = 252 !  lidar cloud extinction
    integer(kind=jpim) :: cloud_doppler_velocity               = 251 !  cloud radar reflectivity
    integer(kind=jpim) :: pmsl                                 = 108 !  Mean sea-level pressure (Pa)
+   integer(kind=jpim) :: visible_spectral_reflectance         = 240 !  Visible spectral reflectance
    integer(kind=jpim) :: liatbk                               = 280 !    lidar attenuated backscatter
+   integer(kind=jpim) :: tot_lightning_flash_dens             = 196 !  log(log(total lightning flash density [flashes/km2/day] + epsilon))  
+   integer(kind=jpim) :: cg_lightning_flash_dens              = 197 !  log(log(cloud-to-ground lightning flash density [flashes/km2/day] + epsilon))   
 end type
 type(odb_varno)    :: varno
 
-INTEGER(KIND=JPIM), PARAMETER :: NVNUMAX = 284
+INTEGER(KIND=JPIM), PARAMETER :: NVNUMAX = 289
 
 end module varno_module

@@ -24,7 +24,7 @@ MODULE GOM2D_SUPPORT
 ! Niels Bormann, 5 August 2020
 
 USE PARKIND1   , ONLY : JPIM, JPRB
-USE YOMCOCTP , ONLY : NGTHRB, NSSMI, NGPSRO, NSTRESAT, NSMOS
+USE YOMCOCTP , ONLY : NGTHRB, NSSMI, NGPSRO, NSTRESAT, NSMOS, NGNSS
 USE RTTOV_CONST , ONLY : INST_ID_AMSUA, INST_ID_ATMS, INST_ID_MHS,INST_ID_AMSUB, &
                        & INST_ID_MWHS2, INST_ID_MWTS3, INST_ID_TROPICS, &
                        & INST_ID_MWS, INST_ID_AWS
@@ -60,7 +60,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('GOM2D_SUPPORT:GET_2DGOM_TREATMENT',0,ZHOOK_HANDLE)
 
-IF(KCDTYPE == NGTHRB)THEN
+IF(KCDTYPE == NGTHRB .OR. KCDTYPE == NGNSS)THEN
   ! Slant-path treatment for all radiances going through the clear-sky route.
   GET_2DGOM_TREATMENT = JP_TREAT_2DGOM_SLANT_PATH
 
@@ -116,6 +116,7 @@ SUBROUTINE LIMB_PLANE(PLAT,PLON,PAZIM1,KPROF,LDCENTRED,PLAT_2D,PLON_2D,KERROR)
 ! Modifications
 ! -------------
 !  1-Feb-2016 Niels Bormann     Non-centred points for slant-path calculations
+!  3-Sep-2025 Sean Healy        Fix rounding error before inverse sin call
 !-------------------------------------------------------------
 
 USE YOMLIMB   ,ONLY : DTHETA, INUM_TRAJ
@@ -185,7 +186,9 @@ IF(PAZIM1 /= RMDI) THEN
      ZTHETA(I) = REAL(I-IMID)*ZDTHETA_USE  ! dtheta in radians
   ENDDO   
 
-  IF ( ABS(PLAT) /= 0.5_JPRB*RPI ) THEN
+  IF ( ABS(ABS(PLAT) - 0.5_JPRB*RPI) > 1.0E2_JPRB*SPACING(PLAT)) THEN
+
+! not at a pole
 
     ZAZIM = PAZIM1
     IF (PAZIM1 > RPI ) ZAZIM =  PAZIM1 - 2.0_JPRB*RPI  
@@ -203,10 +206,18 @@ IF(PAZIM1 /= RMDI) THEN
 
       ZSIN_PLAT_2D = ZSIN_THETA * ZCOS_PAZIM * ZCOS_PLAT + ZSIN_PLAT * ZCOS_THETA
 
+! limit before inverse sin so not exceeding 1.0
+
+      
+      ZSIN_PLAT_2D = SIGN(MIN(ABS(ZSIN_PLAT_2D),1.0_JPRB),ZSIN_PLAT_2D)
+
       ZRPLAT = ASIN(ZSIN_PLAT_2D)
 
-      IF( ABS(ZRPLAT) == RPI/2.0_jprb ) THEN
-        ZCOS_DELTA = 1.0_JPRB
+ 
+!!     IF( ABS(ZRPLAT) == RPI/2.0_jprb ) THEN
+
+      IF( ABS(ABS(ZRPLAT) - RPI/2.0_jprb) < 1.0E2_JPRB*SPACING(ZRPLAT) ) THEN  ! abit more robust
+       ZCOS_DELTA = 1.0_JPRB
       ELSE
         ZCOS_DELTA = ( ZCOS_THETA - ZSIN_PLAT * ZSIN_PLAT_2D ) / ( ZCOS_PLAT * COS(ZRPLAT) )
         IF( ZCOS_DELTA > 1.0_JPRB)  ZCOS_DELTA = 1.0_JPRB

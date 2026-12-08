@@ -49,16 +49,20 @@ SUBROUTINE SUECOZO (PYTIME,YDEOZOC)
 
 !          NONE.
 
+!     MODIFICATIONS.
+!     --------------
+!     2022-08-18 J.M. Piriou: for some variables, double precision JPRD required for simple precision runs.
+
 !     ------------------------------------------------------------------
 
-USE PARKIND1 , ONLY : JPIM     ,JPRB
+USE PARKIND1  ,ONLY : JPIM     ,JPRB, JPRD
 USE YOMHOOK  , ONLY : LHOOK,   DR_HOOK, JPHOOK
 
 USE YOEOZOC  , ONLY : TEOZOC
 
 IMPLICIT NONE
 
-REAL(KIND=JPRB), INTENT(IN)    :: PYTIME 
+REAL(KIND=JPRD), INTENT(IN)    :: PYTIME 
 TYPE(TEOZOC)   , INTENT(INOUT) :: YDEOZOC
 !     ------------------------------------------------------------------
 
@@ -201,7 +205,11 @@ REAL(KIND=JPRB) ,DIMENSION(15) :: ZOZHS4=(/&
 
 INTEGER(KIND=JPIM) :: JMN
 
-REAL(KIND=JPRB) :: ZC1YT, ZC2YT, ZS1YT, ZS2YT, ZYTIME
+REAL(KIND=JPRB) :: ZC1YT, ZC2YT, ZS1YT, ZS2YT
+
+! warning double precision JPRD required for simple precision runs.
+REAL(KIND=JPRD) :: ZYTIME
+
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------

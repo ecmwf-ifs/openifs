@@ -38,7 +38,6 @@ SAVE
 !     NFPCHKDAT  : Check the consistency of the date in pp files (1) or not (0)
 !     NFPSFXWRT  : Write Surfex PREP fields after interpolations (0) ; or write interpolated fields directly (1)
 !     LWIDER_DOM  : .TRUE. if the output domain is allowed to be larger than the input one
-!     RWIDOM     : Global missing value
 
 
 ! Parameters needed to control different objects simultaneously
@@ -176,7 +175,16 @@ SAVE
 !     RENTRA     : entrainement coefficient, if 0, (default) no entrainement is performed,
 !                  allows to have an even more complicated choice of options for cape computation
 !     RMLDEP     : Mean Layer DEPth for FPCINCAPE MLCAPE computation.
+!     RCLDCRIT1 : Value of cloud fraction to detect ceil base ant top of clouds
+!     RCLDCRIT2 : Value of cloud fraction to detect base of clouds
+!     NPOSCLD   : number of the lowest model levels to discard to detect base of cloud
+!     RMVCLDP   : miss value for base/top cloud in pressure
+!     RMVCLDH   : miss value for base/top cloud in height
 !     FPRHMIN,FPRHMAX: min and max allowed values for relative humidity in pp.
+!     RHSIMRX    : height upper bound (meter) to compute max. of reflectivities
+!     RSIMRTBC   : minimum value of sim. reflect. (dBZ) to compute base and top of convection
+!     RCONVMINH  : minimun depth (height in meter) to detect base and top of convection 
+!     RSIMECHOT  : value of reflectivities (dBZ) to detect ECHOTOP
 !     LFPML_STD  : multi-linear interpolations if T for interpolations using weights WSTD...
 !     LFPML_LAN  : multi-linear interpolations if T for interpolations using weights WLAN...
 !     LFPML_SEA  : multi-linear interpolations if T for interpolations using weights WSEA...
@@ -189,6 +197,9 @@ SAVE
 !
 !     RSTRMMH : Upper boundary of the vertical integral (lower is the ground) in the computation of the storm motion.
 !     RSRHH   : Upper boundary of the vertical integral (lower is the ground) in the computation of the storm relative helicity.
+!     LSTRMM  : Activate ID method to compute the storm relative helicity
+!     RSTRMMHHEAD : Height to compute head mean wind in helicity
+!     RSTRMMHTAIL : Height to compute tail mean wind in helicity
 !
 ! Options for Boyd biperiodization (daand, 02/2012)
 !     NFPBOYD    : periodization with Boyd's windowing method
@@ -271,7 +282,6 @@ INTEGER(KIND=JPIM) :: NFP_HARDCODED_CLIM_FAFIELDNAME = 1
 CHARACTER (LEN = 16) :: CNAME_CLIM_ST = 'SURFTEMPERATURE '
 CHARACTER (LEN = 16) :: CNAME_CLIM_DT = 'PROFTEMPERATURE '
 CHARACTER (LEN = 16) :: CNAME_CLIM_SD = 'SURFRESERV.NEIGE'
-REAL(KIND=JPRB) :: RWIDOM
 
 
 TYPE TNAMFPL
@@ -306,6 +316,7 @@ INTEGER(KIND=JPIM) :: NFP3DFF = 0
 INTEGER(KIND=JPIM) :: NFP2DF = 0
 
 INTEGER(KIND=JPIM) :: MFPPHY(JPOSSGP) = -9999
+INTEGER(KIND=JPIM) :: MFPMSK(JPOSSGP) = -9999
 INTEGER(KIND=JPIM) :: NFPPHY = 0
 CHARACTER (LEN = 16) ::  CFPCFU(JPOSCFU) = ' '
 CHARACTER (LEN = 16) ::  CFPXFU(JPOSXFU) = ' '
@@ -335,6 +346,10 @@ TYPE TNAMFPSCI
 
 REAL(KIND=JPRB)    :: RFPVCAP
 REAL(KIND=JPRB)    :: FPRHMAX
+REAL(KIND=JPRB)    :: RHSIMRX
+REAL(KIND=JPRB)    :: RSIMRTBC
+REAL(KIND=JPRB)    :: RCONVMINH
+REAL(KIND=JPRB)    :: RSIMECHOT
 LOGICAL            :: LCRITSNOWTEMP
 LOGICAL            :: LISOT_ABOVEG
 LOGICAL            :: LFPRH100
@@ -351,6 +366,11 @@ LOGICAL            :: LFPISOPV = .TRUE.
 INTEGER(KIND=JPIM) :: NITERPV = 3
 REAL(KIND=JPRB)    :: RENTRA = 0.0_JPRB
 REAL(KIND=JPRB)    :: RMLDEP = 10000.0_JPRB
+REAL(KIND=JPRB)    :: RCLDCRIT1 = 0.5_JPRB
+REAL(KIND=JPRB)    :: RCLDCRIT2 = 0.01_JPRB
+INTEGER(KIND=JPIM) :: NPOSCLD=0
+REAL(KIND=JPRB)    :: RMVCLDP=0._JPRB
+REAL(KIND=JPRB)    :: RMVCLDH=20000._JPRB
 REAL(KIND=JPRB)    :: FPRHMIN = 0.0_JPRB
 LOGICAL            :: LSATURCAP = .FALSE.
 LOGICAL            :: LFITBETWEEN = .FALSE.
@@ -370,8 +390,11 @@ REAL(KIND=JPRB)    :: RFPCORR = 2943._JPRB ! roughly 300.*g
 REAL(KIND=JPRB)    :: RFPCSAB = 0.01_JPRB
 REAL(KIND=JPRB)    :: RFPCD2 = 0.001_JPRB
 
-REAL(KIND=JPRB)    :: RSTRMMH=6000._JPRB
-REAL(KIND=JPRB)    :: RSRHH=3000._JPRB
+REAL(KIND=JPRB)    :: RSTRMMH
+REAL(KIND=JPRB)    :: RSTRMMHHEAD
+REAL(KIND=JPRB)    :: RSTRMMHTAIL
+LOGICAL            :: LSTRMMID
+REAL(KIND=JPRB)    :: RSRHH
 REAL(KIND=JPRB)    :: RUH_UPPER_LIMIT=5000._JPRB
 REAL(KIND=JPRB)    :: RUH_LOWER_LIMIT=2000._JPRB
 
@@ -394,7 +417,7 @@ INTEGER(KIND=JPIM) :: NFPCLI = 0
 INTEGER(KIND=JPIM) :: NFPSWI = 0
 INTEGER(KIND=JPIM) :: NFPSURFEX = 0
 LOGICAL            :: LFPCAPEX = .FALSE.
-TYPE(ALL_FPCAT_TYPES) :: CATIDX
+TYPE(ALL_FPCAT_TYPES) :: YRFPEDRD
 
 LOGICAL :: LUBIQUITAIRE = .FALSE.
 LOGICAL :: LISP_HYBRID = .FALSE.

@@ -1,0 +1,66 @@
+!
+! Copyright 2011-2017 ECMWF
+!
+! This software was developed at ECMWF for evaluation
+! and may be used for academic and research purposes only.
+! The software is provided as is without any warranty.
+!
+! This software can be used, copied and modified but not
+! redistributed or sold. This notice must be reproduced
+! on each copy made.
+!
+
+!> Handle model configuration for the SPARKY model
+
+MODULE SPARKY_MOD
+
+USE TYPE_SPARKY_MOD, ONLY : SPARKY_TYPE
+USE FIELDS_BASE_MOD, ONLY : FIELDS_BASE
+
+IMPLICIT NONE
+
+PRIVATE
+
+PUBLIC :: SPARKY_CREATE, SPARKY_STEP, SPARKY_FINALIZE, SPARKY_INIT
+
+! ------------------------------------------------------------------------------
+
+INTERFACE
+
+  MODULE SUBROUTINE SPARKY_CREATE(SELF, YDGEOMETRY, CDNAMELIST, K_SELF, PTSTEP)
+    USE PARKIND1,     ONLY : JPRB, JPIM
+    USE GEOMETRY_MOD, ONLY : GEOMETRY
+    USE TYPE_MODEL,   ONLY : MODEL
+    TYPE(MODEL),            INTENT(INOUT) :: SELF
+    TYPE(GEOMETRY), TARGET, INTENT(INOUT) :: YDGEOMETRY
+    CHARACTER(LEN=*),       INTENT(IN)    :: CDNAMELIST
+    INTEGER(KIND=JPIM), INTENT(IN), OPTIONAL :: K_SELF
+    REAL(KIND=JPRB),        INTENT(IN), OPTIONAL    :: PTSTEP
+  END SUBROUTINE
+
+  MODULE SUBROUTINE SPARKY_FINALIZE(SELF)
+    TYPE(SPARKY_TYPE)       , INTENT(INOUT) :: SELF
+  END SUBROUTINE
+
+  MODULE SUBROUTINE SPARKY_STEP(SELF,YDFIELDS,YDTIME, KSECS)
+    USE PARKIND1         , ONLY : JPIM
+    USE DATETIME_TMP_MOD , ONLY : DATETIME_TMP
+    TYPE(SPARKY_TYPE)  ,           INTENT(INOUT) :: SELF
+    TYPE(FIELDS_BASE)  ,           INTENT(INOUT) :: YDFIELDS
+    TYPE(DATETIME_TMP) ,           INTENT(INOUT) :: YDTIME
+    INTEGER(KIND=JPIM) ,           INTENT(INOUT) :: KSECS
+    END SUBROUTINE
+    
+  MODULE SUBROUTINE SPARKY_INIT(SELF,YDFIELDS,YDTIME)
+    USE PARKIND1         , ONLY : JPIM
+    USE DATETIME_TMP_MOD , ONLY : DATETIME_TMP
+    TYPE(SPARKY_TYPE)  ,           INTENT(INOUT) :: SELF
+    TYPE(FIELDS_BASE)  ,           INTENT(INOUT) :: YDFIELDS
+    TYPE(DATETIME_TMP) ,           INTENT(INOUT) :: YDTIME
+  END SUBROUTINE
+
+END INTERFACE
+
+CONTAINS
+
+END MODULE SPARKY_MOD

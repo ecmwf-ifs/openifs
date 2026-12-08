@@ -1,86 +1,15 @@
-! (C) Copyright 2011- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!**** *SRFSNS_LWIMP* - CONTAINS SNOW PARAMETRIZATION
-!
-!     PURPOSE.
-!     --------
-!          COMPUTES CHANGES IN SNOW TEMPERATURE
-
-!**   INTERFACE.
-!     ----------
-!          *SRFSN_SLWIMP* IS CALLED FROM *SURFTSTPS*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF GRID POINTS PER PACKET
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP                                      S
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PSSNM1M*    SNOW MASS (per unit area)                    kg/m**2/s
-!    *PTSNM1M*    SNOW TEMPERATURE                               K
-!    *PRSNM1M*    SNOW DENSITY                                 KG/M3
-!    *PTSAM1M*    SOIL TEMPERATURE                               K
-!    *PHLICEM1M*  LAKE ICE THICKNESS                             m
-!    *PSSRFLTI*   NET SHORTWAVE RADIATION AT THE SURFACE,
-!                  FOR EACH TILE                                 W/M**2
-!    *PSLRFL*     NET LONGWAVE  RADIATION AT THE SURFACE         W/M**2
-!    *PFRTI*      TILE FRACTIONS                                 -
-!    *PAHFSTI*    TILE SENSIBLE HEAT FLUX                      W/M**2
-!    *PEVAPTI*    TILE EVAPORATION                             KG/M**2/S
-!    *PSSFC*      CONVECTIVE  SNOW FLUX AT THE SURFACE         KG/M**2/S
-!    *PSSFL*      LARGE SCALE SNOW FLUX AT THE SURFACE         KG/M**2/S
-!    *PEVAPSNW*   EVAPORATION FROM SNOW UNDER FOREST           KG/M2/S
-!    *PTSFC*      Convective Throughfall at the surface        KG/M**2/S
-!    *PTSFL*      Large Scale Throughfall at the surface       KG/M**2/S
-
-!     PARAMETERS AT T+1 :
-!    *PTSN*       SNOW TEMPERATURE                               K
-
-!    FLUXES FROM SNOW SCHEME:
-!    *PGSN*       GROUND HEAT FLUX FROM SNOW DECK TO SOIL     W/M**2   (#)
-
-! (#) THOSE TWO QUANTITIES REPRESENT THE WHOLE GRID-BOX. IN RELATION
-!       TO THE DOCUMENTATION, THEY ARE PGSN=Fr_s*G_s
-
-!     METHOD.
-!     -------
-!     Based on the original snow (as in ERA-40) with the following updates:
-!     - Liquid water as a diagnostics
-!     - Interception of rainfall
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     ----------
-!          SEE SOIL PROCESSES' PART OF THE MODEL'S DOCUMENTATION FOR
-!     DETAILS ABOUT THE MATHEMATICS OF THIS ROUTINE.
-
-!     Original:
-!     ---------
-!          Simplified version based on SRFSN_LWIMP
-!     M. Janiskova              E.C.M.W.F.     26-07-2011  
-
-!     Modifications
-!     -------------
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SRFSN_LWIMPS_MOD
 CONTAINS
-SUBROUTINE SRFSN_LWIMPS(KIDIA  ,KFDIA  ,KLON   ,PTMST,        &
- & PSSNM1M ,PTSNM1M ,PRSNM1M ,PTSAM1M,PHLICEM1M,              &
+SUBROUTINE SRFSN_LWIMPS(KIDIA  ,KFDIA  ,KLON   ,LDLAND,PTMST,        &
+ & PSSNM1M ,PTSNM1M ,PRSNM1M ,PTSAM1M,PTIAM1M,PHLICEM1M,              &
  & PSLRFL  ,PSSRFLTI,PFRTI   ,PAHFSTI ,PEVAPTI,               &
  & PSSFC   ,PSSFL   ,PEVAPSNW,                                &
  & PTSFC   ,PTSFL   ,                                         &
@@ -177,12 +106,14 @@ IMPLICIT NONE
 INTEGER(KIND=JPIM), INTENT(IN)   :: KIDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KFDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLON
+LOGICAL           ,INTENT(IN)    :: LDLAND(:)
 
 REAL(KIND=JPRB),    INTENT(IN)   :: PTMST
 REAL(KIND=JPRB),    INTENT(IN)   :: PSSNM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PTSNM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PRSNM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PTSAM1M(:,:)
+REAL(KIND=JPRB),    INTENT(IN)   :: PTIAM1M(:,:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PHLICEM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PSLRFL(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PSSRFLTI(:,:)
@@ -215,6 +146,7 @@ REAL(KIND=JPRB) :: ZFUNC,ZDFUNC,ZDSN,ZDTH,ZDTHI,ZDTM,&
  &        ZCONS2,ZCONSLWC,ZWFLUXRF,ZHFLUXRF1,ZITEMPAMP,&
  &        ZGRIDFRAC
 REAL(KIND=JPRB) :: ZCOND1,ZCOND2,ZCOND3,ZCOND4,ZCOND5,ZCOND6
+REAL(KIND=JPRB),DIMENSION(KLON) :: ZTSURF
 REAL(KIND=JPRB) :: ZRDSNMAX, ZRDSNRESMAX
 
 INTEGER(KIND=JPIM) :: JL
@@ -232,7 +164,7 @@ ASSOCIATE(RDAY=>YDCST%RDAY, RLMLT=>YDCST%RLMLT, RLSTT=>YDCST%RLSTT, &
  & RLAMICE=>YDSOIL%RLAMICE, RLWCSWEA=>YDSOIL%RLWCSWEA, &
  & RLWCSWEB=>YDSOIL%RLWCSWEB, RLWCSWEC=>YDSOIL%RLWCSWEC, RTAUA=>YDSOIL%RTAUA, &
  & RTAUF=>YDSOIL%RTAUF, RTEMPAMP=>YDSOIL%RTEMPAMP, &
- & RVLAMSK=>YDVEG%RVLAMSK)
+ & RVLAMSK_DESERT=>YDVEG%RVLAMSK_DESERT, RVLAMSK_SNOW=>YDVEG%RVLAMSK_SNOW)
 
 !*         1.    SET UP SOME CONSTANTS.
 !                --- -- ---- ----------
@@ -243,7 +175,7 @@ ASSOCIATE(RDAY=>YDCST%RDAY, RLMLT=>YDCST%RLMLT, RLSTT=>YDCST%RLSTT, &
 
 
 ZHOICE=1.0_JPRB/RHOICE
-ZSOILRES=1.0_JPRB/RVLAMSK(8)
+ZSOILRES=1.0_JPRB/RVLAMSK_DESERT
 ZT0=RTT
 ZTMST=1.0_JPRB/PTMST
 ZEXPF=EXP(-RTAUF*PTMST/RDAY)
@@ -305,7 +237,19 @@ DO JL=KIDIA,KFDIA
     PGSN(JL)=0.0_JPRB
     ZLWC(JL)=0.0_JPRB
   ELSE
-
+    ! Snow on land or ice: select bottom boundary condition
+    IF (LDLAND(JL)) THEN
+      ZSOILRES=1.0_JPRB/RVLAMSK_DESERT
+      ZTSURF(JL)=PTSAM1M(JL,1)
+    ELSE
+      IF(YDSOIL%LESNICE)THEN
+        ZSOILRES=1.0_JPRB/RVLAMSK_SNOW
+        ZTSURF(JL)=PTIAM1M(JL,1)
+      ELSE
+        ZSOILRES=1.0_JPRB/RVLAMSK_DESERT
+        ZTSURF(JL)=PTSAM1M(JL,1)
+      ENDIF
+    ENDIF
 !           NET HEAT FLUX AT SNOW SURFACE; THIS IS MULTIPLIED
 !           BY FRACTION BECAUSE EQUATIONS APPLY TO TOTAL SNOW MASS
 !           IN THE GRID SQUARE
@@ -385,30 +329,30 @@ DO JL=KIDIA,KFDIA
     ZSSTAR=ZSSTAR+ZWFLUXRF*PTMST
 ! SOLVE IMPLICIT TEMPERATURE EQUATION
     ZTSTARI=1.0_JPRB/(1.0_JPRB+ZCONS2*ZRS)
-    ZTSTAR=(PTSNM1M(JL)+ZCONS2*(ZHFLUX+ZHFLUXRF1+PTSAM1M(JL,1)*ZRS)) &
+    ZTSTAR=(PTSNM1M(JL)+ZCONS2*(ZHFLUX+ZHFLUXRF1+ZTSURF(JL)*ZRS)) &
      & *ZTSTARI
     IF (ZTSTAR <= ZT0) THEN
 ! NO MELTING OF SNOW
       PTSN(JL)=ZTSTAR
-      PGSN(JL)=(ZTSTAR-PTSAM1M(JL,1))*ZRS
+      PGSN(JL)=(ZTSTAR-ZTSURF(JL))*ZRS
     ELSE
 ! MELTING OF SNOW:
 ! HEATING PART OF THE TIME STEP
-      ZDTHI=1.0_JPRB/(ZHFLUX+ZHFLUXRF1-(ZT0-PTSAM1M(JL,1))*ZRS)
+      ZDTHI=1.0_JPRB/(ZHFLUX+ZHFLUXRF1-(ZT0-ZTSURF(JL))*ZRS)
       ZDTH=((ZT0-PTSNM1M(JL))*(ZCONSA+ZCONSB))*ZDTHI 
 ! MELTING PART OF THE TIME STEP
       ZDTM=PTMST-ZDTH
-      ZGSN=(ZT0-PTSAM1M(JL,1))*ZRS
+      ZGSN=(ZT0-ZTSURF(JL))*ZRS
       ZMSN=(ZHFLUX+ZHFLUXRF1-ZGSN)/RLMLT
       ZSSTAR1=ZSSTAR-ZDTM*ZMSN*ZFRSN(JL)
       IF (ZSSTAR1 >= 0.0_JPRB) THEN
 ! NOT ALL THE SNOW HAS BEEN MELTED
         PTSN(JL)=ZT0
-        PGSN(JL)=(ZT0-PTSAM1M(JL,1))*ZRS
+        PGSN(JL)=(ZT0-ZTSURF(JL))*ZRS
       ELSE
 ! ALL THE SNOW HAS BEEN MELTED; COMPUTE TIME IT TOOK TO MELT
         PTSN(JL)=ZT0
-        PGSN(JL)=( ((ZT0-PTSAM1M(JL,1))*ZRS)*(ZDTM+ZDTH)&
+        PGSN(JL)=( ((ZT0-ZTSURF(JL))*ZRS)*(ZDTM+ZDTH)&
          & +(ZHFLUX+ZHFLUXRF1)*(PTMST-ZDTM-ZDTH) )*ZTMST
       ENDIF
     ENDIF

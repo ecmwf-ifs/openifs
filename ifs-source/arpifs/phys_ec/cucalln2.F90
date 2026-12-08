@@ -9,7 +9,7 @@
 SUBROUTINE CUCALLN2 &
  & (  YDTHF, YDCST, YDERAD,YDML_PHY_SLIN,YDML_PHY_EC,&
  & KIDIA,    KFDIA,    KLON,   KLEV,&
- & LDLAND, LDSLPHY, LDRAIN1D, &
+ & LDLAND,  LDRAIN1D, &
  & PTSPHY,PVDIFTS,&
  & PTM1,     PQM1,     PUM1,     PVM1,&
  & PVERVEL,  PQHFL_S,  PAHFS_S,  PAPHM1,&
@@ -171,6 +171,7 @@ SUBROUTINE CUCALLN2 &
 !        P. Lopez      10-05-2016  Changed tendency computations to match full scheme
 !        R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
 !        F. Vana       (Jan 2023): new seq. physics order + fix
+!        F. Vana       05-Aug-2025: CAMS state update.
 
 !-------------------------------------------------------------------------
 
@@ -197,7 +198,6 @@ INTEGER(KIND=JPIM),INTENT(IN)    :: KTRAC
 INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
 LOGICAL           ,INTENT(IN)    :: LDLAND(KLON)
-LOGICAL           ,INTENT(IN)    :: LDSLPHY
 LOGICAL           ,INTENT(IN)    :: LDRAIN1D 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSPHY
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PVDIFTS
@@ -332,30 +332,16 @@ DO JK=1,KLEV
   ENDDO
 ENDDO
 
-IF ( LDSLPHY ) THEN
-  IF(KTRAC>0 .AND. LMFTRAC) THEN
-    DO JN=1,KTRAC
-      DO JK=1,KLEV
-        DO JL=KIDIA,KFDIA
-! attention: transport is for positive definite quantities only
-!          ZCP1(JL,JK,JN)=MAX(0._JPRB,PCM1(JL,JK,JN))
-          ZCP1(JL,JK,JN)=PCM1(JL,JK,JN)
-        ENDDO
-      ENDDO
-    ENDDO
-  ENDIF
-ELSE
-  IF(KTRAC>0 .AND. LMFTRAC) THEN
-    DO JN=1,KTRAC
-      DO JK=1,KLEV
-        DO JL=KIDIA,KFDIA
+IF(KTRAC>0 .AND. LMFTRAC) THEN
+  DO JN=1,KTRAC
+    DO JK=1,KLEV
+      DO JL=KIDIA,KFDIA
 ! attention: transport is for positive definit quantities only
-!          ZCP1(JL,JK,JN)=MAX(0._JPRB,PCM1(JL,JK,JN)+PTENC(JL,JK,JN)*PTSPHY)
-          ZCP1(JL,JK,JN)=PCM1(JL,JK,JN)+PTENC(JL,JK,JN)*PTSPHY
-        ENDDO
+!        ZCP1(JL,JK,JN)=MAX(0._JPRB,PCM1(JL,JK,JN)+PTENC(JL,JK,JN)*PTSPHY)
+        ZCP1(JL,JK,JN)=PCM1(JL,JK,JN)+PTENC(JL,JK,JN)*PTSPHY
       ENDDO
     ENDDO
-  ENDIF
+  ENDDO
 ENDIF
 
 IFLAG=1

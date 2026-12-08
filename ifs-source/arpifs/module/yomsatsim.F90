@@ -32,6 +32,7 @@ INTEGER(KIND=JPIM), ALLOCATABLE :: MCHAN(:)         ! WMO channel ID
 INTEGER(KIND=JPIM), ALLOCATABLE :: MRTCHAN(:)       ! RTTOV channel ID
 REAL(KIND=JPRB),    ALLOCATABLE :: RCWN(:)          ! Central wave number (cm-1)
 
+
 INTEGER(KIND=JPIM), ALLOCATABLE :: MCLBT_FIELDS(:)  ! Channels to write cloudy brightness temperature
 INTEGER(KIND=JPIM), ALLOCATABLE :: MCSBT_FIELDS(:)  ! Channels to write clear-sky brightness temperature
 INTEGER(KIND=JPIM), ALLOCATABLE :: MCDRFL_FIELDS(:) ! Channels to write cloudy reflectance

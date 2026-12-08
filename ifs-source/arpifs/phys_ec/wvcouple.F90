@@ -130,7 +130,7 @@ INTEGER(KIND=JPIM) :: I_NWVFIELDS ! NUMBER OF FIELDS RETURNED FROM WAM
 INTEGER(KIND=JPIM) :: I_NFIELDS   ! NUMBER OF FIELDS PASSED TO WAM
 !                                   set with IVWW in SU_SURF_FLDS
 INTEGER(KIND=JPIM) :: I_NC, I_NR, JSN
-INTEGER(KIND=JPIM) :: IGPTOTG,IGPTOT,IPROMA,IDGLG
+INTEGER(KIND=JPIM) :: IGPTOTG, IGPTOT, IPROMA, IDGLG
 INTEGER(KIND=JPIM) :: I_WVFLDRG  ! FIRST DIMENSION OF Z_WVFLDRG
 REAL(KIND=JPRB), ALLOCATABLE :: Z_FIELDS(:,:)
 
@@ -144,6 +144,7 @@ INTEGER(KIND=JPIM) :: JLA, JLO, IFLD
 INTEGER(KIND=JPIM) :: IWVCL, ILEN, JLAW, JLOW
 
 !!LOGICAL :: LLFRST, LLRESTARTED
+LOGICAL :: LLWAVEINIT_ONLY  !! if true then only the wave model initialisation is done (no forward time integration)
 LOGICAL :: LLRESTARTED
 LOGICAL :: LLINIT_WVFLDWX
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
@@ -195,6 +196,13 @@ ASSOCIATE(NDGLG=>YDDIM%NDGLG, NPROMA=>YDDIM%NPROMA, &
 
 !     ------------------------------------------------------------------
 
+!! There is no point in calling the wave model if it is not integrated forward in time
+!! (i.e.it is not used in the 4dvar update)
+IF ( (NSTEP == 0 .AND. KSTOP <= 0 ) .OR. .NOT.LWCOU) THEN
+  IF (LHOOK) CALL DR_HOOK('WVCOUPLE',1,ZHOOK_HANDLE)
+  RETURN
+ENDIF
+
 IGPTOTG=NGPTOTG
 IGPTOT=NGPTOT
 IPROMA=NPROMA
@@ -202,9 +210,15 @@ IDGLG=NDGLG
 
 LLFREE_WAM_MEMORY=.FALSE.
 
-IF (NSTEP > 0 .AND. LWCOU) THEN
-  WRITE(NULOUT,*) '------------------------------------',&
-   & '----------------------------------- '
+
+IF (NSTEP == 0) THEN
+  LLWAVEINIT_ONLY=.TRUE.
+  WRITE(NULOUT,*) '-----------------------------------------------------------------------'
+  WRITE(NULOUT,*) 'THE WAVE MODEL INITIALISATION IS CALLED '
+  WRITE(NULOUT,*) ' '
+ELSE IF (NSTEP > 0) THEN
+  LLWAVEINIT_ONLY=.FALSE.
+  WRITE(NULOUT,*) '-----------------------------------------------------------------------'
   IF (LWCOU2W) THEN
     WRITE(NULOUT,*) 'THE WAVE MODEL IS CALLED FOR TWO-WAY INTERACTION BETWEEN WIND AND WAVES '
   ELSE
@@ -213,10 +227,6 @@ IF (NSTEP > 0 .AND. LWCOU) THEN
   WRITE(NULOUT,*) ' '
 ENDIF
 
-IF (NSTEP == 0 .OR. .NOT.LWCOU) THEN
-  IF (LHOOK) CALL DR_HOOK('WVCOUPLE',1,ZHOOK_HANDLE)
-  RETURN
-ENDIF
 
 !*    ------------------------------------------------------------------
 !*       0.     WAVE MODEL SETUP
@@ -285,7 +295,6 @@ IF(NWV_W2IWGHT >  0) THEN
 ELSE
   I_WVFLDRG=IGPTOT
 ENDIF
-ALLOCATE (Z_WVFLDRG(I_WVFLDRG,I_NWVFIELDS))
 ALLOCATE(ZDELLO(NLATW))
 
 !     ------------------------------------------------------------------
@@ -302,7 +311,8 @@ CALL SURF_INQ(YSURF,PRCHAR=ZRCHAR)
 ! THIS IS A QUICK FIX TO REMOVE THE VERY COSTLY MEMORY COPY FROM WHAT USED TO BE THE REDUCED WAM GRID
 ! Z_WVFLDWN INTO Z_WVFLDWX, BOTH OF WHICH ARE GLOBAL ARRAYS
 ! A COMPLETE SOLUTION SHOULD SEE THE REMOVAL OF Z_WVFLDWX AS WELL AND ANY SIMILAR GLOBAL ARRAYS
-CALL WAVEMDL (CBEGDAT, PTSTEP, KSTOP, KSTPW, &
+
+CALL WAVEMDL (CBEGDAT, PTSTEP, KSTOP, KSTPW, LLWAVEINIT_ONLY, &
  & I_NFIELDS,IGPTOTG, I_NC, I_NR, NGRIB_HANDLE_FOR_WAM , NGRIB_HANDLE_FOR_WAM2, &
  & RMISSW, ZRCHAR, Z_FIELDS,&
  & NATMFLX, &
@@ -318,6 +328,7 @@ CALL WAVEMDL (CBEGDAT, PTSTEP, KSTOP, KSTPW, &
 !!LWFRSTIME = LLFRSTIME !! WAVEMDL doesn't change the FIRSTIME argument any more
 NADV_WAVE = INADV
 
+IF (LLWAVEINIT_ONLY)  DEALLOCATE (Z_WVFLDWX)
 DEALLOCATE (Z_FIELDS)
 
 ALLOCATE (ZDXNS(NLAT1W))
@@ -346,7 +357,9 @@ ENDIF
 !*        5.    OBTAINS THE WAVE FIELDS IN THE REDUCED GRID.
 !               ------- --- ---- ------ -- --- ------- -----
 
-IF (LWCOU2W) THEN
+IF (LWCOU2W .AND. .NOT. LLWAVEINIT_ONLY) THEN
+
+  ALLOCATE (Z_WVFLDRG(I_WVFLDRG,I_NWVFIELDS))
 
 !         5.1   EXTENDS THE LAT/LON FIELDS TO THE POLAR AREAS.
 
@@ -402,18 +415,21 @@ IF (LWCOU2W) THEN
 
   CALL WVRG2XF(YDSURF,Z_WVFLDRG,I_NWVFIELDS,I_WVFLDRG,IPROMA)
 
+  DEALLOCATE(Z_WVFLDRG)
 ENDIF
 
 
-IF (ALLOCATED(Z_WVFLDRG)) DEALLOCATE(Z_WVFLDRG)
 IF (ALLOCATED(ZDELLO)) DEALLOCATE (ZDELLO)
 IF (ALLOCATED(ZDXNS)) DEALLOCATE (ZDXNS)
 
-IF (NSTEP > 0 .AND. LWCOU) THEN
+IF (LLWAVEINIT_ONLY) THEN
+  WRITE(NULOUT,*) ' '
+  WRITE(NULOUT,*) 'END OF WAVE MODEL INITIALISATION '
+  WRITE(NULOUT,*) '-----------------------------------------------------------------------'
+ELSE IF (NSTEP > 0) THEN
   WRITE(NULOUT,*) ' '
   WRITE(NULOUT,*) 'END OF WAVE MODEL CALL '
-  WRITE(NULOUT,*) '------------------------------------',&
-   & '----------------------------------- '
+  WRITE(NULOUT,*) '-----------------------------------------------------------------------'
 ENDIF
 
 !     ------------------------------------------------------------------

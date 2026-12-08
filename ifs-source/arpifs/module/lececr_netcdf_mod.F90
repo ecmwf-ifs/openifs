@@ -82,7 +82,7 @@ integer(kind=jpim), intent ( in) :: status
 if(status /= nf90_noerr) then
     print *, trim(nf90_strerror(status))
     stop "Stopped"
-end if
+endif
 
 end subroutine handle_err
 !*******************************************************************
@@ -126,7 +126,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -148,11 +148,11 @@ if (ndimvar .eq. 4) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 4. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_4d_f
 !*******************************************************************
@@ -182,7 +182,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -204,11 +204,11 @@ if (ndimvar .eq. 3) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 3. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_3d_f
 !*******************************************************************
@@ -238,7 +238,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -260,11 +260,11 @@ if (ndimvar .eq. 2) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 2. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_2d_f
 !*******************************************************************
@@ -294,7 +294,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -316,11 +316,11 @@ if (ndimvar .eq. 1) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 1. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_1d_f
 
@@ -352,7 +352,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -374,11 +374,11 @@ if (ndimvar .eq. 4) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 4. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_4d_i
 !*******************************************************************
@@ -407,7 +407,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -429,11 +429,11 @@ if (ndimvar .eq. 3) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 3. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_3d_i
 !*******************************************************************
@@ -462,7 +462,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -484,11 +484,11 @@ if (ndimvar .eq. 2) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 2. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_2d_i
 !*******************************************************************
@@ -517,7 +517,7 @@ istat = nf90_inq_varid(ncid, cvarname, varid)
 if (istat /= nf90_NoErr) then
     print *,'erreur variable : ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! nombre de dimensions et identificateurs 
 istat = nf90_inquire_variable(ncid, varid, ndims=ndimvar, dimids = dimIDs)
@@ -539,11 +539,11 @@ if (ndimvar .eq. 1) then
     if (istat /= nf90_NoErr) then
         print *,'erreur lecture variable : ',cvarname
         call handle_err(istat)
-    end if
+    endif
 else
     print *,'erreur :',cvarname,' n''est pas de dimension 1. Sa dimension est ',ndimvar
     stop
-end if
+endif
 
 end subroutine lecnetcdf_1d_i
 
@@ -576,13 +576,13 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'lecatt erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! lecture de l'attribut cattname de la variable 
 istat=nf90_get_att(ncid,idvar,cattname,value)
 !if (istat /= nf90_NoErr) then
 !    print *,'lecatt erreur : pour attribut ',cattname,' de la variable ',cvarname
-!end if
+!endif
 
 end subroutine lecatt_c
 !*******************************************************************
@@ -607,13 +607,13 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'lecatt erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! lecture de l'attribut cattname de la variable 
 istat=nf90_get_att(ncid,idvar,cattname,value)
 !if (istat /= nf90_NoErr) then
 !    print *,'lecatt erreur : pour attibut ',cattname,' de la variable ',cvarname
-!end if
+!endif
 
 end subroutine lecatt_f
 !*******************************************************************
@@ -638,13 +638,13 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'lecatt erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! lecture de l'attribut cattname de la variable 
 istat=nf90_get_att(ncid,idvar,cattname,value)
 !if (istat /= nf90_NoErr) then
 !    print *,'lecatt erreur : pour attibut ',cattname,' de la variable ',cvarname
-!end if
+!endif
 
 end subroutine lecatt_i
 !*******************************************************************
@@ -678,14 +678,14 @@ istat=nf90_def_dim(ncid,trim(cdimname),idimsize,iddim)
 if (istat /= nf90_NoErr) then
     print *,'defdim erreur : dimension ',trim(cdimname)
     call handle_err(istat)
-end if
+endif
 
 ! definition de la variable dimension
 istat=nf90_def_var(ncid,trim(cdimname),xtype,(/ iddim /),idvar)
 if (istat /= nf90_NoErr) then
     print *,'defdim erreur : variable ',trim(cdimname)
     call handle_err(istat)
-end if
+endif
 
 end subroutine defdim
 !*******************************************************************
@@ -723,7 +723,7 @@ do i=1,ndimvar
     if (istat /= nf90_NoErr) then 
         print *,'erreur dimension ',trim(ctabnomdim(i))
         call handle_err(istat)
-    end if
+    endif
 enddo
 
 !------ définition de la variable
@@ -756,7 +756,7 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'deffatt erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! definition de l'attribut associe a la variable 
 istat=nf90_put_att(ncid,idvar,cattname,value)
@@ -783,7 +783,7 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'deffatt erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! definition de l'attribut associe a la variable 
 istat=nf90_put_att(ncid,idvar,cattname,value)
@@ -810,7 +810,7 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'deffatt erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! definition de l'attribut associe a la variable 
 istat=nf90_put_att(ncid,idvar,cattname,value)
@@ -843,14 +843,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_1d_f
 !*******************************************************************
@@ -874,14 +874,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_2d_f
 !*******************************************************************
@@ -905,14 +905,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_3d_f
 !*******************************************************************
@@ -936,14 +936,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_4d_f
 !*******************************************************************
@@ -967,14 +967,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_1d_i
 !*******************************************************************
@@ -998,14 +998,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_2d_i
 !*******************************************************************
@@ -1029,14 +1029,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_3d_i
 !*******************************************************************
@@ -1060,14 +1060,14 @@ istat = nf90_inq_varid(ncid, cvarname, idvar)
 if (istat /= nf90_NoErr) then
     print *,'putvar erreur : identificateur variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 ! ecriture des valeurs 
 istat = nf90_put_var(ncid,idvar,tabval)
 if (istat /= nf90_noerr) then
     print *,'putvar erreur : ecriture variable ',cvarname
     call handle_err(istat)
-end if
+endif
 
 end subroutine putvar_4d_i
 !*******************************************************************

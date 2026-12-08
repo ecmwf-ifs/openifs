@@ -1,51 +1,10 @@
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *WRTP1S*  - Writing diagnostic variables of the one-column
-!                 surface model
-
-!     Purpose.
-!     --------
-!     Write out diagnostic variables
-
-!**   Interface.
-!     ----------
-!        *CALL* *WRTD1S
-
-!        Explicit arguments :
-!        --------------------
-
-
-!        Implicit arguments :
-!        --------------------
-
-!     Method.
-!     -------
-!        See documentation
-
-!     Externals.
-!     ----------
-!        None
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation 
-!        of the one-column surface model
-
-!     Author.
-!     -------
-!        Pedro Viterbo  *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 95-04-05
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
       SUBROUTINE WRTD1S
 
@@ -185,13 +144,13 @@
       IF (LACCUMW) THEN
 !     ZWA - FACTOR TO TRANSFORM W/M**2*S INTO W/M**2
 !     ZMM - FACTOR TO TRANSFORM KG/M**2 INTO MM
-        ZWA=1./((NSTEP+1)*TSTEP)
-        ZMM=1.
+        ZWA=1._JPRB/((NSTEP+1)*TSTEP)
+        ZMM=1._JPRB
         IA=2
       ELSE
 !     ZWA - FACTOR TO TRANSFORM W/M**2 INTO W/M**2
 !     ZMM - FACTOR TO TRANSFORM KG/M**2/S INTO MM/DAY
-        ZWA=1.
+        ZWA=1._JPRB
         ZMM=RDAY
         IA=1
       ENDIF
@@ -227,7 +186,7 @@
 
       IPOS(:)=(/NPOSDTI1, NPOSDTI2, NPOSDTI3, NPOSDTI4,&
      &          NPOSDTI5, NPOSDTI6, NPOSDTI7, NPOSDTI8,NPOSDTI9/) ! ENDUTRA 
-      LDSEA=(D1STIFR(JL,1)+D1STIFR(JL,2)) >= 0.5
+      LDSEA=(D1STIFR(JL,1)+D1STIFR(JL,2)) >= 0.5_JPRB
       LDLAND=.NOT. LDSEA
       TILES: DO JTI=1,NTILES
         IF ((JTI == 1 .OR. JTI == 2) .AND. LDLAND) CYCLE TILES
@@ -639,13 +598,13 @@ USE PARKIND1  ,ONLY : JPIM     ,JPRB
 IMPLICIT NONE
 !---------------------------------------------------------------------------
 
-REAL(KIND=JPRB), PARAMETER :: R=1.380658*6.0221367
-REAL(KIND=JPRB), PARAMETER :: RD=1000.*R/28.9644
-REAL(KIND=JPRB), PARAMETER :: RV=1000.*R/18.0153
-REAL(KIND=JPRB), PARAMETER :: RTT=273.16
-REAL(KIND=JPRB), PARAMETER :: R2ES=611.21*RD/RV
-REAL(KIND=JPRB), PARAMETER :: R3LES=17.502
-REAL(KIND=JPRB), PARAMETER :: R4LES=32.19
+REAL(KIND=JPRB), PARAMETER :: R=1.380658_JPRB*6.0221367_JPRB
+REAL(KIND=JPRB), PARAMETER :: RD=1000._JPRB*R/28.9644_JPRB
+REAL(KIND=JPRB), PARAMETER :: RV=1000._JPRB*R/18.0153_JPRB
+REAL(KIND=JPRB), PARAMETER :: RTT=273.16_JPRB
+REAL(KIND=JPRB), PARAMETER :: R2ES=611.21_JPRB*RD/RV
+REAL(KIND=JPRB), PARAMETER :: R3LES=17.502_JPRB
+REAL(KIND=JPRB), PARAMETER :: R4LES=32.19_JPRB
 REAL(KIND=JPRB), INTENT(IN) :: T
 REAL(KIND=JPRB) :: FOEEWMO
 

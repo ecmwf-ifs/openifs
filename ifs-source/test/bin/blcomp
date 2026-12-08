@@ -1,0 +1,153 @@
+:
+#blcomp         version:  20081022
+set -euxv
+
+#=======================================================================
+#
+#     Script blcomp
+#     -------------
+#
+#     Purpose     : Compile blacklist
+#     -------
+#
+#     Usage       : blcomp [flags] blacklist_file
+#     -----
+#
+#     Parameters  : blacklist_file.B - run C pre-processor first
+#     ----------    blacklist_file.b - don't run C pre-processor
+#
+#     Externals   : bl95.x    - generate blacklist C code
+#     --------- 
+#
+#=======================================================================
+set +v
+
+
+CMD=$(basename $0)
+PARAMS="$@"
+FLAGS=a:AcC:dD:f:I:Lm:Mn:NOp8
+PRINT_FLAGS=$(echo $FLAGS | sed 's/://g')
+
+usage="Usage: $CMD [-${PRINT_FLAGS}] blacklist_file.b (or blacklist_file.B)"
+
+#
+# Initialize local variables
+#
+
+args=
+include=
+#cflags="-DANDATE=19700101 -DANTIME=000000"
+cflags=
+debug_flags=
+display_lib=no
+
+#
+# Parse arguments
+#
+
+abort=no
+while getopts ${FLAGS} i
+do
+#  echo '$i='"$i : $OPTARG"
+  case $i in
+  a)	args="$OPTARG";;
+  A)	BL_COMPILE_ALL=yes; export BL_COMPILE_ALL;;
+  c)	BL_GEN_C=yes; export BL_GEN_C;;
+  C)	BL_CC="$OPTARG"; export BL_CC;;
+  d)	BL_DEBUG=yes; export BL_DEBUG;;
+  D)	cflags="$cflags -D$OPTARG";;
+  f)	cflags="$cflags $OPTARG";;
+  I)	include="$include -I$OPTARG";;
+  L)	display_lib=yes;;
+  m)	BL_MAX_ERROR_COUNT=$OPTARG; export BL_MAX_ERROR_COUNT;;
+  M)	BL_MAIN=yes; BL_GEN_C=yes; export BL_MAIN BL_GEN_C;;
+  n)	BL_NTIMES=$OPTARG; export BL_NTIMES;;
+  O)	BL_TRIAL_EVAL=yes; export BL_TRIAL_EVAL;;
+  p)	BL_PRINT_SYMBOL_TABLE=yes; export BL_PRINT_SYMBOL_TABLE;;
+  8)	BL_NO_CHAR_LIMIT=yes; export BL_NO_CHAR_LIMIT;;
+  \?)   abort=yes; break;;
+  esac
+done
+
+#=======================================================================
+# Filter leading zeros from ANTIME (eg: ANTIME=060000) to eliminate
+# possibility of ANTIME becoming interpreted as an octal number.
+#=======================================================================
+
+cflags=$(echo "$cflags" | sed 's/\(ANTIME=\)0*\([1-9][0-9]\)/\1\2/g')
+
+#=======================================================================
+# Define some environment variables
+#=======================================================================
+
+export BL_CPP="/lib/cpp"
+
+export BL_CC=${CC:-cc}
+export BL_CFLAGS="-fpic"
+
+shift $(expr $OPTIND - 1)
+
+if [[ $# -ne 1 ]] || [[ "$abort" = "yes" ]] ; then
+	echo "$usage"
+	echo "Flags:"
+	echo '  -a "arguments"     : Arguments to be passed to the BL-compiler'
+	echo '  -A                 : Compile whole BLACKLIST despite exit/return stmts'
+	echo '  -c                 : Generate C-code file "C_code.c" from BLACKLIST'
+	echo '  -C "compiler_name" : C-compiler to be used (if other than "cc" or BL_CC)'
+	echo '  -d                 : Turn on debugging when compiling the BLACKLIST'
+	echo '  -D variable=value  : A convenient way to assign preprocessing directives'
+	echo '  -f "C-flags"       : Additional C-compiler flags'
+	echo '  -I "pathname"      : Search path(s) for #include-files'
+	echo '  -L                 : Display the default library (libbl95.a) name only and exit'
+	echo '  -m error_count     : Maximum error count before aborting the BL-compiler'
+	echo '  -M                 : Generates pseudo MAIN-program'
+	echo '  -n times           : Number of times to loop over the BL-compiled instructions'
+	echo '  -O                 : Optimize BLACKLIST-code'
+	echo '  -p                 : Further debugging: print table(s) of used symbols'
+	echo '  -8                 : Ignore the 8 character limit in strings'
+	exit 1
+fi
+
+
+BLACKLIST_FILE=$1
+
+set +e
+echo "$BLACKLIST_FILE" | egrep '\.b$' 1>/dev/null 2>&1
+has_b=$?
+
+echo "$BLACKLIST_FILE" | egrep '\.B$' 1>/dev/null 2>&1
+has_B=$?
+set -e
+
+if [[ $has_b -ne 0 ]] && [[ $has_B -ne 0 ]] ; then
+  echo "*** Error: Suffix .b or .B is missing from the BLACKLIST filename"
+  echo "$usage"
+  exit 1
+fi
+
+if [[ ! -f $BLACKLIST_FILE ]] ; then
+  echo "*** Error: BLACKLIST-file '$BLACKLIST_FILE' not found"
+  echo "$usage"
+  exit 1
+fi
+
+if [[ $has_B = 0 ]] ; then
+  $BL_CPP $include $BLACKLIST_FILE $BLACKLIST_FILE.$$ 2>/dev/null
+else
+  cp $BLACKLIST_FILE $BLACKLIST_FILE.$$
+fi
+
+STDMSG=blstdmsg.$$
+abort=no
+
+./bl95.x $args $BLACKLIST_FILE.$$ 1>$STDMSG 2>&1 || abort=yes
+pwd
+cat $STDMSG
+rm -f $BLACKLIST_FILE.$$ $STDMSG
+
+if [[ "$abort" = "yes" ]] ; then
+  echo "$CMD: There were error(s) found"
+  exit 1
+fi
+
+exit

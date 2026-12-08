@@ -1,11 +1,12 @@
-MODULE YOMCDH1S
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE YOMCDH1S
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 
 IMPLICIT NONE
@@ -36,6 +37,7 @@ SAVE
 !    *NDHFCO2S*     Number of fluxes for CO2
 !    *NDHVBIOS*     Number of variables for biomass
 !    *NDHFBIOS*     Number of fluxes for biomass
+!    *NDHVBVOCS*    Number of variables for BVOC emissions
 !    *NDHVVEGS*     Number of variables for vegetation
 !    *NDHFVEGS*     Number of fluxes for vegetation
 
@@ -61,6 +63,7 @@ INTEGER(KIND=JPIM) :: NDHVCO2S
 INTEGER(KIND=JPIM) :: NDHFCO2S
 INTEGER(KIND=JPIM) :: NDHVBIOS
 INTEGER(KIND=JPIM) :: NDHFBIOS
+INTEGER(KIND=JPIM) :: NDHVBVOCS
 INTEGER(KIND=JPIM) :: NDHVVEGS
 INTEGER(KIND=JPIM) :: NDHFVEGS
 END MODULE YOMCDH1S

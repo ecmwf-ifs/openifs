@@ -126,6 +126,7 @@ MODULE GOM_PLUS
 !     A.Geer      21-May-2019   NetCDF format gom_plus_dump to create colocated model datasets
 !     N.Bormann   06-Aug-2020   Modifications required for slant-path for all-sky
 !     F. Suzat    07-06-21      Correct back memory leak inserted by error
+!     P.Lopez     09-Jan-2023   Added accumulated total lightning.
 
 use parkind1  , only : jpim, jpib, jprb
 use yomhook   , only : lhook, dr_hook, jphook
@@ -140,8 +141,7 @@ use yomcoctp  , only : nscatt
 !use yomphy    , only : yrphy
 use yomvert   , only : tvertical_geom,alloc_copy_vertical_geom,dealloc_vertical_geom
 use pardim    , only : jpnppm
-use yomvar    , only : lecv
-use yomjbecv  , only : lsktecv
+use yomjbecv  , only : lsktecv, ltslecv, lsicecv
 
 implicit none
 
@@ -150,7 +150,7 @@ public type_gom_plus, ih
 
 
 type type_gom_plus
-  integer(kind=jpim) :: ndlen, nflevg, nhoriz, nppm, nxyb, ngems, nlev_soil
+  integer(kind=jpim) :: ndlen, nflevg, nhoriz, nppm, nxyb, ngems, nlev_soil, nlev_xts
   logical            :: lsrg, lhydro_sum, lphys, lcanari, ldirclsmod
   real(kind=jprb) :: missing_value
   real(kind=jprb), pointer, contiguous :: lat   (:,:)    => null()
@@ -161,10 +161,9 @@ type type_gom_plus
   real(kind=jprb), pointer, contiguous :: tstar (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: t0    (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: ts    (:,:)    => null()
-  real(kind=jprb), pointer, contiguous :: ts_ir (:,:)    => null()
-  real(kind=jprb), pointer, contiguous :: ts_mw (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: ls    (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: ci    (:,:)    => null()
+  real(kind=jprb), pointer, contiguous :: esic  (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: ws    (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: sn    (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: u10n  (:,:)    => null()
@@ -199,6 +198,8 @@ type type_gom_plus
   real(kind=jprb), pointer, contiguous :: rsn   (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: es    (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: prec_accum (:,:) => null()
+  real(kind=jprb), pointer, contiguous :: litot_accum (:,:) => null()
+  real(kind=jprb), pointer, contiguous :: box_area(:,:)  => null()
   real(kind=jprb), pointer, contiguous :: sdfor (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: t2m   (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: d2m   (:,:)    => null()
@@ -209,6 +210,7 @@ type type_gom_plus
   real(kind=jprb), pointer, contiguous :: lail  (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: laih  (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: sndt  (:,:)    => null()
+  real(kind=jprb), pointer, contiguous :: sndtemp  (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: sndp  (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: cvl   (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: cvh   (:,:)    => null()
@@ -224,6 +226,7 @@ type type_gom_plus
   real(kind=jprb), pointer, contiguous :: et2   (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: eh2   (:,:)    => null()
   real(kind=jprb), pointer, contiguous :: ev1   (:,:)    => null()
+  real(kind=jprb), pointer, contiguous :: err   (:,:)    => null()
 !canari
   real(kind=jprb), pointer, contiguous :: presh (:,:,:)  => null()
   real(kind=jprb), pointer, contiguous :: presf (:,:,:)  => null()
@@ -279,6 +282,17 @@ type type_gom_plus
   real(kind=jprb), private, allocatable :: store_ua1(:,:,:,:)
   real(kind=jprb), private, allocatable :: store_soil(:,:,:,:)
   real(kind=jprb), private, allocatable :: store_ppm(:,:,:,:,:)
+! XCV
+  real(kind=jprb), pointer, contiguous :: xci   (:,:)   => null()
+  real(kind=jprb), pointer, contiguous :: xsink1(:,:)   => null()
+  real(kind=jprb), pointer, contiguous :: xsink2(:,:)   => null()
+  real(kind=jprb), pointer, contiguous :: xsink3(:,:)   => null()
+  real(kind=jprb), pointer, contiguous :: xts_ir (:,:)  => null()
+  real(kind=jprb), pointer, contiguous :: xts_mw (:,:)  => null()
+  real(kind=jprb), pointer, contiguous :: xts (:,:,:)   => null()
+  real(kind=jprb), private, allocatable :: store_xcv_1d(:,:,:)
+  real(kind=jprb), private, allocatable :: store_xcv_2d(:,:,:,:)
+
   type(tvertical_geom) :: vgeom
 end type
 save

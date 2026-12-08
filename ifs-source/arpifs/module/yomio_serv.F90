@@ -265,7 +265,7 @@ TYPE IO_SERV
   LOGICAL :: LLOG_OPEN = .FALSE.
 
 ! log base time
-  REAL(KIND=JPRB) :: ZBTIME
+  REAL(KIND=JPRD) :: ZBTIME
 
   INTEGER(KIND=JPIM) :: NMSG_LEVEL        = 1
   LOGICAL            :: LMSG_FLUSH        = .TRUE.

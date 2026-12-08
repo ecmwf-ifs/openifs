@@ -6,7 +6,7 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction
 
-cmake_minimum_required( VERSION 3.15.0 FATAL_ERROR )
+cmake_minimum_required( VERSION 3.20.0 FATAL_ERROR )
 
 find_package( ecbuild 3.1 REQUIRED )
 
@@ -14,9 +14,6 @@ find_package( ecbuild 3.1 REQUIRED )
 # compile_flags.cmake which seems to be included in ecbuild_system.cmake.
 option(IFS_CHECK_BOUNDS "Enable bounds checking" OFF)
 option(IFS_INIT_SNAN "Initialize REALs with signaling NaNs" OFF)
-option(IFS_SHARED_LIBS "Build shared libraries (overrides BUILD_SHARED_LIBS)" ON)
-
-set(BUILD_SHARED_LIBS ${IFS_SHARED_LIBS})
 
 set( PROJECT_NAME ifs )
 
@@ -49,7 +46,7 @@ include( ifs_target_ignore_missing_symbols )
 
 # ecbuild_enable_fortran: Set Fortran module directory. With ECBUILD_2_COMPAT=ON this automatically gets added as a global
 # include as well, but we don't want to export it as include_directory as it may otherwise
-# lead to sp builds including dp modules. Therefore temporarily set ECBUILD_2_COMPAT=OFF until 
+# lead to sp builds including dp modules. Therefore temporarily set ECBUILD_2_COMPAT=OFF until
 # all of ifs-source works with ECBUILD_2_COMPAT=OFF
 set( ECBUILD_2_COMPAT.backup ${ECBUILD_2_COMPAT} )
 set( ECBUILD_2_COMPAT OFF )
@@ -78,6 +75,8 @@ ecbuild_add_option(FEATURE AEOLUS     DESCRIPTION "Build Aeolus project"   DEFAU
 ecbuild_add_option(FEATURE NEMO       DESCRIPTION "Build NEMO project"     DEFAULT ON)
 ecbuild_add_option(FEATURE OBSTAT     DESCRIPTION "Build Obstat project"   DEFAULT ON)
 ecbuild_add_option(FEATURE OOPS       REQUIRED_PACKAGES "oops"             DEFAULT ON)
+ecbuild_add_option(FEATURE IFS_TEST   DESCRIPTION "Enable ifs-tests"       DEFAULT ON)
+ecbuild_add_option(FEATURE IFS_TEST_T95 DESCRIPTION "Enable t95 ifs-tests and fetch t95 input data" DEFAULT OFF CONDITION HAVE_IFS_TEST)
 
 # ecbuild_add_option changes the value of ENABLE_<FEATURE> to the value of IFS_${PREC}_ENABLE_<FEATURE>.
 # We need logic to prevent this from changing here for sub-projects that need both SP and DP
@@ -107,6 +106,10 @@ ecbuild_find_package(eckit         REQUIRED)
 ecbuild_find_package(fckit         REQUIRED)
 ecbuild_find_package(multio        REQUIRED)
 ecbuild_find_package(ecflow_light  REQUIRED)
+ecbuild_find_package(fiat          REQUIRED)
+ecbuild_find_package(field_api     REQUIRED)
+ecbuild_find_package(ectrans       REQUIRED)
+ecbuild_find_package(ecrad         REQUIRED)
 
 ecbuild_add_option(FEATURE ATLAS     REQUIRED_PACKAGES "atlas VERSION 0.17.1" DEFAULT ON)
 
@@ -142,7 +145,7 @@ endif()
 ecbuild_find_package( NAME MKL QUIET )
 ecbuild_add_option( FEATURE MKL
                     DESCRIPTION "Use MKL for BLAS dgemm"
-                    DEFAULT OFF
+                    DEFAULT ON
                     CONDITION MKL_FOUND )
 
 if( HAVE_MKL )
@@ -189,12 +192,14 @@ endif()
 if(multio_FOUND)
   set(MULTIO_LIBRARIES)
   if(multio_HAVE_FDB5)
-    # multio-fapi is unreferenced by libarpifs (which calls libmultio directly), so
-    # a --as-needed linker drops it along with multio-api and its action plugins.
-    list(APPEND MULTIO_LIBRARIES -Wl,--push-state,--no-as-needed multio-fapi -Wl,--pop-state)
-  else()
-    list(APPEND MULTIO_LIBRARIES multio-fapi)
+    # Force the linkage of multio-fdb5 for static builds
+    if(NOT BUILD_SHARED_LIBS)
+      list(APPEND MULTIO_LIBRARIES -Wl,--push-state,--no-as-needed multio-fapi -Wl,--pop-state)
+    else()
+      list(APPEND MULTIO_LIBRARIES multio-fapi)
+    endif()
   endif()
+  list(APPEND MULTIO_LIBRARIES multio-fapi)
 endif()
 
 include(ProcessorCount)
@@ -216,10 +221,12 @@ list(APPEND IFS_DEFINITIONS
   NONCRAYF
   _RTTOV_DO_DISTRIBCOEF
   _RTTOV_NETCDF
-  _RTTOV_HDF
   WITH_WAVE
   WITH_FCKIT
   UseCDF_CMF
+  IFS_CMF
+  NoAtom_CMF
+  UseMPI_CMF
   WITHOUT_SURFEX
   ODB_API_SUPPORT
 )
@@ -235,12 +242,17 @@ if(HAVE_ATLAS)
   list(APPEND IFS_DEFINITIONS WITH_ATLAS)
 endif()
 
-if( HAVE_SINGLE_PRECISION ) 
+#if(HAVE_HDF5)
+#  list(APPEND IFS_DEFINITIONS _RTTOV_HDF _RTTOV_HDF_F2003)
+#endif()
+
+if( HAVE_SINGLE_PRECISION )
   list(APPEND IFS_DEFINITIONS PARKIND1_SINGLE )
   set(PREC SP)
 else()
   set(PREC DP)
 endif()
+set( IFS_PRECISION  "${PREC}" )
 string( TOLOWER "${PREC}" prec )
 
 # If both forecast- and OpenIFS-only, then no definitions are appended as
@@ -277,11 +289,9 @@ if( HAVE_MGRIDS )
   add_subdirectory( atlas_apps )
 endif()
 include(dummy)
-include(fiat)
 include(intfb)
 include(nemo)
 include(ifsaux)
-include(field_api)
 include(algor)
 include(surf)
 include(climfield)
@@ -296,6 +306,14 @@ include(install_bin)
 
 if ( ENABLE_SCMEC )
   include(scmec)
+endif()
+
+# Set any remaining variables for the tests and for ecBuild to pass via ifs-import.cmake.in:
+set( IFS_EXECUTABLE               ${CMAKE_BINARY_DIR}/bin/ifsMASTER.${PREC} )
+set( SCM_EXECUTABLE               ${CMAKE_BINARY_DIR}/bin/MASTER_scm.${PREC} )
+set( IFS_BLACKLIST_LIBRARY_PATH   ${PROJECT_BINARY_DIR} )
+if( HAVE_IFS_TEST )
+  add_subdirectory(test)
 endif()
 
 # Link mpi_serial library to targets with SERIAL property.
@@ -326,7 +344,7 @@ set(timing_file ${CMAKE_BINARY_DIR}/compile_times.log)
 string(TIMESTAMP tstamp UTC)
 file(APPEND ${timing_file} "===== ${PROJECT_NAME} - ${tstamp} =====\n")
 foreach(target ${${PROJECT_NAME}_ALL_EXES} ${${PROJECT_NAME}_ALL_LIBS})
-  set( compiler_launcher /usr/bin/time -ao ${timing_file} -f "(%e s) %C" )
+  set( compiler_launcher command time -ao ${timing_file} -f "(%e s) %C" )
   set_property(TARGET ${target} PROPERTY Fortran_COMPILER_LAUNCHER ${compiler_launcher})
   set_property(TARGET ${target} PROPERTY C_COMPILER_LAUNCHER ${compiler_launcher})
   set_property(TARGET ${target} PROPERTY CXX_COMPILER_LAUNCHER ${compiler_launcher})
@@ -334,16 +352,11 @@ endforeach()
 
 ### finalize project
 
-# Set any remaining variables for ecBuild to pass via ifs-import.cmake.in:
-set( IFS_EXECUTABLE               ${CMAKE_BINARY_DIR}/bin/ifsMASTER.${PREC} )
-set( SCM_EXECUTABLE               ${CMAKE_BINARY_DIR}/bin/MASTER_scm.${PREC} )
-set( IFS_BLACKLIST_LIBRARY_PATH   ${PROJECT_BINARY_DIR} )
-
 ecbuild_install_project( NAME ${PROJECT_NAME} )
 
 ecbuild_print_summary()
 
-# ifs-test will do find_package( ifs ), therefore, also export ifs_dp as ifs
+# For any project using find_package( ifs ), also export ifs_dp as ifs
 if( NOT ifs_DIR )
   set( ifs_DIR        ${${PROJECT_NAME}_BINARY_DIR} CACHE INTERNAL "alias to ${PROJECT_NAME}_BINARY_DIR" )
   set( ifs_BINARY_DIR ${${PROJECT_NAME}_BINARY_DIR} CACHE INTERNAL "alias to ${PROJECT_NAME}_BINARY_DIR" )

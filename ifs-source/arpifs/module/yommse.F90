@@ -23,6 +23,7 @@ USE PARKIND1, ONLY : JPIM, JPRB
 !      Modifications :
 !      P.Marguinaud : 11-09-2012 : New parameters
 
+USE YOMCT0, ONLY : JPNPST
 
 IMPLICIT NONE
 
@@ -34,6 +35,7 @@ LOGICAL :: LFTZERO   = .TRUE.        ! Force SURFEX fields to 0 in extension zon
 
 INTEGER(KIND=JPIM) :: NSURFEXCTLMAX = 3_JPIM
 INTEGER(KIND=JPIM) :: NSURFEXCTL = 3_JPIM
+INTEGER(KIND=JPIM) :: NSTEP_DUMP_STATE(JPNPST) = -1_JPIM
 
 CHARACTER(LEN=4) :: CPREFIX_SFX1 = 'SFX.', &
                   & CPREFIX_SFX2 = 'X'

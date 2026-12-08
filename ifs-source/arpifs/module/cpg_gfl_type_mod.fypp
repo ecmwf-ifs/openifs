@@ -1,0 +1,318 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:mute
+#:set config_file = os.path.dirname(_THIS_FILE_) + '/field_config.yaml'
+#:set config = field_config.VariableConfiguration(config_file)
+#:set gfl = config.groups['GFL']
+#:set variables = gfl.variables
+#:endmute
+MODULE CPG_GFL_TYPE_MOD
+
+USE FIELD_MODULE, ONLY: FIELD_3RB, FIELD_4RB
+USE FIELD_FACTORY_MODULE, ONLY: FIELD_NEW, FIELD_DELETE
+USE FIELD_REGISTRY_MOD, ONLY: FIELD_REGISTRY
+USE PARKIND1, ONLY : JPRB, JPIM
+
+IMPLICIT NONE
+
+PRIVATE
+
+TYPE CPG_GFL_3D_TYPE
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: P (:, :) => NULL ()
+  CLASS (FIELD_3RB), POINTER :: F_P => NULL ()
+END TYPE CPG_GFL_3D_TYPE
+
+
+TYPE, PUBLIC :: CPG_GFL_TYPE
+  LOGICAL :: LOWNED = .FALSE.
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ZVIEW (:,:,:) => NULL ()
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ZDATA (:,:,:,:) => NULL ()
+  CLASS (FIELD_4RB), POINTER :: F_DATA => NULL ()
+
+#:for v in variables
+#:if v.array == 1
+  TYPE (CPG_GFL_3D_TYPE), ALLOCATABLE :: ${v.name}$ (:)
+#:else
+  TYPE (CPG_GFL_3D_TYPE) :: ${v.name}$
+#:endif
+#:endfor
+
+  TYPE (CPG_GFL_3D_TYPE), ALLOCATABLE :: GFL (:)
+CONTAINS
+  PROCEDURE :: INIT_ => CPG_GFL_TYPE_INIT_
+  PROCEDURE :: INIT => CPG_GFL_TYPE_INIT
+  PROCEDURE :: UPDATE_VIEW => CPG_GFL_TYPE_UPDATE_VIEW
+  PROCEDURE :: FINAL => CPG_GFL_TYPE_FINAL
+END TYPE CPG_GFL_TYPE
+
+TYPE, EXTENDS (CPG_GFL_TYPE), PUBLIC :: CPG_GFLSL_TYPE
+CONTAINS
+  PROCEDURE :: INIT => CPG_GFLSL_TYPE_INIT
+END TYPE CPG_GFLSL_TYPE
+
+REAL (KIND=JPRB), TARGET, SAVE:: ZDUM2(1,1), ZDUM3(1,1,1)
+
+CONTAINS
+
+SUBROUTINE CPG_GFL_TYPE_INIT (SELF, REGISTRY, NLEV, &
+                             & YGFL, PERSISTENT, PGFL)
+
+USE OML_MOD, ONLY: OML_MAX_THREADS
+USE YOM_YGFL, ONLY: TYPE_GFLD
+
+CLASS (CPG_GFL_TYPE)                          :: SELF
+TYPE (FIELD_REGISTRY),              INTENT (INOUT) :: REGISTRY
+INTEGER (KIND=JPIM),                INTENT (IN)    :: NLEV
+TYPE (TYPE_GFLD),                   INTENT (IN)    :: YGFL
+LOGICAL, OPTIONAL,                  INTENT (IN)    :: PERSISTENT
+REAL (KIND=JPRB), OPTIONAL, TARGET, INTENT (IN)    :: PGFL (:, :, :, :)
+
+CALL SELF%INIT_ (REGISTRY, NLEV, YGFL, PERSISTENT, PGFL=PGFL, LDSL=.FALSE.)
+
+END SUBROUTINE CPG_GFL_TYPE_INIT
+
+SUBROUTINE CPG_GFLSL_TYPE_INIT (SELF, REGISTRY, NLEV, &
+                              & YGFL, PERSISTENT, PGFL)
+
+USE OML_MOD, ONLY: OML_MAX_THREADS
+USE YOM_YGFL, ONLY: TYPE_GFLD
+
+CLASS (CPG_GFLSL_TYPE)                        :: SELF
+TYPE (FIELD_REGISTRY),              INTENT (INOUT) :: REGISTRY
+INTEGER (KIND=JPIM),                INTENT (IN)    :: NLEV
+TYPE (TYPE_GFLD),                   INTENT (IN)    :: YGFL
+LOGICAL, OPTIONAL,                  INTENT (IN)    :: PERSISTENT
+REAL (KIND=JPRB), OPTIONAL, TARGET, INTENT (IN)    :: PGFL (:, :, :, :)
+
+CALL SELF%INIT_ (REGISTRY, NLEV, YGFL, PERSISTENT, PGFL=PGFL, LDSL=.TRUE.)
+
+END SUBROUTINE CPG_GFLSL_TYPE_INIT
+
+SUBROUTINE CPG_GFL_TYPE_INIT_ (SELF, REGISTRY, NLEV, &
+                             & YGFL, PERSISTENT, PGFL, LDSL)
+
+USE OML_MOD, ONLY: OML_MAX_THREADS
+USE YOM_YGFL, ONLY: TYPE_GFLD
+
+CLASS (CPG_GFL_TYPE)                          :: SELF
+TYPE (FIELD_REGISTRY),              INTENT (INOUT) :: REGISTRY
+INTEGER (KIND=JPIM),                INTENT (IN)    :: NLEV
+TYPE (TYPE_GFLD),                   INTENT (IN)    :: YGFL
+LOGICAL, OPTIONAL,                  INTENT (IN)    :: PERSISTENT
+REAL (KIND=JPRB), OPTIONAL, TARGET, INTENT (IN)    :: PGFL (:, :, :, :)
+LOGICAL,                            INTENT (IN)    :: LDSL
+
+LOGICAL :: LLPERSISTENT
+INTEGER (KIND=JPIM) :: ICOUNT, ISIZE, JFLD, IP
+LOGICAL :: LLSL
+
+LLSL = LDSL
+
+IF (LLSL) THEN
+  ISIZE = YGFL%NDIMSLP
+ELSE
+  ISIZE = YGFL%NUMFLDS
+ENDIF
+
+LLPERSISTENT = .FALSE.
+IF (PRESENT (PERSISTENT)) LLPERSISTENT = PERSISTENT
+
+IF (PRESENT (PGFL)) THEN
+  SELF%ZDATA => PGFL
+  SELF%LOWNED = .FALSE.
+  LLPERSISTENT = .TRUE.
+ELSEIF (LLPERSISTENT) THEN
+  ALLOCATE (SELF%ZDATA (REGISTRY%GEOM%YRDIM%NPROMA, NLEV, ISIZE, REGISTRY%GEOM%YRDIM%NGPBLKS))
+  SELF%LOWNED = .TRUE.
+ELSE
+  ALLOCATE (SELF%ZDATA (REGISTRY%GEOM%YRDIM%NPROMA, NLEV, ISIZE, OML_MAX_THREADS ()))
+  SELF%LOWNED = .TRUE.
+ENDIF
+
+CALL FIELD_NEW (SELF%F_DATA, DATA=SELF%ZDATA, PERSISTENT=LLPERSISTENT)
+
+ICOUNT = 0
+
+#:for v in variables
+#:if v.array == 1
+
+IF (ASSOCIATED (YGFL%Y${v.name}$)) THEN
+  IF (SIZE (YGFL%Y${v.name}$) > 0) THEN
+    ALLOCATE (SELF%${v.name}$(SIZE (YGFL%Y${v.name}$)))
+    DO JFLD = 1, SIZE (YGFL%Y${v.name}$)
+      IP = MERGE (YGFL%Y${v.name}$ (JFLD)%MPSLP, YGFL%Y${v.name}$ (JFLD)%MP, LLSL)
+      ICOUNT = ICOUNT + 1
+      IF (YGFL%Y${v.name}$ (JFLD)%MP > 0) THEN
+        CALL FIELD_NEW (SELF%${v.name}$(JFLD)%F_P, DATA=SELF%ZDATA (:, :, IP, :), PERSISTENT=LLPERSISTENT, LBOUNDS=[1, 1, 1])
+      ENDIF
+    ENDDO
+  ENDIF
+ENDIF
+
+#:else
+
+IP = MERGE (YGFL%Y${v.name}$%MPSLP, YGFL%Y${v.name}$%MP, LLSL)
+ICOUNT = ICOUNT + 1
+IF (YGFL%Y${v.name}$%MP > 0) THEN  
+  CALL FIELD_NEW (SELF%${v.name}$%F_P, DATA=SELF%ZDATA (:, :, IP, :), PERSISTENT=LLPERSISTENT, LBOUNDS=[1, 1, 1])
+ENDIF
+
+#:endif
+#:endfor
+
+ALLOCATE (SELF%GFL (ICOUNT))
+
+ICOUNT = 0
+
+#:for v in variables
+#:if v.array == 1
+
+IF (ASSOCIATED (YGFL%Y${v.name}$)) THEN
+  DO JFLD = 1, SIZE (YGFL%Y${v.name}$)
+    IP = MERGE (YGFL%Y${v.name}$ (JFLD)%MPSLP, YGFL%Y${v.name}$ (JFLD)%MP, LLSL)
+    ICOUNT = ICOUNT + 1
+    IF (IP > 0) THEN
+      SELF%GFL(ICOUNT)%F_P => SELF%${v.name}$(JFLD)%F_P 
+    ENDIF
+  ENDDO
+ENDIF
+
+#:else
+
+IP = MERGE (YGFL%Y${v.name}$%MPSLP, YGFL%Y${v.name}$%MP, LLSL)
+ICOUNT = ICOUNT + 1
+IF (IP > 0) THEN  
+  SELF%GFL(ICOUNT)%F_P => SELF%${v.name}$%F_P
+ENDIF
+
+#:endif
+#:endfor
+
+END SUBROUTINE CPG_GFL_TYPE_INIT_
+
+SUBROUTINE CPG_GFL_TYPE_UPDATE_VIEW (SELF, BLOCK_INDEX)
+
+CLASS (CPG_GFL_TYPE)         :: SELF
+INTEGER(KIND=JPIM), INTENT (IN)   :: BLOCK_INDEX
+INTEGER(KIND=JPIM) :: JFLD
+
+IF (ASSOCIATED (SELF%F_DATA)) THEN
+
+  SELF%ZVIEW => SELF%F_DATA%GET_VIEW (BLOCK_INDEX)
+
+#:for v in variables
+#:if v.array == 1
+
+  IF (ALLOCATED (SELF%${v.name}$)) THEN
+    DO JFLD = 1, SIZE (SELF%${v.name}$)
+      IF (ASSOCIATED (SELF%${v.name}$(JFLD)%F_P)) THEN
+        IF ((.NOT. SELF%${v.name}$(JFLD)%F_P%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (SELF%${v.name}$(JFLD)%P))) THEN
+          SELF%${v.name}$(JFLD)%P => SELF%${v.name}$(JFLD)%F_P%GET_VIEW (BLOCK_INDEX)
+        ENDIF
+      ELSEIF (.NOT. ASSOCIATED (SELF%${v.name}$(JFLD)%P)) THEN
+        SELF%${v.name}$(JFLD)%P => ZDUM2
+      ENDIF
+    ENDDO
+  ENDIF
+
+#:else
+
+  IF (ASSOCIATED (SELF%${v.name}$%F_P)) THEN
+    IF ((.NOT. SELF%${v.name}$%F_P%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (SELF%${v.name}$%P))) THEN
+      SELF%${v.name}$%P => SELF%${v.name}$%F_P%GET_VIEW (BLOCK_INDEX)
+    ENDIF
+  ELSEIF (.NOT. ASSOCIATED (SELF%${v.name}$%P)) THEN
+    SELF%${v.name}$%P => ZDUM2
+  ENDIF
+
+#:endif
+#:endfor
+
+  DO JFLD = 1, SIZE (SELF%GFL)
+    IF (ASSOCIATED (SELF%GFL (JFLD)%F_P)) THEN
+      IF ((.NOT. SELF%GFL (JFLD)%F_P%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (SELF%GFL (JFLD)%P))) THEN
+        SELF%GFL (JFLD)%P  => SELF%GFL (JFLD)%F_P%GET_VIEW (BLOCK_INDEX)
+      ENDIF
+    ELSEIF (.NOT. ASSOCIATED (SELF%GFL (JFLD)%F_P)) THEN
+      SELF%GFL (JFLD)%P  => ZDUM2
+    ENDIF
+  ENDDO
+
+ELSE
+
+  SELF%ZVIEW => ZDUM3
+
+#:for v in variables
+#:if v.array
+
+  IF (ALLOCATED (SELF%${v.name}$)) THEN
+    DO JFLD = 1, SIZE (SELF%${v.name}$)
+      IF (.NOT. ASSOCIATED (SELF%${v.name}$(JFLD)%P)) SELF%${v.name}$(JFLD)%P  => ZDUM2
+    ENDDO
+  ENDIF
+
+#:else
+
+  IF (.NOT. ASSOCIATED (SELF%${v.name}$%P)) SELF%${v.name}$%P  => ZDUM2
+
+#:endif
+#:endfor
+
+ENDIF
+
+END SUBROUTINE CPG_GFL_TYPE_UPDATE_VIEW
+
+SUBROUTINE CPG_GFL_TYPE_FINAL (SELF)
+CLASS (CPG_GFL_TYPE)          :: SELF
+
+INTEGER (KIND=JPIM) :: JFLD
+
+IF (ASSOCIATED (SELF%F_DATA)) CALL FIELD_DELETE (SELF%F_DATA)
+SELF%F_DATA => NULL ()
+
+IF (SELF%LOWNED) THEN
+  IF (ASSOCIATED (SELF%ZDATA)) DEALLOCATE (SELF%ZDATA)
+ENDIF
+
+SELF%ZDATA => NULL ()
+SELF%ZVIEW => NULL ()
+
+IF (ALLOCATED (SELF%GFL)) DEALLOCATE (SELF%GFL)
+
+#:for v in reversed (variables)
+#:if v.array
+
+IF (ALLOCATED (SELF%${v.name}$)) THEN
+  DO JFLD = 1, SIZE (SELF%${v.name}$)
+    IF (ASSOCIATED (SELF%${v.name}$(JFLD)%F_P)) THEN
+      CALL FIELD_DELETE (SELF%${v.name}$(JFLD)%F_P) 
+    ENDIF
+    SELF%${v.name}$(JFLD)%F_P => NULL ()
+    SELF%${v.name}$(JFLD)%P => NULL ()
+  ENDDO
+ENDIF
+
+#:else
+
+IF (ASSOCIATED (SELF%${v.name}$%F_P)) THEN
+  CALL FIELD_DELETE (SELF%${v.name}$%F_P) 
+ENDIF
+SELF%${v.name}$%F_P => NULL ()
+SELF%${v.name}$%P => NULL ()
+
+#:endif
+#:endfor
+
+END SUBROUTINE CPG_GFL_TYPE_FINAL
+
+END MODULE CPG_GFL_TYPE_MOD
+

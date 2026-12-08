@@ -130,7 +130,7 @@ DO JL=KIDIA,KFDIA
       ! Parameter b(T) in Eq.(1) of Hanson and Mauersberger (1988), p.857.         
       ZBT  = 38.9855_JPRB - 11397.0_JPRB/ZTEMP + 0.009179_JPRB*ZTEMP        
       ! HNO3 partial pressure (Torr/Pa !!!). Hanson and Mauersberger (1988), Eq.(1), p.857.
-      ZHNO3EQ = 10.0_JPRB**(ZMT*LOG10(ZPW*ZPREF/100.*0.75_JPRB) + ZBT)     
+      ZHNO3EQ = 10.0_JPRB**(ZMT*LOG10(ZPW*ZPREF/100._JPRB*0.75_JPRB) + ZBT)     
 
       !VH IF (ZPN0T/ZHNO3EQ > 1.0_JPRB) THEN
       IF (ZPN0T > RCHEM_SSR_NAT_PSC*ZHNO3EQ) THEN

@@ -429,9 +429,6 @@ IF(MYPROC == 1) THEN
        PDDHCS_TOT(KDOM+KDIMDOM*(JCS-1))=PDDHCS(JCS)
      ENDDO
 
-     !gol!!! contournement de bug des DDH de surface, ne pas entrer dans le cycle perenne!
-     YDTDDH%PDDHFSVI(1:IPLVFS)=0._JPRB
-
      YDTDDH%PDDHFSVI(1:IPLVFS)=YDTDDH%PDDHFSVI(1:IPLVFS)*ZUSFC
 
    ELSE ! LFLEXDIA

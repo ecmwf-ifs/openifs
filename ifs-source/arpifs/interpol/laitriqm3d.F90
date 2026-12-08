@@ -10,38 +10,36 @@
 ! 
 
 !option! -O extendreorder
-SUBROUTINE LAITRIQM3D(YDVETA,LDQM3DCONS,KSLB1,KPROMA,KST,KPROF,KFLEV, &
- & KFLDN,KFLDX,KQM,PDLAT,PCLA,PDLO,PCLO,KL0,PVINTW, &
- & PDVER,PXSL,PXF)
+SUBROUTINE LAITRIQM3D(YDVETA,KSLB1,KPROMA,KST,KEND,KFLEV, &
+ & KFLDN,KFLDX,KQM,PDLAT,PCLA,PDLO,PCLO,KL0,PVINTW,PDVER,PXSL,PXF)
 
 ! Purpose :
 ! -------
 !   LAITRIQM3D - semi-Lagrangian scheme: tri-dimensional 32-point
-!   interpolations with optional 3d quasi-monotonic limiters built in.
-!   KQM=1 is a combined ecmwf quasi-cubic/linear scheme which is by 
-!   construction quasi-monotone while KQM=2 is the standard 
-!   Bermejo & Staniforth applied in 3D. 
-!   KQM=2 is equivavalent to calling LAITRI(KQM=0) with
-!   and then LAQMLITER() but slightly more efficient here.
+!   interpolations with 3d quasi-monotonic limiters built in.
+!   KQM=2 is the standard 3D Bermejo & Staniforth qiasi-monotone SL limiter (QMSL). 
+!   This is equivavalent with calling LAITRI(KQM=0) and then LAQMLITER().
 !   Differs form the standard limiter KQM=2 in laitri as it is 3d
-!   limiter applied only once at the end of all 1-d interpolations. 
+!   limiter applied only once at the end of all 1-d interpolations.
+!   
+
 !    
 
 ! Interface :
 ! ---------
 !   INPUT:
 !     YDVETA - defining the vertical coordinate: eta
-!     LDQM3DCONS - Bermejo & Staniforth quasi-monotone limiter, see type_gfld in yom_ygfl 
 !     KSLB1   - horizontal dimension for grid-point quantities
 !     KPROMA  - horizontal dimension for interpolation point quantities
 !     KST     - first element of arrays where computations are performed
-!     KPROF   - depth of work
+!     KEND   - depth of work
 !     KFLEV   - vertical dimension
 !     KFLDN   - number of the first field
 !     KFLDX   - number of the last field
 !     KQM     - type of limiter
-!               1: standard Bermejo-Staniforth
-!               2: use linear interpolant which is qm by definition
+!               2: standard Bermejo-Staniforth
+!               3: Bermejo-Staniforth + conservative adjustment similar to ILMC Sorensen et al, in the vertical
+!               4: like Bermejo & Staniforth limiter but use linear interpolant to limit which is qm by definition
 !     PDLAT   - distance for horizontal linear interpolations in latitude
 !     PCLA    - weights for horizontal cubic interpolations in latitude
 !     PDLO    - distances for horizontal linear interpolations
@@ -78,10 +76,11 @@ SUBROUTINE LAITRIQM3D(YDVETA,LDQM3DCONS,KSLB1,KPROMA,KST,KPROF,KFLEV, &
 ! -------------
 ! Original : Feb-2016
 ! O. Marsden April 2017 : remove dependency on YOM_YGFL by passing in LDQM3DCONS as argument
+! M. Diamantakis May 2024: Restructuring of IQM options and improvement of LQM3DCONS - now KQM=3
 ! End modifications
 !------------------------------------------------------------------------------
 
-USE PARKIND1 , ONLY : JPIM, JPRB, JPIA
+USE PARKIND1 , ONLY : JPIM, JPRB
 USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMVERT  , ONLY : TVETA
 
@@ -90,14 +89,13 @@ USE YOMVERT  , ONLY : TVETA
 IMPLICIT NONE
 
 TYPE(TVETA)       ,INTENT(IN)  :: YDVETA
-LOGICAL           ,INTENT(IN)  :: LDQM3DCONS
 INTEGER(KIND=JPIM),INTENT(IN)  :: KSLB1 
 INTEGER(KIND=JPIM),INTENT(IN)  :: KPROMA 
 INTEGER(KIND=JPIM),INTENT(IN)  :: KFLEV 
 INTEGER(KIND=JPIM),INTENT(IN)  :: KFLDN 
 INTEGER(KIND=JPIM),INTENT(IN)  :: KFLDX 
 INTEGER(KIND=JPIM),INTENT(IN)  :: KST 
-INTEGER(KIND=JPIM),INTENT(IN)  :: KPROF 
+INTEGER(KIND=JPIM),INTENT(IN)  :: KEND 
 INTEGER(KIND=JPIM),INTENT(IN)  :: KQM
 REAL(KIND=JPRB)   ,INTENT(IN)  :: PDLAT(KPROMA,KFLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)  :: PCLA(KPROMA,KFLEV,3)
@@ -106,202 +104,178 @@ REAL(KIND=JPRB)   ,INTENT(IN)  :: PCLO(KPROMA,KFLEV,3,2)
 INTEGER(KIND=JPIM),INTENT(IN)  :: KL0(KPROMA,KFLEV,0:3)
 REAL(KIND=JPRB)   ,INTENT(IN)  :: PVINTW(KPROMA,KFLEV,3)
 REAL(KIND=JPRB)   ,INTENT(IN)  :: PDVER(KPROMA,KFLEV)
-REAL(KIND=JPRB)   ,INTENT(IN)  :: PXSL(KSLB1*(KFLDX-KFLDN+1))
+REAL(KIND=JPRB),TARGET,INTENT(IN)  :: PXSL(KSLB1*(KFLDX-KFLDN+1))
 REAL(KIND=JPRB)   ,INTENT(OUT) :: PXF(KPROMA,KFLEV)
 
 !------------------------------------------------------------------------------
 
-INTEGER(KIND=JPIA) :: IV0L1, IV0L2, IV1L0, IV1L1, IV1L2, IV1L3, &
- & IV2L0, IV2L1, IV2L2, IV2L3, IV3L1, IV3L2
-INTEGER(KIND=JPIM) :: JLEV, JROF, IQM
-
-REAL(KIND=JPRB) :: ZF111(KPROMA), ZF112(KPROMA), ZF121(KPROMA), ZF122(KPROMA)
-REAL(KIND=JPRB) :: ZF211(KPROMA), ZF212(KPROMA), ZF221(KPROMA), ZF222(KPROMA)
-REAL(KIND=JPRB) :: Z01(KPROMA), Z02(KPROMA)
-REAL(KIND=JPRB) :: Z10(KPROMA), Z11(KPROMA), Z12(KPROMA), Z13(KPROMA)
-REAL(KIND=JPRB) :: Z20(KPROMA), Z21(KPROMA), Z22(KPROMA), Z23(KPROMA)
-REAL(KIND=JPRB) :: Z31(KPROMA), Z32(KPROMA)
-REAL(KIND=JPRB) :: ZRVETA(KFLEV)
+INTEGER(KIND=JPIM) :: JLEV, JROF, IL1,IL2,IL3
+REAL(KIND=JPRB) :: ZX,Z01,Z10,Z11,Z12,Z20,Z21,Z22,Z31
 REAL(KIND=JPRB) :: ZSURPL(KPROMA)
-REAL(KIND=JPRB) :: Z0, Z1, Z2, Z3, ZMIN, ZMAX, ZDMAX, ZDMIN, ZXF
+REAL(KIND=JPRB) :: ZMIN, ZMAX, ZDMIN, ZDMAX, ZXF
 REAL(KIND=JPRB) :: ZINF, ZINFLO1, ZINFLO2, ZSUP, ZSUPLO1, ZSUPLO2 
+REAL(KIND=JPRB) :: Z0(KPROMA), Z1(KPROMA), Z2(KPROMA), Z3(KPROMA)
+REAL(KIND=JPRB) :: ZN1(KPROMA), ZX1(KPROMA), ZN2(KPROMA), ZX2(KPROMA)
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !------------------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('LAITRIQM3D',0,ZHOOK_HANDLE)
 
-!------------------------------------------------------------------------------
-
 ! 1. Interpolations
 !    --------------
 
-! offsets for getting values on interpolation stencil
-IV0L1=1
-IV0L2=2
-IV1L0=  KSLB1
-IV1L1=1+KSLB1
-IV1L2=2+KSLB1
-IV1L3=3+KSLB1
-IV2L0=IV1L0+KSLB1
-IV2L1=IV1L1+KSLB1
-IV2L2=IV1L2+KSLB1
-IV2L3=IV1L3+KSLB1
-IV3L1=IV2L1+KSLB1
-IV3L2=IV2L2+KSLB1
+IL1=KSLB1
+IL2=IL1+KSLB1
+IL3=IL2+KSLB1
 
-! 8 point quasi-monotone correction with vertical adjustment
-! to improve conservation
-IF (LDQM3DCONS.AND.(KQM==2)) THEN
-  IQM=3
-  ZRVETA(1)=1.0_JPRB
-  DO JLEV=2,KFLEV
-    ZRVETA(JLEV)=(YDVETA%VETAH(JLEV)-YDVETA%VETAH(JLEV-1))/(YDVETA%VETAH(JLEV-1)-YDVETA%VETAH(JLEV-2))
-  ENDDO
+! 8 point quasi-monotone correction with vertical adjustment to improve conservation
+IF (KQM==3) THEN
   ZSURPL(:)=0.0_JPRB
-ELSE
-  IQM=KQM
 ENDIF
 
 ! 32-point interpolations
 DO JLEV=1,KFLEV
-    ! interpolations in longitude
-!DIR$ PREFERVECTOR
-  DO JROF=KST,KPROF
-    ! interpolations in longitude, stencil level 0
-    Z10(JROF)=PXSL(KL0(JROF,JLEV,1)+IV0L1)+PDLO(JROF,JLEV,1)&
-      & *(PXSL(KL0(JROF,JLEV,1)+IV0L2)-PXSL(KL0(JROF,JLEV,1)+IV0L1))
-    Z20(JROF)=PXSL(KL0(JROF,JLEV,2)+IV0L1)+PDLO(JROF,JLEV,2)&
-      & *(PXSL(KL0(JROF,JLEV,2)+IV0L2)-PXSL(KL0(JROF,JLEV,2)+IV0L1))
-    ! interpolations in longitude, stencil level 1
-    Z01(JROF)=PXSL(KL0(JROF,JLEV,0)+IV1L1)+PDLO(JROF,JLEV,0)&
-      & *(PXSL(KL0(JROF,JLEV,0)+IV1L2)-PXSL(KL0(JROF,JLEV,0)+IV1L1))
-  ENDDO
-!DIR$ PREFERVECTOR
-  DO JROF=KST,KPROF
-    ZF111(JROF)=PXSL(KL0(JROF,JLEV,1)+IV1L1)
-    ZF211(JROF)=PXSL(KL0(JROF,JLEV,1)+IV1L2)
-    Z11(JROF)=PXSL(KL0(JROF,JLEV,1)+IV1L0)&
-      & +PCLO(JROF,JLEV,1,1)*(ZF111(JROF)-PXSL(KL0(JROF,JLEV,1)+IV1L0))&
-      & +PCLO(JROF,JLEV,2,1)*(ZF211(JROF)-PXSL(KL0(JROF,JLEV,1)+IV1L0))&
-      & +PCLO(JROF,JLEV,3,1)*&
-      & (PXSL(KL0(JROF,JLEV,1)+IV1L3)-PXSL(KL0(JROF,JLEV,1)+IV1L0))
-  ENDDO
-!DIR$ PREFERVECTOR
-  DO JROF=KST,KPROF
-    ZF121(JROF)=PXSL(KL0(JROF,JLEV,2)+IV1L1)
-    ZF221(JROF)=PXSL(KL0(JROF,JLEV,2)+IV1L2)
-    Z21(JROF)=PXSL(KL0(JROF,JLEV,2)+IV1L0)&
-      & +PCLO(JROF,JLEV,1,2)*(ZF121(JROF)-PXSL(KL0(JROF,JLEV,2)+IV1L0))&
-      & +PCLO(JROF,JLEV,2,2)*(ZF221(JROF)-PXSL(KL0(JROF,JLEV,2)+IV1L0))&
-      & +PCLO(JROF,JLEV,3,2)*&
-      & (PXSL(KL0(JROF,JLEV,2)+IV1L3)-PXSL(KL0(JROF,JLEV,2)+IV1L0))
-  ENDDO
-!DIR$ PREFERVECTOR
-  DO JROF=KST,KPROF
-    Z31(JROF)=PXSL(KL0(JROF,JLEV,3)+IV1L1)+PDLO(JROF,JLEV,3)&
-      & *(PXSL(KL0(JROF,JLEV,3)+IV1L2)-PXSL(KL0(JROF,JLEV,3)+IV1L1))
-    ! interpolations in longitude, stencil level 2
-    Z02(JROF)=PXSL(KL0(JROF,JLEV,0)+IV2L1)+PDLO(JROF,JLEV,0)&
-      & *(PXSL(KL0(JROF,JLEV,0)+IV2L2)-PXSL(KL0(JROF,JLEV,0)+IV2L1))
-  ENDDO
-!DIR$ PREFERVECTOR
-  DO JROF=KST,KPROF
-    ZF112(JROF)=PXSL(KL0(JROF,JLEV,1)+IV2L1)
-    ZF212(JROF)=PXSL(KL0(JROF,JLEV,1)+IV2L2)
-    Z12(JROF)=PXSL(KL0(JROF,JLEV,1)+IV2L0)&
-      & +PCLO(JROF,JLEV,1,1)*(ZF112(JROF)-PXSL(KL0(JROF,JLEV,1)+IV2L0))&
-      & +PCLO(JROF,JLEV,2,1)*(ZF212(JROF)-PXSL(KL0(JROF,JLEV,1)+IV2L0))&
-      & +PCLO(JROF,JLEV,3,1)*&
-      & (PXSL(KL0(JROF,JLEV,1)+IV2L3)-PXSL(KL0(JROF,JLEV,1)+IV2L0))
-  ENDDO
-!DIR$ PREFERVECTOR
-  DO JROF=KST,KPROF
-    ZF122(JROF)=PXSL(KL0(JROF,JLEV,2)+IV2L1)
-    ZF222(JROF)=PXSL(KL0(JROF,JLEV,2)+IV2L2)
-    Z22(JROF)=PXSL(KL0(JROF,JLEV,2)+IV2L0)&
-      & +PCLO(JROF,JLEV,1,2)*(ZF122(JROF)-PXSL(KL0(JROF,JLEV,2)+IV2L0))&
-      & +PCLO(JROF,JLEV,2,2)*(ZF222(JROF)-PXSL(KL0(JROF,JLEV,2)+IV2L0))&
-      & +PCLO(JROF,JLEV,3,2)*&
-      & (PXSL(KL0(JROF,JLEV,2)+IV2L3)-PXSL(KL0(JROF,JLEV,2)+IV2L0))
-  ENDDO
-!DIR$ PREFERVECTOR
-  DO JROF=KST,KPROF
-    Z32(JROF)=PXSL(KL0(JROF,JLEV,3)+IV2L1)+PDLO(JROF,JLEV,3)&
-      & *(PXSL(KL0(JROF,JLEV,3)+IV2L2)-PXSL(KL0(JROF,JLEV,3)+IV2L1))
-    ! interpolations in longitude, stencil level 3
-    Z13(JROF)=PXSL(KL0(JROF,JLEV,1)+IV3L1)+PDLO(JROF,JLEV,1)&
-      & *(PXSL(KL0(JROF,JLEV,1)+IV3L2)-PXSL(KL0(JROF,JLEV,1)+IV3L1))
-    Z23(JROF)=PXSL(KL0(JROF,JLEV,2)+IV3L1)+PDLO(JROF,JLEV,2)&
-      & *(PXSL(KL0(JROF,JLEV,2)+IV3L2)-PXSL(KL0(JROF,JLEV,2)+IV3L1))
+  ! interpolations on levels 0 and 3 (linear)
+  !DIR$ IVDEP
+  !NEC$ IVDEP
+  DO JROF=KST,KEND
+    ZX = PXSL(KL0(JROF,JLEV,1)+1)
+    Z11 = ZX+PDLO(JROF,JLEV,1)*(PXSL(KL0(JROF,JLEV,1)+2)-ZX)
+
+    ZX = PXSL(KL0(JROF,JLEV,2)+1)
+    Z12 = ZX+PDLO(JROF,JLEV,2)*(PXSL(KL0(JROF,JLEV,2)+2)-ZX)
+
+    Z0(JROF) = Z11+PDLAT(JROF,JLEV)*(Z12-Z11)
+
+    ZX = PXSL(IL3+KL0(JROF,JLEV,1)+1)
+    Z21 = ZX+PDLO(JROF,JLEV,1)*(PXSL(IL3+KL0(JROF,JLEV,1)+2)-ZX)
+
+    ZX = PXSL(IL3+KL0(JROF,JLEV,2)+1)
+    Z22 = ZX+PDLO(JROF,JLEV,2)*(PXSL(IL3+KL0(JROF,JLEV,2)+2)-ZX)
+
+    Z3(JROF) = Z21+PDLAT(JROF,JLEV)*(Z22-Z21)
   ENDDO
 
-  DO JROF=KST,KPROF
-    ! interpolations in latitude, stencil levels 0, 1, 2, 3
-    Z0=Z10(JROF)+PDLAT(JROF,JLEV)*(Z20(JROF)-Z10(JROF))
-    Z1=Z01(JROF)+PCLA(JROF,JLEV,1)*(Z11(JROF)-Z01(JROF))&
-      & +PCLA(JROF,JLEV,2)*(Z21(JROF)-Z01(JROF))&
-      & +PCLA(JROF,JLEV,3)*(Z31(JROF)-Z01(JROF))
-    Z2=Z02(JROF)+PCLA(JROF,JLEV,1)*(Z12(JROF)-Z02(JROF))&
-      & +PCLA(JROF,JLEV,2)*(Z22(JROF)-Z02(JROF))&
-      & +PCLA(JROF,JLEV,3)*(Z32(JROF)-Z02(JROF))
-    Z3=Z13(JROF)+PDLAT(JROF,JLEV)*(Z23(JROF)-Z13(JROF))
-    ! final interpolation in vertical
-    PXF(JROF,JLEV)=Z0&
-      & +PVINTW(JROF,JLEV,1)*(Z1-Z0)&
-      & +PVINTW(JROF,JLEV,2)*(Z2-Z0)&
-      & +PVINTW(JROF,JLEV,3)*(Z3-Z0)  
+  ! interpolations on levels 1 and 2 (cubic)
+  !DIR$ IVDEP
+  !NEC$ IVDEP
+  DO JROF=KST,KEND
+    ! level 1
+    ZX = PXSL(IL1+KL0(JROF,JLEV,0)+1)
+    Z01 = ZX+PDLO(JROF,JLEV,0)*(PXSL(IL1+KL0(JROF,JLEV,0)+2)-ZX)
+
+    ZX = PXSL(IL1+KL0(JROF,JLEV,1))
+    Z11 = PXSL(IL1+KL0(JROF,JLEV,1)+1)
+    Z12 = PXSL(IL1+KL0(JROF,JLEV,1)+2)
+    Z10 = ZX+PCLO(JROF,JLEV,1,1)*(Z11-ZX)+PCLO(JROF,JLEV,2,1)*(Z12-ZX)+&
+      &PCLO(JROF,JLEV,3,1)*(PXSL(IL1+KL0(JROF,JLEV,1)+3)-ZX)
+
+    ZX = PXSL(IL1+KL0(JROF,JLEV,2))
+    Z21 = PXSL(IL1+KL0(JROF,JLEV,2)+1)
+    Z22 = PXSL(IL1+KL0(JROF,JLEV,2)+2)
+    Z20 = ZX+PCLO(JROF,JLEV,1,2)*(Z21-ZX)+PCLO(JROF,JLEV,2,2)*(Z22-ZX)+&
+      &PCLO(JROF,JLEV,3,2)*(PXSL(IL1+KL0(JROF,JLEV,2)+3)-ZX)
+
+    ZX = PXSL(IL1+KL0(JROF,JLEV,3)+1)
+    Z31 = ZX+PDLO(JROF,JLEV,3)*(PXSL(IL1+KL0(JROF,JLEV,3)+2)-ZX)
+
+    Z1(JROF) = Z01+PCLA(JROF,JLEV,1)*(Z10-Z01)+PCLA(JROF,JLEV,2)*(Z20-Z01)+&
+      &PCLA(JROF,JLEV,3)*(Z31-Z01)
+
+    ZN1(JROF) = MIN(Z11,Z12,Z21,Z22)
+    ZX1(JROF) = MAX(Z11,Z12,Z21,Z22)
+
+    ! level 2
+    Z01 = PXSL(IL2+KL0(JROF,JLEV,0)+1)
+    Z01 = Z01+PDLO(JROF,JLEV,0)*(PXSL(IL2+KL0(JROF,JLEV,0)+2)-Z01)
+
+    Z10 = PXSL(IL2+KL0(JROF,JLEV,1))
+    Z11 = PXSL(IL2+KL0(JROF,JLEV,1)+1)
+    Z12 = PXSL(IL2+KL0(JROF,JLEV,1)+2)
+    Z10 = Z10+PCLO(JROF,JLEV,1,1)*(Z11-Z10)+PCLO(JROF,JLEV,2,1)*(Z12-Z10)+&
+      &PCLO(JROF,JLEV,3,1)*(PXSL(IL2+KL0(JROF,JLEV,1)+3)-Z10)
+
+    Z20 = PXSL(IL2+KL0(JROF,JLEV,2))
+    Z21 = PXSL(IL2+KL0(JROF,JLEV,2)+1)
+    Z22 = PXSL(IL2+KL0(JROF,JLEV,2)+2)
+    Z20 = Z20+PCLO(JROF,JLEV,1,2)*(Z21-Z20)+PCLO(JROF,JLEV,2,2)*(Z22-Z20)+&
+      &PCLO(JROF,JLEV,3,2)*(PXSL(IL2+KL0(JROF,JLEV,2)+3)-Z20)
+
+    Z31 = PXSL(IL2+KL0(JROF,JLEV,3)+1)
+    Z31 = Z31+PDLO(JROF,JLEV,3)*(PXSL(IL2+KL0(JROF,JLEV,3)+2)-Z31)
+
+    Z2(JROF) = Z01+PCLA(JROF,JLEV,1)*(Z10-Z01)+PCLA(JROF,JLEV,2)*(Z20-Z01)+&
+      &PCLA(JROF,JLEV,3)*(Z31-Z01)
+
+    ZN2(JROF) = MIN(Z11,Z12,Z21,Z22)
+    ZX2(JROF) = MAX(Z11,Z12,Z21,Z22)
   ENDDO
-  
-  IF (IQM==1) THEN
-    DO JROF=KST,KPROF
-      ! compute local min/max
-      ZMIN=MIN(ZF111(JROF),ZF211(JROF),ZF121(JROF),ZF221(JROF),&
-        &       ZF112(JROF),ZF212(JROF),ZF122(JROF),ZF222(JROF))
-      ZMAX=MAX(ZF111(JROF),ZF211(JROF),ZF121(JROF),ZF221(JROF),&
-        &       ZF112(JROF),ZF212(JROF),ZF122(JROF),ZF222(JROF))
-      ! limit
-      IF (PXF(JROF,JLEV)>ZMAX.OR.PXF(JROF,JLEV)<ZMIN) THEN
-        !     Linear interpolation.
-        ZSUPLO1 = ZF111(JROF)+PDLO(JROF,JLEV,1)*(ZF211(JROF)-ZF111(JROF))
-        ZSUPLO2 = ZF121(JROF)+PDLO(JROF,JLEV,2)*(ZF221(JROF)-ZF121(JROF))  
-        ZINFLO1 = ZF112(JROF)+PDLO(JROF,JLEV,1)*(ZF212(JROF)-ZF112(JROF))  
-        ZINFLO2 = ZF122(JROF)+PDLO(JROF,JLEV,2)*(ZF222(JROF)-ZF122(JROF))
-        ZSUP    = ZSUPLO1+PDLAT(JROF,JLEV)*(ZSUPLO2-ZSUPLO1)
-        ZINF    = ZINFLO1+PDLAT(JROF,JLEV)*(ZINFLO2-ZINFLO1)
-        PXF(JROF,JLEV) = ZSUP+PDVER(JROF,JLEV)*(ZINF-ZSUP)
-      ENDIF
-    ENDDO
-  ELSEIF (IQM==2) THEN
-    DO JROF=KST,KPROF
-      ! compute local min/max
-      ZMIN=MIN(ZF111(JROF),ZF211(JROF),ZF121(JROF),ZF221(JROF),&
-        &       ZF112(JROF),ZF212(JROF),ZF122(JROF),ZF222(JROF))
-      ZMAX=MAX(ZF111(JROF),ZF211(JROF),ZF121(JROF),ZF221(JROF),&
-        &       ZF112(JROF),ZF212(JROF),ZF122(JROF),ZF222(JROF))
+
+  !DIR$ IVDEP
+  !CDIR NODEP
+  DO JROF=KST,KEND
+    PXF(JROF,JLEV) = Z0(JROF)+PVINTW(JROF,JLEV,1)*(Z1(JROF)-Z0(JROF))+&
+      &PVINTW(JROF,JLEV,2)*(Z2(JROF)-Z0(JROF))+PVINTW(JROF,JLEV,3)*(Z3(JROF)-Z0(JROF))
+  ENDDO
+
+  IF (KQM==2) THEN
+    DO JROF=KST,KEND
+      ZMIN = MIN(ZN1(JROF),ZN2(JROF))
+      ZMAX = MAX(ZX1(JROF),ZX2(JROF))
+
       ! limit
       PXF(JROF,JLEV)=MAX(ZMIN,MIN(ZMAX,PXF(JROF,JLEV)))
     ENDDO
-  ELSEIF ((IQM==3)) THEN
-    DO JROF=KST,KPROF
-      ZMIN=MIN(ZF111(JROF),ZF211(JROF),ZF121(JROF),ZF221(JROF),&
-        &       ZF112(JROF),ZF212(JROF),ZF122(JROF),ZF222(JROF))
-      ZMAX=MAX(ZF111(JROF),ZF211(JROF),ZF121(JROF),ZF221(JROF),&
-        &       ZF112(JROF),ZF212(JROF),ZF122(JROF),ZF222(JROF))
+  ELSEIF (KQM==3) THEN
+    DO JROF=KST,KEND
+      ZMIN = MIN(ZN1(JROF),ZN2(JROF))
+      ZMAX = MAX(ZX1(JROF),ZX2(JROF))
+
       ZXF=PXF(JROF,JLEV)+ZSURPL(JROF)
       PXF(JROF,JLEV)=MAX(ZMIN,MIN(ZMAX,ZXF))
-      ZDMAX=MAX(ZXF,ZMAX) - ZMAX
-      ZDMIN=MIN(ZXF,ZMIN) - ZMIN
-      IF(ABS(ZDMAX) >= ABS(ZDMIN)) THEN 
-        ZSURPL(JROF)=ZDMAX*ZRVETA(JLEV)
+    ! ZDMAX=MAX(ZXF,ZMAX) - ZMAX
+      IF (ZXF < ZMAX) THEN
+        ZDMAX= 0._JPRB
       ELSE
-        ZSURPL(JROF)=ZDMIN*ZRVETA(JLEV)
+        ZDMAX= ZXF - ZMAX
+      ENDIF
+    ! ZDMIN=MIN(ZXF,ZMIN) - ZMIN
+      IF (ZXF > ZMIN) THEN
+        ZDMIN= 0._JPRB
+      ELSE
+        ZDMIN= ZXF - ZMIN
+      ENDIF
+      IF(ABS(ZDMAX) >= ABS(ZDMIN)) THEN 
+        ZSURPL(JROF)=ZDMAX*YDVETA%VETA_LAITRIQM3D(JLEV)
+      ELSE
+        ZSURPL(JROF)=ZDMIN*YDVETA%VETA_LAITRIQM3D(JLEV)
+      ENDIF
+    ENDDO
+  ELSEIF (KQM==4) THEN
+    DO JROF=KST,KEND
+      ZMIN = MIN(ZN1(JROF),ZN2(JROF))
+      ZMAX = MAX(ZX1(JROF),ZX2(JROF))
+      ! limit
+      IF (PXF(JROF,JLEV)>ZMAX.OR.PXF(JROF,JLEV)<ZMIN) THEN
+         !     Linear interpolation.
+         Z11 = PXSL(IL1+KL0(JROF,JLEV,1)+1)
+         Z21 = PXSL(IL1+KL0(JROF,JLEV,2)+1)
+         Z12 = PXSL(IL2+KL0(JROF,JLEV,1)+1)
+         Z22 = PXSL(IL2+KL0(JROF,JLEV,2)+1)
+         ZSUPLO1 = Z11+PDLO(JROF,JLEV,1)*(PXSL(IL1+KL0(JROF,JLEV,1)+2)-Z11)
+         ZSUPLO2 = Z21+PDLO(JROF,JLEV,2)*(PXSL(IL1+KL0(JROF,JLEV,2)+2)-Z21)
+         ZINFLO1 = Z12+PDLO(JROF,JLEV,1)*(PXSL(IL2+KL0(JROF,JLEV,1)+2)-Z12)
+         ZINFLO2 = Z22+PDLO(JROF,JLEV,2)*(PXSL(IL2+KL0(JROF,JLEV,2)+2)-Z22)
+         ZSUP = ZSUPLO1+PDLAT(JROF,JLEV)*(ZSUPLO2-ZSUPLO1)
+         ZINF = ZINFLO1+PDLAT(JROF,JLEV)*(ZINFLO2-ZINFLO1)
+         PXF(JROF,JLEV) = ZSUP+PDVER(JROF,JLEV)*(ZINF-ZSUP)
       ENDIF
     ENDDO
   ENDIF
+  
 ENDDO
-
-!------------------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('LAITRIQM3D',1,ZHOOK_HANDLE)
 END SUBROUTINE LAITRIQM3D
+

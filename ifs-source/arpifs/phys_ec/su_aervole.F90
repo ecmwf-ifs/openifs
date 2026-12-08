@@ -937,7 +937,7 @@ ENDIF
 !                 --------------------------------------
  
 NVDATES = JVEMTIM(1) 
-ZMINUT  = RHGMT/60.
+ZMINUT  = RHGMT/60._JPRB
 INTERPT = NINTERPT
 
 IF (NSTEP <= 12) THEN

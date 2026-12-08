@@ -9,7 +9,7 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE STEPO(YDGEOMETRY,YDFIELDS,YDMTRAJ,YDMODEL,CDCONF,YDJOT,YDVARBC,YDTCV5,YDGOM5,YDODB,YDFPOS,YDFPDATA)
+SUBROUTINE STEPO(YDGEOMETRY,YDFIELDS,YDMTRAJ,YDMODEL,CDCONF,YDJOT,YDVARBC,YDTCV5,YDGOM5,YDODB,YDFPOS,YDFPDATA,LDSPMASCOR)
 
 !**** *STEPO*  - Controls integration job at lowest level
 
@@ -81,6 +81,7 @@ SUBROUTINE STEPO(YDGEOMETRY,YDFIELDS,YDMTRAJ,YDMODEL,CDCONF,YDJOT,YDVARBC,YDTCV5
 !   SJ Lock  Oct 2017     Options to reduce frequency of SPPT/SPP pattern updates
 !   M. Leutbecher Oct 2020 SPP abstraction
 !   F. Vana and S. Lang January 2023: SPPT updated for ICI
+!   M. Diamantakis (Sep 2025): Changes for more efficient execution of pressure fixer
 !
 ! End Modifications
 !------------------------------------------------------------------------------
@@ -127,12 +128,12 @@ TYPE(MODEL)         , INTENT(INOUT) :: YDMODEL
 CHARACTER(LEN=9)    , INTENT(IN)    :: CDCONF
 TYPE(JO_TABLE)      , INTENT(INOUT), OPTIONAL :: YDJOT
 TYPE(CLASS_VARBC)   , INTENT(INOUT), OPTIONAL :: YDVARBC
-TYPE(TOVSCV)        , INTENT(IN),    OPTIONAL :: YDTCV5
+TYPE(TOVSCV)        , INTENT(INOUT), OPTIONAL :: YDTCV5
 TYPE(CLASS_SUPERGOM), INTENT(INOUT), OPTIONAL :: YDGOM5
 CLASS(DBASE)        , INTENT(INOUT), OPTIONAL :: YDODB
 TYPE(TFPOS)         , INTENT(IN), OPTIONAL    :: YDFPOS
 TYPE(TFPDATA)       , INTENT(INOUT), OPTIONAL :: YDFPDATA
-
+LOGICAL             , INTENT(IN), OPTIONAL    :: LDSPMASCOR
 !      -----------------------------------------------------------
 CHARACTER(LEN=1)   :: CLCONF_TRANSDIR
 INTEGER(KIND=JPIM) :: ISPEC2, ISPEC2V
@@ -165,6 +166,9 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 CHARACTER(LEN=256) :: CLTEMP, CLGRIB, CLPATOUTN, CLLABEL
 CHARACTER(LEN=3)   :: CLJRF
 
+CHARACTER          :: CCNFSPCM
+INTEGER(KIND=JPIM) :: ICNFSPCM
+
 TYPE (GRIDPOINT_FIELD) :: YLGPAUX, YLGPSPP   !> auxiliary gridpoint fields
 
 !      -----------------------------------------------------------
@@ -196,6 +200,8 @@ TYPE (GRIDPOINT_FIELD) :: YLGPAUX, YLGPSPP   !> auxiliary gridpoint fields
 #include "write_grid_grib.intfb.h"
 #include "write_spec_grib.intfb.h"
 #include "zeroddh.intfb.h"
+#include "cormassdry.intfb.h"
+#include "spcmnew.intfb.h"
 
 !      -----------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('STEPO',0,ZHOOK_HANDLE)
@@ -227,7 +233,6 @@ ASSOCIATE(NPROMA=>YDDIM%NPROMA, NSPEC2=>YDDIM%NSPEC2, &
 
 !*       0.    VARIOUS INITIALIZATION
 !              ----------------------
-
 ! Timestepping on grid-point GFL is done when both:
 ! - grid-point calculations are required
 ! - direct spectral transforms are required
@@ -297,7 +302,14 @@ IF(CDCONF(2:2) /= '0') THEN
  &                 YDMODEL%YRML_DYN%YRDYN%LRFRIC,YDMODEL%YRML_DYN%YRDYN%RKRF,CDCONF,YDSPEC,YDMTRAJ=YDMTRAJ,LDFPOS=LLFPOS)
   ENDIF
 
-
+  IF (PRESENT(LDSPMASCOR)) THEN
+     IF (LDSPMASCOR) THEN     
+        CALL CORMASSDRY(YDGEOMETRY,YDMODEL%YRML_GCONF%YGFL,YDDYN,YDSPEC,YDGMV,YDFIELDS%YRGFL%GFL,NSTEP,YDDYN%LGPMASCOR)
+     ELSE
+        YDDYN%GMASSINC=0.0_JPRB
+     ENDIF
+  ENDIF
+  
   !--------
   ! Relaxation
   IF (LRLXG .AND. NSTEP > 1) THEN
@@ -564,6 +576,9 @@ ENDIF
 !*       9.    SPECTRAL COMPUTATIONS.
 !              ----------------------
 
+CALL GET_ENVIRONMENT_VARIABLE("spcmnew",CCNFSPCM,ICNFSPCM)
+IF (ICNFSPCM==0) CCNFSPCM='t'
+
 IF (CDCONF(9:9) /= '0') THEN
   LLIAU=LIAU.AND.(NSTEP>=NSTARTIAU).AND.(NSTEP<=NSTOPIAU).AND.(NCURRENT_ITER==NSITER)
   !*    standard spectral computations
@@ -579,13 +594,23 @@ IF (CDCONF(9:9) /= '0') THEN
         ISPEC2=0
         ISPEC2V=0
       ENDIF
-      CALL ESPCM(YDGEOMETRY,YDMODEL,YDFIELDS,CDCONF(9:9),LLESPCL,LLIAU,ISPEC2,ISPEC2V)
+      IF (CCNFSPCM=='t') THEN
+        CALL SPCMNEW(YDGEOMETRY,YDMODEL,YDFIELDS,CDCONF(9:9),LLESPCL,LLIAU,ISPEC2,ISPEC2V)
+      ELSE 
+        CALL ESPCM(YDGEOMETRY,YDMODEL,YDFIELDS,CDCONF(9:9),LLESPCL,LLIAU,ISPEC2,ISPEC2V)
+      ENDIF
     ENDIF
   ELSE
     IF (LR2D) THEN
       CALL SPC2M(YDGEOMETRY,YDRIP,YDDYN,CDCONF(9:9),YDSPEC)
     ELSE
-      CALL SPCM(YDGEOMETRY,YDMODEL,CDCONF(9:9),YDSPEC,YDGMV)
+      ISPEC2=0
+      ISPEC2V=0
+      IF (CCNFSPCM=='t') THEN
+        CALL SPCMNEW(YDGEOMETRY,YDMODEL,YDFIELDS,CDCONF(9:9),LLESPCL,LLIAU,ISPEC2,ISPEC2V)
+      ELSE
+        CALL SPCM(YDGEOMETRY,YDMODEL,CDCONF(9:9),YDSPEC,YDGMV)
+      ENDIF
     ENDIF
   ENDIF
 

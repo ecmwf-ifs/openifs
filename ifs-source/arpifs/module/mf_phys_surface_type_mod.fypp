@@ -24,7 +24,9 @@ USE YOMDYN, ONLY : TDYN
 
 IMPLICIT NONE
 
-TYPE MF_PHYS_SURF_TYPE
+PRIVATE
+
+TYPE, PUBLIC :: MF_PHYS_SURF_TYPE
   ! --------------------------------------
   ! ----  Surface field group views  -----
 #:for group in prognostic
@@ -37,11 +39,11 @@ TYPE MF_PHYS_SURF_TYPE
 CONTAINS
   PROCEDURE :: INIT => MF_PHYS_SURF_TYPE_INIT
   PROCEDURE :: UPDATE_VIEW => MF_PHYS_SURF_TYPE_UPDATE_VIEW
-  PROCEDURE :: SET9TO0 => MF_PHYS_SURF_TYPE_SET9TO0
-  PROCEDURE :: SET1TO9 => MF_PHYS_SURF_TYPE_SET1TO9
-  PROCEDURE :: SET1TO0 => MF_PHYS_SURF_TYPE_SET1TO0
-  PROCEDURE :: SET0TO1 => MF_PHYS_SURF_TYPE_SET0TO1
-  PROCEDURE :: PHTFILT => MF_PHYS_SURF_TYPE_PHTFILT
+#:for parallel in ['', '_HOST_PARALLEL', '_DEVICE_PARALLEL']
+#:for method in ['SET9TO0', 'SET1TO9', 'SET1TO0', 'SET0TO1', 'PHTFILT']
+  PROCEDURE :: ${method}$${parallel}$ => MF_PHYS_SURF_TYPE_${method}$${parallel}$
+#:endfor
+#:endfor
   PROCEDURE :: FINAL => MF_PHYS_SURF_TYPE_FINAL
 END TYPE MF_PHYS_SURF_TYPE
 
@@ -75,55 +77,40 @@ CONTAINS
 
   END SUBROUTINE MF_PHYS_SURF_TYPE_UPDATE_VIEW
 
-  SUBROUTINE MF_PHYS_SURF_TYPE_SET9TO0(SELF)
+#:for parallel in ['', '_HOST_PARALLEL', '_DEVICE_PARALLEL']
+#:for method in ['SET9TO0', 'SET1TO9', 'SET1TO0', 'SET0TO1']
+  SUBROUTINE MF_PHYS_SURF_TYPE_${method}$${parallel}$(SELF)
     ! Field update operation for timestepping schemes
     CLASS(MF_PHYS_SURF_TYPE) :: SELF
 
 #:for group in prognostic
-    CALL SELF%GSP_${group.short}$%SET9TO0()
+    CALL SELF%GSP_${group.short}$%${method}$${parallel}$()
 #:endfor
-  END SUBROUTINE MF_PHYS_SURF_TYPE_SET9TO0
+  END SUBROUTINE MF_PHYS_SURF_TYPE_${method}$${parallel}$
 
-  SUBROUTINE MF_PHYS_SURF_TYPE_SET1TO9(SELF)
-    ! Field update operation for timestepping schemes
-    CLASS(MF_PHYS_SURF_TYPE) :: SELF
-
-#:for group in prognostic
-    CALL SELF%GSP_${group.short}$%SET1TO9()
 #:endfor
-  END SUBROUTINE MF_PHYS_SURF_TYPE_SET1TO9
-
-  SUBROUTINE MF_PHYS_SURF_TYPE_SET1TO0(SELF)
-    ! Field update operation for timestepping schemes
-    CLASS(MF_PHYS_SURF_TYPE) :: SELF
-
-#:for group in prognostic
-    CALL SELF%GSP_${group.short}$%SET1TO0()
-#:endfor
-  END SUBROUTINE MF_PHYS_SURF_TYPE_SET1TO0
-
-  SUBROUTINE MF_PHYS_SURF_TYPE_SET0TO1(SELF)
-    ! Field update operation for timestepping schemes
-    CLASS(MF_PHYS_SURF_TYPE) :: SELF
-
-#:for group in prognostic
-    CALL SELF%GSP_${group.short}$%SET0TO1()
-#:endfor
-  END SUBROUTINE MF_PHYS_SURF_TYPE_SET0TO1
-
-  SUBROUTINE MF_PHYS_SURF_TYPE_PHTFILT(SELF, YDDYN)
+  SUBROUTINE MF_PHYS_SURF_TYPE_PHTFILT${parallel}$(SELF, YDDYN)
     ! Field update operation for timestepping schemes
     CLASS(MF_PHYS_SURF_TYPE) :: SELF
     TYPE(TDYN), INTENT(IN) :: YDDYN
 
 #:for group in prognostic
-    CALL SELF%GSP_${group.short}$%PHTFILT(YDDYN)
+    CALL SELF%GSP_${group.short}$%PHTFILT${parallel}$(YDDYN)
 #:endfor
-  END SUBROUTINE MF_PHYS_SURF_TYPE_PHTFILT
+  END SUBROUTINE MF_PHYS_SURF_TYPE_PHTFILT${parallel}$
+
+#:endfor
 
   SUBROUTINE MF_PHYS_SURF_TYPE_FINAL(SELF)
     ! Finalize underlying field storage
     CLASS(MF_PHYS_SURF_TYPE) :: SELF
+
+#:for group in prognostic
+    CALL SELF%GSP_${group.short}$%FINAL
+#:endfor
+#:for group in diagnostic
+    CALL SELF%GSD_${group.short}$%FINAL
+#:endfor
 
   END SUBROUTINE MF_PHYS_SURF_TYPE_FINAL
 

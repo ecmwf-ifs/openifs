@@ -77,12 +77,13 @@ SUBROUTINE HELDSUAREZ(YDVAB,YDCVER,YDDIMV,YDSURF, YDRIP,KIDIA, KFDIA, KLON, KLEV
 !      K. Yessad (July 2014): Move some variables.
 !      K. Yessad (Feb 2018): remove deep-layer formulations.
 !      R. El Khatib 08-Jul-2022 Contribution to the encapsulation of YOMCST and YOETHF
+!      2022-08-25 J.M. Piriou: for some variables, double precision JPRD required for simple precision runs.
 !-----------------------------------------------------------------------
 
 USE YOMVERT            , ONLY : TVAB, VP00
 USE YOMDIMV            , ONLY : TDIMV
 USE SURFACE_FIELDS_MIX , ONLY : TSURF
-USE PARKIND1           , ONLY : JPIM, JPRB
+USE PARKIND1           , ONLY : JPIM, JPRB, JPRD
 USE YOMHOOK            , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMCST             , ONLY : YDCST=>YRCST ! allows use of included functions. REK.
 USE YOMLUN             , ONLY : NULOUT
@@ -135,7 +136,10 @@ INTEGER(KIND=JPIM) :: I_STAT
 
 REAL(KIND=JPRB) :: ZEXP1, ZEXP2, ZPHI_0, ZPID180, ZHS_A
 REAL(KIND=JPRB) :: ZSIGMAF(KLEV), ZSIGMAH(0:KLEV)
-REAL(KIND=JPRB) :: ZSTATI, ZTIMTR, ZTETA, ZDECLIM, ZCODECM, ZNHFACT
+REAL(KIND=JPRB) :: ZSTATI, ZDECLIM, ZCODECM, ZNHFACT
+
+! Double precision JPRD required for simple precision runs.
+REAL(KIND=JPRD) :: ZTIMTR, ZTETA
 
 REAL(KIND=JPRB) :: ZPRE9(KLON,0:YDDIMV%NFLEVG),ZPRE9F(KLON,YDDIMV%NFLEVG)
 REAL(KIND=JPRB) :: ZXYB9(KLON,YDDIMV%NFLEVG,YYTXYB%NDIM)

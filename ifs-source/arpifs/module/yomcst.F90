@@ -162,6 +162,31 @@ TYPE TCST
   REAL(KIND=JPRB) :: RALPD
   REAL(KIND=JPRB) :: RBETD
   REAL(KIND=JPRB) :: RGAMD
+
+! A1.9 Slant total delay constats
+! * RK1 Atmospheric refractivity constant Thayer (1974)
+! * RK2 Atmospheric refractivity constant Bevis (1994)
+! * RK3 Atmospheric refractivity constant Bevis (1994)
+! * RGNSSSAT Distance from geocentre to GNSS satellite
+! * RGNSSEAR Earth radius
+! * RAWGS WGS 84 equatorial radius
+! * REWGS WGS 84 first eccentricity
+! * RFWGS WGS 84 flattening
+! * RGEQU gravity at equator
+! * RGRAT gravity ratio???
+! * RKSSOM ???
+
+  REAL(KIND=JPRB) :: RK1
+  REAL(KIND=JPRB) :: RK2
+  REAL(KIND=JPRB) :: RK3
+  REAL(KIND=JPRB) :: RGNSSSAT
+  REAL(KIND=JPRB) :: RGNSSEAR
+  REAL(KIND=JPRB) :: RAWGS
+  REAL(KIND=JPRB) :: REWGS
+  REAL(KIND=JPRB) :: RFWGS
+  REAL(KIND=JPRB) :: RGEQU
+  REAL(KIND=JPRB) :: RGRAT
+  REAL(KIND=JPRB) :: RKSSOM
 END TYPE TCST
 
 !*    Common of physical constants
@@ -312,10 +337,38 @@ REAL(KIND=JPRB),PROTECTED :: RALPD
 REAL(KIND=JPRB),PROTECTED :: RBETD
 REAL(KIND=JPRB),PROTECTED :: RGAMD
 
+! MISSING VALUE
+REAL(KIND=JPRB),PROTECTED :: RUNDEF2
+
 ! NaN value
 CHARACTER(LEN=8), PARAMETER :: CSNAN = &
   & CHAR(0)//CHAR(0)//CHAR(0)//CHAR(0)//CHAR(0)//CHAR(0)//CHAR(244)//CHAR(127)
 REAL(KIND=JPRB),PROTECTED :: RSNAN
+
+! A1.9 Slant total delay constats
+! * RK1 Atmospheric refractivity constant Thayer (1974)
+! * RK2 Atmospheric refractivity constant Bevis (1994)
+! * RK3 Atmospheric refractivity constant Bevis (1994)
+! * RGNSSSAT Distance from geocentre to GNSS satellite
+! * RGNSSEAR Earth radius
+! * RAWGS WGS 84 equatorial radius
+! * REWGS WGS 84 first eccentricity
+! * RFWGS WGS 84 flattening
+! * RGEQU gravity at equator
+! * RGRAT gravity ratio???
+! * RKSSOM ???
+
+REAL(KIND=JPRB),PROTECTED :: RK1
+REAL(KIND=JPRB),PROTECTED :: RK2
+REAL(KIND=JPRB),PROTECTED :: RK3
+REAL(KIND=JPRB),PROTECTED :: RGNSSSAT
+REAL(KIND=JPRB),PROTECTED :: RGNSSEAR
+REAL(KIND=JPRB),PROTECTED :: RAWGS
+REAL(KIND=JPRB),PROTECTED :: REWGS
+REAL(KIND=JPRB),PROTECTED :: RFWGS
+REAL(KIND=JPRB),PROTECTED :: RGEQU
+REAL(KIND=JPRB),PROTECTED :: RGRAT
+REAL(KIND=JPRB),PROTECTED :: RKSSOM
 
 LOGICAL,PROTECTED :: L_HAS_BEEN_SETUP=.FALSE.
 
@@ -400,6 +453,17 @@ IF (LHOOK) CALL DR_HOOK('YOMCST:TCST_INIT',0,ZHOOK_HANDLE)
   RALPD     =   YDCST%RALPD    
   RBETD     =   YDCST%RBETD    
   RGAMD     =   YDCST%RGAMD    
+  RK1       =   YDCST%RK1 
+  RK2       =   YDCST%RK2
+  RK3       =   YDCST%RK3
+  RGNSSSAT  =   YDCST%RGNSSSAT
+  RGNSSEAR  =   YDCST%RGNSSEAR
+  RAWGS     =   YDCST%RAWGS
+  REWGS     =   YDCST%REWGS
+  RFWGS     =   YDCST%RFWGS
+  RGEQU     =   YDCST%RGEQU
+  RGRAT     =   YDCST%RGRAT
+  RKSSOM    =   YDCST%RKSSOM
 
 IF (LHOOK) CALL DR_HOOK('YOMCST:TCST_INIT',1,ZHOOK_HANDLE)
 
@@ -498,7 +562,8 @@ ASSOCIATE(RPI=>YDCST%RPI, RCLUM=>YDCST%RCLUM, RHPLA=>YDCST%RHPLA, RKBOL=>YDCST%R
  & RCW=>YDCST%RCW, RCS=>YDCST%RCS, RATM=>YDCST%RATM, RTT=>YDCST%RTT, RLVTT=>YDCST%RLVTT, RLSTT=>YDCST%RLSTT, RLVZER=>YDCST%RLVZER, &
  & RLSZER=>YDCST%RLSZER, RLMLT=>YDCST%RLMLT, RDT=>YDCST%RDT, RESTT=>YDCST%RESTT, RGAMW=>YDCST%RGAMW, RBETW=>YDCST%RBETW, &
  & RALPW=>YDCST%RALPW, RGAMS=>YDCST%RGAMS, RBETS=>YDCST%RBETS, RALPS=>YDCST%RALPS, RALPD=>YDCST%RALPD, RBETD=>YDCST%RBETD, &
- & RGAMD=>YDCST%RGAMD)
+ & RGAMD=>YDCST%RGAMD, RK1=>YDCST%RK1, RK2=>YDCST%RK2, RK3=>YDCST%RK3, RGNSSSAT=>YDCST%RGNSSSAT, RGNSSEAR=>YDCST%RGNSSEAR, &
+ & RAWGS=>YDCST%RAWGS, REWGS=>YDCST%REWGS, RFWGS=>YDCST%RFWGS, RGEQU=>YDCST%RGEQU, RGRAT=>YDCST%RGRAT, RKSSOM=>YDCST%RKSSOM)
 !      -----------------------------------------------------------------
 
 IF(L_HAS_BEEN_SETUP) CALL ABOR1('YOMCST:SETUP_CONSTANTS - ALREADY CALLED ONCE')
@@ -646,8 +711,28 @@ RBETD=RBETS-RBETW
 RALPD=RALPS-RALPW
 
 !     ------------------------------------------------------------------
+! Missing value
+RUNDEF2 = 1.E20_JPRB
+!     ------------------------------------------------------------------
 
-!*      10.    PRINTS
+!*      10.    SLANT TOTAL DELAY.
+!              ------------------
+
+RK1 = 7.7604E-7_JPRB
+RK2 = 7.040e-7_JPRB
+RK3 = 3.739e-3_JPRB
+RGNSSSAT = 26600000._JPRB
+RGNSSEAR =  6369000._JPRB
+RAWGS   = 6378137.000_JPRB
+REWGS   = 0.081819_JPRB
+RFWGS   = 0.003352811_JPRB
+RGEQU   = 9.7803253359_JPRB
+RGRAT   = 0.003449787_JPRB
+RKSSOM  = 0.001931853_JPRB
+
+!     ------------------------------------------------------------------
+
+!*      11.    PRINTS
 
 IF (KPRINTLEV >= 1) THEN
   WRITE(KULOUT,'(''0*** Constants of the ICM   ***'')')
@@ -711,6 +796,19 @@ IF (KPRINTLEV >= 1) THEN
   WRITE(KULOUT,'(10(1X,E10.4))') (ESW(RTT+10._JPRB*J),J=-4,4)
   WRITE(KULOUT,'(10(1X,E10.4))') (ESS(RTT+10._JPRB*J),J=-4,4)
   WRITE(KULOUT,'(10(1X,E10.4))') (ES (RTT+10._JPRB*J),J=-4,4)
+  WRITE(KULOUT,'(''RUNDEF2 = '',E14.7)') RUNDEF2
+  WRITE(KULOUT,'('' *** Slant total delay  ***'')')
+  WRITE(KULOUT,'(''        RK1  = '',E13.7)') RK1
+  WRITE(KULOUT,'(''        RK2  = '',E13.7)') RK2
+  WRITE(KULOUT,'(''        RK3  = '',E13.7)') RK3
+  WRITE(KULOUT,'(''   RGNSSSAT  = '',E13.7)') RGNSSSAT
+  WRITE(KULOUT,'(''   RGNSSEAR  = '',E13.7)') RGNSSEAR
+  WRITE(KULOUT,'(''      RAWGS  = '',E13.7)') RAWGS
+  WRITE(KULOUT,'(''      REWGS  = '',E13.7)') REWGS
+  WRITE(KULOUT,'(''      RFWGS  = '',E13.7)') RFWGS
+  WRITE(KULOUT,'(''      RGEQU  = '',E13.7)') RGEQU
+  WRITE(KULOUT,'(''      RGRAT  = '',E13.7)') RGRAT
+  WRITE(KULOUT,'(''      RKSSOM = '',E13.7)') RKSSOM
 ENDIF
 
 ! NAN value

@@ -7,7 +7,7 @@
 ! nor does it submit to any jurisdiction
 
 SUBROUTINE CLOUD_SUPERSATCHECK(YDECLDP, KIDIA, KFDIA, KLON, KLEV, KFTLIQICE, &
-                             &  PT, PQ, PA, PP, PSURF, & 
+                             &  PTSPHY, PT, PQ, PA, PP, PSURF, & 
                              &  PT_ADJ, PQ_ADJ, PA_ADJ, PL_ADJ, PI_ADJ)
 
 !------------------------------------------------------------------------------- 
@@ -27,6 +27,10 @@ SUBROUTINE CLOUD_SUPERSATCHECK(YDECLDP, KIDIA, KFDIA, KLON, KLEV, KFTLIQICE, &
 ! Author:
 !   R. Forbes Jan 2020
 !
+! Modification History
+!
+!  Oct 2024  R Forbes  Corrected bug in latent heat for Option (2) and added temperature
+!
 !------------------------------------------------------------------------------- 
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -44,6 +48,7 @@ INTEGER(KIND=JPIM),INTENT(IN) :: KFDIA        ! End array location
 INTEGER(KIND=JPIM),INTENT(IN) :: KLON         ! Number of grid points
 INTEGER(KIND=JPIM),INTENT(IN) :: KLEV         ! Number of levels
 INTEGER(KIND=JPIM),INTENT(IN) :: KFTLIQICE    ! Controls T-dependence for liquid/ice production
+REAL(KIND=JPRB),   INTENT(IN) :: PTSPHY       ! Physics timestep
 REAL(KIND=JPRB),   INTENT(IN) :: PT(KLON)     ! Input temperature (K)
 REAL(KIND=JPRB),   INTENT(IN) :: PQ(KLON)     ! Input humidity (K)
 REAL(KIND=JPRB),   INTENT(IN) :: PA(KLON)     ! Input cloud fraction (0-1)
@@ -68,6 +73,7 @@ REAL(KIND=JPRB) :: ZFOEELIQ  ! Factor for QSLIQ
 REAL(KIND=JPRB) :: ZFOEEICE  ! Factor for QSICE
 REAL(KIND=JPRB) :: ZFOKOOP   ! Factor for QSLIQK
 REAL(KIND=JPRB) :: ZFOEALFA  ! Mixed phase function from water (=1) to ice (=0)
+REAL(KIND=JPRB) :: ZFOETANH  ! Mixed phase function based on tanh
 REAL(KIND=JPRB) :: ZFOEEMIX  ! Factor for QSMIX
 REAL(KIND=JPRB) :: ZCOR      ! Factor for QSMIX
 REAL(KIND=JPRB) :: ZCORQSMIX ! Condensation correction factor for QSMIX
@@ -81,6 +87,7 @@ REAL(KIND=JPRB) :: ZFACI     ! Factor for ice cloud
 REAL(KIND=JPRB) :: ZSIGK     ! Sigma level
 REAL(KIND=JPRB) :: ZRHC      ! Critical relative humidity
 REAL(KIND=JPRB) :: ZEPSEC
+REAL(KIND=JPRB) :: ZSSICEFACTOR
 
 INTEGER(KIND=JPIM) :: JL
 
@@ -91,7 +98,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 !------------------------------------------------------------------------------- 
 IF (LHOOK) CALL DR_HOOK('CLOUD_SUPERSATCHECK',0,ZHOOK_HANDLE)
 
-ASSOCIATE(RSSICEFACTOR=>YDECLDP%RSSICEFACTOR, RTHOMO=>YDECLDP%RTHOMO, &
+ASSOCIATE(RKOOPTAU=>YDECLDP%RKOOPTAU, RTHOMO=>YDECLDP%RTHOMO, &
         & RAMID=>YDECLDP%RAMID,&
  & RETV=>YDCST%RETV,&
  & RLVTT=>YDCST%RLVTT,RLSTT=>YDCST%RLSTT,RLMLT=>YDCST%RLMLT,RTT=>YDCST%RTT,&
@@ -107,6 +114,7 @@ ASSOCIATE(RSSICEFACTOR=>YDECLDP%RSSICEFACTOR, RTHOMO=>YDECLDP%RTHOMO, &
  & RKOOP2=>YDTHF%RKOOP2)
 
 ZEPSEC = 1.E-14_JPRB
+ZSSICEFACTOR = MIN(PTSPHY/RKOOPTAU,1.0_JPRB)
 
 DO JL=KIDIA,KFDIA
 
@@ -184,12 +192,13 @@ DO JL=KIDIA,KFDIA
 
     ! Recalculate cloud cover and new gridbox mean saturation limit,
     !  if T>0, cloud fraction must be 1 if grid-mean is supersaturated 
-    !  if T<0, cloud fraction is reduced with timescale RKOOPTAU, i.e.
-    !          the cloudy part is reduced to qsmix and the 
+    !  if T<0, cloud fraction is reduced with timescale RKOOPTAU, 
+    !          multiplied by the 0-1 f(T) mixed-phase function ZFOEALFA.
+    !          The cloudy part is reduced to qsmix and the 
     !          clear air environment is reduced to qsliqk
-    ZFACI = ZFOEALFA + (1.0_JPRB-ZFOEALFA)*RSSICEFACTOR
+    ZFACI = ZFOEALFA + (1.0_JPRB-ZFOEALFA)*ZSSICEFACTOR
     ZDA   = (1.0_JPRB-ZA)*ZFACI
-    
+        
     ! Increase cloud amount using RKOOPTAU timescale
     ZA_UPD = ZA + ZDA
 
@@ -205,23 +214,46 @@ DO JL=KIDIA,KFDIA
   ! Calculate new values of temperature, humidity, condensate
   !-----------------------------------------------------------
   
-  PT_ADJ(JL) = FOELDCPM(ZT)*ZCOND
   PQ_ADJ(JL) = -ZCOND
   PA_ADJ(JL) = ZDA
-  IF (KFTLIQICE == 1) THEN
+  SELECT CASE (KFTLIQICE)
+  CASE(1)
     ! Partition liquid and ice according to alfa function 
     PL_ADJ(JL) = ZCOND*ZFOEALFA
     PI_ADJ(JL) = ZCOND*(1.0_JPRB-ZFOEALFA) 
-  ELSEIF (KFTLIQICE == 2) THEN
+    PT_ADJ(JL) = FOELDCPM(ZT)*ZCOND
+  CASE(2)
     ! All liquid up to homogeneous freezing threshold, ice at colder temperatures
-    IF (PT(JL)+PT_ADJ(JL) >= RTHOMO) THEN
+    IF (PT(JL) >= RTHOMO) THEN
       PL_ADJ(JL) = ZCOND
       PI_ADJ(JL) = 0.0_JPRB
+      PT_ADJ(JL) = RALVDCP*ZCOND
     ELSE
       PL_ADJ(JL) = 0.0_JPRB
       PI_ADJ(JL) = ZCOND
+      PT_ADJ(JL) = RALSDCP*ZCOND
     ENDIF 
-  ENDIF
+  CASE (3)
+    IF (PT(JL) >= RTT) THEN
+      ! All liquid warmer than 0degC
+      PL_ADJ(JL) = ZCOND
+      PI_ADJ(JL) = 0.0_JPRB 
+      PT_ADJ(JL) = RALVDCP*ZCOND
+    ELSE IF (PT(JL) < RTHOMO) THEN
+      ! All ice colder than homogeneous nucleation threshold -38C)
+      PL_ADJ(JL) = 0.0_JPRB
+      PI_ADJ(JL) = ZCOND
+      PT_ADJ(JL) = RALSDCP*ZCOND
+    ELSE
+      ! Partition liquid and ice according to tanh function to give more liquid at T>-20C
+      ZFOETANH = (1._JPRB+TANH(((PT(JL)-RTT)+14._JPRB)/6._JPRB))*0.5_JPRB
+      PL_ADJ(JL) = ZCOND*ZFOETANH
+      PI_ADJ(JL) = ZCOND*(1.0_JPRB-ZFOETANH) 
+      PT_ADJ(JL) = RALVDCP*PL_ADJ(JL) + RALSDCP*PI_ADJ(JL)
+    ENDIF
+  CASE DEFAULT
+    CALL ABOR1('ABORT: IN CLOUD_SUPERSATCHECK, KFTLIQICE MUST BE 1,2 OR 3')
+  END SELECT
 
 ENDDO ! on JL
 

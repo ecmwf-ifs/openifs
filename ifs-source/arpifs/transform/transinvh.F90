@@ -61,7 +61,7 @@ USE YOMCT0                 , ONLY : NCONF, LECMWF
 USE YOMSP                  , ONLY : SPVOR_FLT, SPDIV_FLT  
 USE YOMSP5                 , ONLY : SPA5
 USE YOMDYNA                , ONLY : TDYNA
-USE SPECTRAL_FIELDS_MOD
+USE SPECTRAL_FIELDS_MOD    , ONLY : SPECTRAL_FIELD
 
 
 !     ------------------------------------------------------------------

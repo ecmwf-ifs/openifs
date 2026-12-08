@@ -1,81 +1,10 @@
-! (C) Copyright 2011- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!**** *SRFSNS_LWIMP* - CONTAINS SNOW PARAMETRIZATION
-!
-!     PURPOSE.
-!     --------
-!          COMPUTES CHANGES IN SNOW TEMPERATURE
-
-!**   INTERFACE.
-!     ----------
-!          *SRFSN_SLWIMP* IS CALLED FROM *SURFTSTPS*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF GRID POINTS PER PACKET
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP                                      S
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PSSNM1M*    SNOW MASS (per unit area)                    kg/m**2/s
-!    *PTSNM1M*    SNOW TEMPERATURE                               K
-!    *PRSNM1M*    SNOW DENSITY                                 KG/M3
-!    *PTSAM1M*    SOIL TEMPERATURE                               K
-!    *PHLICEM1M*  LAKE ICE THICKNESS                             m
-!    *PSSRFLTI*   NET SHORTWAVE RADIATION AT THE SURFACE,
-!                  FOR EACH TILE                                 W/M**2
-!    *PSLRFL*     NET LONGWAVE  RADIATION AT THE SURFACE         W/M**2
-!    *PFRTI*      TILE FRACTIONS                                 -
-!    *PAHFSTI*    TILE SENSIBLE HEAT FLUX                      W/M**2
-!    *PEVAPTI*    TILE EVAPORATION                             KG/M**2/S
-!    *PSSFC*      CONVECTIVE  SNOW FLUX AT THE SURFACE         KG/M**2/S
-!    *PSSFL*      LARGE SCALE SNOW FLUX AT THE SURFACE         KG/M**2/S
-!    *PEVAPSNW*   EVAPORATION FROM SNOW UNDER FOREST           KG/M2/S
-!    *PTSFC*      Convective Throughfall at the surface        KG/M**2/S
-!    *PTSFL*      Large Scale Throughfall at the surface       KG/M**2/S
-
-!     PARAMETERS AT T+1 :
-!    *PTSN*       SNOW TEMPERATURE                               K
-
-!    FLUXES FROM SNOW SCHEME:
-!    *PGSN*       GROUND HEAT FLUX FROM SNOW DECK TO SOIL     W/M**2   (#)
-
-! (#) THOSE TWO QUANTITIES REPRESENT THE WHOLE GRID-BOX. IN RELATION
-!       TO THE DOCUMENTATION, THEY ARE PGSN=Fr_s*G_s
-
-!     METHOD.
-!     -------
-!     Based on the original snow (as in ERA-40) with the following updates:
-!     - Liquid water as a diagnostics
-!     - Interception of rainfall
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     ----------
-!          SEE SOIL PROCESSES' PART OF THE MODEL'S DOCUMENTATION FOR
-!     DETAILS ABOUT THE MATHEMATICS OF THIS ROUTINE.
-
-!     Original:
-!     ---------
-!          Simplified version based on SRFSN_LWIMP
-!     M. Janiskova              E.C.M.W.F.     26-07-2011  
-
-!     Modifications
-!     -------------
-!     I. Ayan-Miguez (BSC) Sep 2023 Added PSSDP3 object for spatially distributed parameters 
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SRFSN_LWIMPMLS_MOD
 CONTAINS
@@ -84,7 +13,8 @@ SUBROUTINE SRFSN_LWIMPMLS(KIDIA  ,KFDIA  ,KLON   ,PTMST,        &
  & PSLRFL  ,PSSRFLTI,PFRTI   ,PAHFSTI ,PEVAPTI,               &
  & PSSFC   ,PSSFL   ,PEVAPSNW,                                &
  & PTSFC   ,PTSFL   ,                                         &
- & PAPRS   ,PWSAM1M , KSOTY   ,                               &
+ & PAPRS   ,PWSAM1M ,                                         &
+ & PSSDP3,&
  & YDCST   ,YDVEG   ,YDSOIL  ,YDFLAKE ,                       &
  & PTSN    ,PGSN )
 
@@ -95,6 +25,7 @@ USE YOS_CST   , ONLY : TCST
 USE YOS_VEG   , ONLY : TVEG
 USE YOS_SOIL  , ONLY : TSOIL
 USE YOS_FLAKE , ONLY : TFLAKE
+USE YOMSURF_SSDP_MOD
 
 #ifdef DOC
 !**** *SRFSNS_LWIMP* - CONTAINS SNOW PARAMETRIZATION
@@ -166,7 +97,7 @@ USE YOS_FLAKE , ONLY : TFLAKE
 
 !     Modifications
 !     -------------
-
+!     I. Ayan-Miguez (BSC) Sep 2023 Added PSSDP3 object for spatially distributed parameters 
 !     ------------------------------------------------------------------
 #endif
 
@@ -196,6 +127,7 @@ REAL(KIND=JPRB),    INTENT(IN)   :: PSSFL(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PEVAPSNW(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PTSFC(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PTSFL(:)
+REAL(KIND=JPRB),    INTENT(IN)   :: PSSDP3(:,:,:)
 TYPE(TCST),         INTENT(IN)   :: YDCST
 TYPE(TVEG),         INTENT(IN)   :: YDVEG
 TYPE(TSOIL),        INTENT(IN)   :: YDSOIL
@@ -205,7 +137,6 @@ REAL(KIND=JPRB),    INTENT(OUT)  :: PTSN(:)
 REAL(KIND=JPRB),    INTENT(OUT)  :: PGSN(:)
 
 REAL(KIND=JPRB),    INTENT(IN)   :: PAPRS(:), PWSAM1M(:,:)
-INTEGER(KIND=JPIM), INTENT(IN)   :: KSOTY(:)
 
 !      LOCAL VARIABLES
 
@@ -226,7 +157,7 @@ REAL(KIND=JPRB),DIMENSION(KLON)   :: ZSOILCOND
 
 REAL(KIND=JPRB) :: ZFF, ZWU, ZLIC, ZLWT, ZLAMBDASAT, ZKERSTEN, ZINVWSAT, ZCOND
 
-INTEGER(KIND=JPIM) :: JL,JS
+INTEGER(KIND=JPIM) :: JL
 
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -244,15 +175,15 @@ ASSOCIATE(RDAY=>YDCST%RDAY, RLMLT=>YDCST%RLMLT, RLSTT=>YDCST%RLSTT, &
  & RLAMICE=>YDSOIL%RLAMICE, RLWCSWEA=>YDSOIL%RLWCSWEA, &
  & RLWCSWEB=>YDSOIL%RLWCSWEB, RLWCSWEC=>YDSOIL%RLWCSWEC, RTAUA=>YDSOIL%RTAUA, &
  & RTAUF=>YDSOIL%RTAUF, RTEMPAMP=>YDSOIL%RTEMPAMP, &
- & RVLAMSK=>YDVEG%RVLAMSK, &
+ & RVLAMSK_DESERT=>YDVEG%RVLAMSK_DESERT, &
  & SNHCONDAV=>YDSOIL%SNHCONDAV, &
  & SNHCONDBV=>YDSOIL%SNHCONDBV, SNHCONDCV=>YDSOIL%SNHCONDCV, &
  & SNHCONDPOV=>YDSOIL%SNHCONDPOV, &
  & RKERST1=>YDSOIL%RKERST1, RKERST2=>YDSOIL%RKERST2, RKERST3=>YDSOIL%RKERST3, &
- & RLAMBDADRY=>YDSOIL%RLAMBDADRY, RLAMBDADRYM=>YDSOIL%RLAMBDADRYM, &
+ & RLAMBDADRY=>YDSOIL%RLAMBDADRY, RLAMBDADRYM3D=>PSSDP3(:,:,SSDP3D_ID%NRLAMBDADRYM3D), &
  & RLAMBDAICE=>YDSOIL%RLAMBDAICE, RLAMBDAWAT=>YDSOIL%RLAMBDAWAT, &
- & RLAMSAT1=>YDSOIL%RLAMSAT1, RLAMSAT1M=>YDSOIL%RLAMSAT1M, RSIMP=>YDSOIL%RSIMP, &
- & RWSAT=>YDSOIL%RWSAT, RWSATM=>YDSOIL%RWSATM)
+ & RLAMSAT1=>YDSOIL%RLAMSAT1, RLAMSAT1M3D=>PSSDP3(:,:,SSDP3D_ID%NRLAMSAT1M3D), RSIMP=>YDSOIL%RSIMP, &
+ & RWSAT=>YDSOIL%RWSAT, RWSATM3D=>PSSDP3(:,:,SSDP3D_ID%NRWSATM3D))
 
 !*         1.    SET UP SOME CONSTANTS.
 !                --- -- ---- ----------
@@ -263,7 +194,7 @@ ASSOCIATE(RDAY=>YDCST%RDAY, RLMLT=>YDCST%RLMLT, RLSTT=>YDCST%RLSTT, &
 
 
 ZHOICE=1.0_JPRB/RHOICE
-ZSOILRES=1.0_JPRB/RVLAMSK(8)
+ZSOILRES=1.0_JPRB/RVLAMSK_DESERT
 ZT0=RTT
 ZTMST=1.0_JPRB/PTMST
 ZEXPF=EXP(-RTAUF*PTMST/RDAY)
@@ -323,13 +254,12 @@ DO JL=KIDIA,KFDIA
     ZFF=0.0_JPRB
     ZWU=PWSAM1M(JL,1)*(1.0_JPRB-ZFF)
     ZLWT=RLAMBDAWAT**ZWU
-    JS=KSOTY(JL)
-    ZINVWSAT=1.0_JPRB/RWSATM(JS)
-    ZLIC=RLAMBDAICE**(RWSATM(JS)-ZWU)
-    ZLAMBDASAT=RLAMSAT1M(JS)*ZLIC*ZLWT
+    ZINVWSAT=1.0_JPRB/RWSATM3D(JL,1)
+    ZLIC=RLAMBDAICE**(RWSATM3D(JL,1)-ZWU)
+    ZLAMBDASAT=RLAMSAT1M3D(JL,1)*ZLIC*ZLWT
     ZCOND=MAX(RKERST1,PWSAM1M(JL,1)*ZINVWSAT)
     ZKERSTEN=RKERST2*LOG10(ZCOND)+RKERST3
-    ZSOILCOND(JL)=RLAMBDADRYM(JS)+ZKERSTEN*(ZLAMBDASAT-RLAMBDADRYM(JS))
+    ZSOILCOND(JL)=RLAMBDADRYM3D(JL,1)+ZKERSTEN*(ZLAMBDASAT-RLAMBDADRYM3D(JL,1))
 
 
 !           NET HEAT FLUX AT SNOW SURFACE; THIS IS MULTIPLIED

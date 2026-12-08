@@ -29,8 +29,7 @@ SAVE
 ! NFPBLOCS    : Number of NFPROMA-sized blocks
 ! NFPEND      : actual size of each NFPROMA-sized block
 ! NFPRGPNUM   : number of grindpoints for each MPI task
-! NFPRGPIND   : if "iloc" is the DM-local index in a NFPRGPL-array and "jroc" the processor,
-!                 NFPRGPIND(iloc,jroc) gives the DM-global index "iglo" in a NFPRGPG-array.
+! NFPRGPIND   : global index of each local gridpoint for each task, sorted by increasing task rank
 
 ! -- Geographical fields actually used on target geometry only :
 ! RFPGM   : map factor
@@ -54,7 +53,7 @@ INTEGER(KIND=JPIM) :: NFPROMA
 INTEGER(KIND=JPIM) :: NFPBLOCS
 INTEGER(KIND=JPIM),ALLOCATABLE :: NFPEND(:)
 INTEGER(KIND=JPIM),ALLOCATABLE :: NFPRGPNUM(:)
-INTEGER(KIND=JPIM),ALLOCATABLE :: NFPRGPIND(:,:)
+INTEGER(KIND=JPIM),ALLOCATABLE :: NFPRGPIND(:)
 
 REAL(KIND=JPRB),ALLOCATABLE :: RFPGM(:,:)
 REAL(KIND=JPRB),ALLOCATABLE :: RFPNORX(:,:)

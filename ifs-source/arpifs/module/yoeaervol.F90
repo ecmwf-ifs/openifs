@@ -32,9 +32,10 @@ INTEGER(KIND=JPIM) :: NVOLOPTP
 INTEGER(KIND=JPIM) :: NVOLERUZ(100)
 INTEGER(KIND=JPIM) :: NVOLDATS(100)
 INTEGER(KIND=JPIM) :: NVOLDATE(100)
-
-REAL(KIND=JPRB) :: RAERVOLC(100,8)
-REAL(KIND=JPRB) :: RAERVOLE(100,8)
+! 100 is the maximum number of volcanic eruptions
+! With 12 parameters for each volcanic eruption (amount, SO2, ash, time, height, etc. - please see below)
+REAL(KIND=JPRB) :: RAERVOLC(100,12)
+REAL(KIND=JPRB) :: RAERVOLE(100,12)
 REAL(KIND=JPRB) :: RVOLERUZ(100)
 REAL(KIND=JPRB) :: RVSEDVOL, RVDEPVOL, RWDEPVOL
 !---------------------------------------------------------------------
@@ -51,10 +52,16 @@ TYPE(TEAERVOL), POINTER :: YREAERVOL => NULL()
 ! NAERVOL.. number of .. volcanoes
 ! ...VOL.(.. , 1) latitude
 ! ...VOL.(.. , 2) longitude  
-! ...VOL.(.. , 3) mass of particulates (to go into FlyAsh) (kg)
-! ...VOL.(.. , 4) mass of gases (to go into SO2) (kg)
+! ...VOL.(.. , 3) fraction of FlyAsh injected
+! ...VOL.(.. , 4) fraction of SO2 injected 
 ! ...VOL.(.. , 5) base of drifting plume  (m)
 ! ...VOL.(.. , 6) top of drifting plume   (m)
+! ...VOL.(.. , 7) mass of FlyAsh injection
+! ...VOL.(.. , 8) mass of SO2 injection
+! ...VOL.(.. , 9) mass of H2O injection
+! ...VOL.(.. , 10) top of drifting plume   (m)
+! ...VOL.(.. , 11) horizontal bounding box for injection : nb of grid cells over latitude (nb - 0 means point release)
+! ...VOL.(.. , 12) horizontal bounding box for injection : nb of grid cells over longitude (nb - 0 means point release)
 ! NINTERPT = 0 takes latest profile, = 1 interpolates between profiles  
 ! NTVOLC    total number of volcanoes considered (continuous + explosive)
 ! NVOLERUP = 0 no erupting volcano

@@ -71,9 +71,10 @@ INTEGER(KIND=JPIM), PARAMETER, PRIVATE :: JPMAX_STRING_LEN = 512
 ! Aerosols can come from a climatology (read from file), be a
 ! prognostic variable, or be parameterized (e.g. for volcanoes or
 ! background aerosols)
-ENUM, BIND(C)
-  ENUMERATOR ICLIMATOLOGICAL, IPROGNOSTIC, IPARAMETRIC
-END ENUM
+INTEGER(KIND=JPIM), PARAMETER :: ICLIMATOLOGICAL=0, IPROGNOSTIC=1, IPARAMETRIC=2
+!ENUM, BIND(C)
+!  ENUMERATOR ICLIMATOLOGICAL, IPROGNOSTIC, IPARAMETRIC
+!END ENUM
 
 ! ------------------------------------------------------------------
 ! Structure for storing a description of how a single aerosol species
@@ -269,6 +270,8 @@ SUBROUTINE CLEAR(SELF)
   SELF%NAEROSOL    = 0
   SELF%NDIAGNOSTIC = 0
   SELF%NPROGNOSTIC = 0
+  SELF%NPARAMETRIC = 0
+  SELF%NCLIMATOLOGICAL = 0
   IF (ALLOCATED(SELF%PROG_INDEX)) THEN
     DEALLOCATE(SELF%PROG_INDEX)
   ENDIF
@@ -314,11 +317,11 @@ SUBROUTINE PRINT(SELF, KUNIT)
         ENDIF
         IF (THIS%SCALING /= 1.0) THEN
           WRITE(KUNIT,'(A,F7.3)',advance='no') ', scaling=', THIS%SCALING
-        END IF
+        ENDIF
         WRITE(KUNIT,'(A,A)',advance='no') ', type=', THIS%AER_TYPE
         IF (THIS%OPTICS_MODEL /= ' ') THEN
           WRITE(KUNIT,'(A,A)',advance='no') ', optics_model=', TRIM(THIS%OPTICS_MODEL)
-        END IF
+        ENDIF
         IF (THIS%SIZE_BIN > 0) THEN
           WRITE(KUNIT,'(A,I0)',advance='no') ', bin=', THIS%SIZE_BIN
         ENDIF
@@ -373,11 +376,11 @@ SUBROUTINE PRINT_NAMELIST(SELF, KUNIT)
         ENDIF
         IF (THIS%SCALING /= 1.0) THEN
           WRITE(KUNIT,'(A,F7.3,A)') '  SCALING = ', THIS%SCALING, ','
-        END IF
+        ENDIF
         WRITE(KUNIT,'(A,A,A)') '  AER_TYPE = "', THIS%AER_TYPE, '",'
         IF (THIS%OPTICS_MODEL /= ' ') THEN
           WRITE(KUNIT,'(A,A,A)') '  OPTICS_MODEL = "', TRIM(THIS%OPTICS_MODEL), '",'
-        END IF
+        ENDIF
         IF (THIS%SIZE_BIN > 0) THEN
           WRITE(KUNIT,'(A,I0,A)') '  SIZE_BIN = ', THIS%SIZE_BIN, ','
         ENDIF
@@ -455,7 +458,7 @@ SUBROUTINE ADD_CLIMATOLOGICAL(SELF, NAME, AER_TYPE, LHYDROPHILIC, &
       ENDIF
       IF (PRESENT(SCALING)) THEN
         THIS%SCALING = SCALING
-      END IF
+      ENDIF
     END ASSOCIATE
 
     IF (PRESENT(KINDEX)) THEN
@@ -514,7 +517,7 @@ SUBROUTINE ADD_PARAMETRIC(SELF, NAME, PARAMETRIC_SCHEME, AER_TYPE, LHYDROPHILIC,
     ENDIF
     IF (PRESENT(SCALING)) THEN
       THIS%SCALING = SCALING
-    END IF
+    ENDIF
   END ASSOCIATE
 
   IF (PRESENT(KINDEX)) THEN
@@ -569,7 +572,7 @@ SUBROUTINE ADD_PROGNOSTIC(SELF, NAME, AER_TYPE, LHYDROPHILIC, &
     ENDIF
     IF (PRESENT(SCALING)) THEN
       THIS%SCALING = SCALING
-    END IF
+    ENDIF
   END ASSOCIATE
 
   IF (PRESENT(KINDEX)) THEN
@@ -764,7 +767,7 @@ SUBROUTINE SET_HYDROPHOBIC(SELF, AER_TYPE)
   ENDDO
 
   IF (LFOUND) THEN
-    WRITE(NULOUT,'(A)') 'Setting all aerosols of type "', AER_TYPE, '" to hydrophobic in radiation'
+    WRITE(NULOUT,'(A)') 'Setting all aerosols of type "', TRIM(AER_TYPE), '" to hydrophobic in radiation'
   ENDIF
     
   IF (LHOOK) CALL DR_HOOK('YOEAERRADDESC:SET_HYDROPHOBIC',1,ZHOOK_HANDLE)

@@ -55,6 +55,7 @@ SUBROUTINE SUVERTFE(YDGEOMETRY)
 !      K. Yessad (July 2014): Move some variables.
 !      J. Vivoda and P. Smolikova (Sep 2017): new options for VFE-NH
 !      P.Smolikova (Sep 2020): VFE pruning.
+!      R. El Khatib 08-Aug-2023 Abort if YDVFE%RDERB not initialized within NVFE_TYPE == 1
 !     ------------------------------------------------------------------
 
 USE GEOMETRY_MOD , ONLY : GEOMETRY
@@ -83,11 +84,12 @@ REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
 #include "sunh_vertfespline.intfb.h"
 #include "sunh_vertfespline_half.intfb.h"
 #include "sunh_vertfespline_inv.intfb.h"
+#include "suvertfe_compatible.intfb.h"
 
 !     ------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('SUVERTFE',0,ZHOOK_HANDLE)
-ASSOCIATE(YDVFE=>YDGEOMETRY%YRVFE,YDCVER=>YDGEOMETRY%YRCVER)
+ASSOCIATE(YDVFE=>YDGEOMETRY%YRVERT_GEOM%YRVFE,YDCVER=>YDGEOMETRY%YRVERT_GEOM%YRCVER)
 ASSOCIATE(NFLEVG=>YDGEOMETRY%YRDIMV%NFLEVG)
 
 IF(YDCVER%LVERTFE) THEN
@@ -97,7 +99,7 @@ IF(YDCVER%LVERTFE) THEN
 
       ! setup linear finite element scheme
       CALL SUVERTFE1(YDGEOMETRY)
-      IF (YDGEOMETRY%LNONHYD_GEOM) THEN
+      IF (YDGEOMETRY%YRVERT_GEOM%LNONHYD_GEOM) THEN
         CALL SUNH_VERTFE1D(YDGEOMETRY)
         ! ----- SUNH_VERTFE1DBC not yet coded ----------------------
         ! CALL SUNH_VERTFE1DBC
@@ -107,13 +109,15 @@ IF(YDCVER%LVERTFE) THEN
         YDVFE%RDERB(1:NFLEVG,NFLEVG+2)=0.0_JPRB
         ! ----------------------------------------------------------
         CALL SUNH_VERTFE1DD(YDGEOMETRY)
+      ELSE
+        CALL ABOR1('SUVERTFE:YDVFE%RDERB IS NOT INITIALIZED ! FIXME.')
       ENDIF
 
     ELSEIF (YDCVER%NVFE_TYPE == 3) THEN
 
       ! setup cubic finite element scheme
       CALL SUVERTFE3(YDGEOMETRY)
-      IF (YDGEOMETRY%LNONHYD_GEOM) THEN
+      IF (YDGEOMETRY%YRVERT_GEOM%LNONHYD_GEOM) THEN
         CALL SUNH_VERTFE3D(YDGEOMETRY)
         CALL SUNH_VERTFE3DBC(YDGEOMETRY)
         CALL SUNH_VERTFE3DD(YDGEOMETRY)
@@ -129,7 +133,7 @@ IF(YDCVER%LVERTFE) THEN
 
     ! setup B-spline finite element scheme
     CALL SUNH_VERTFESPLINE(YDGEOMETRY)
-    IF (YDGEOMETRY%LNONHYD_GEOM) THEN
+    IF (YDGEOMETRY%YRVERT_GEOM%LNONHYD_GEOM) THEN
       CALL SUNH_VERTFESPLINE_HALF(YDGEOMETRY)
       IF (YDCVER%LVFE_GW.OR.YDCVER%LVFE_GW_HALF) THEN
         CALL SUNH_VERTFESPLINE_INV(YDGEOMETRY)
@@ -137,6 +141,8 @@ IF(YDCVER%LVERTFE) THEN
     ENDIF
 
   ENDIF
+
+  IF (YDCVER%LVFE_COMPATIBLE) CALL SUVERTFE_COMPATIBLE(YDGEOMETRY)
 
 ELSE
   CALL ABOR1(' IN SUVERTFE LVERTFE SHOULD BE TRUE')

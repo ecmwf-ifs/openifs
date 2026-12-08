@@ -11,7 +11,7 @@
 
 SUBROUTINE GPUVS( &
  ! --- INPUT -----------------------------------------------------------------
- & KFLEV,KPROMA,KSTART,KEND,LDER, &
+ & KFLEV,KPROMA,KST,KEND,LDER, &
  & PUF,PVF, &
  ! --- OUTPUT ----------------------------------------------------------------
  & PUS,PVS, &
@@ -36,7 +36,7 @@ SUBROUTINE GPUVS( &
 !   * INPUT:
 !   KFLEV   - number of levels.
 !   KPROMA  - horizontal dimension.
-!   KSTART  - start of work.
+!   KST  - start of work.
 !   KEND    - end of work.
 !   LDER    - T: treatment of the derivatives.
 !   PUF     - upper air U-wind at full levels.
@@ -85,7 +85,7 @@ IMPLICIT NONE
 
 INTEGER(KIND=JPIM),INTENT(IN)          :: KFLEV
 INTEGER(KIND=JPIM),INTENT(IN)          :: KPROMA
-INTEGER(KIND=JPIM),INTENT(IN)          :: KSTART 
+INTEGER(KIND=JPIM),INTENT(IN)          :: KST 
 INTEGER(KIND=JPIM),INTENT(IN)          :: KEND 
 LOGICAL           ,INTENT(IN)          :: LDER
 REAL(KIND=JPRB)   ,INTENT(IN)          :: PUF(KPROMA,KFLEV)
@@ -120,7 +120,7 @@ IF (LHOOK) CALL DR_HOOK('GPUVS',0,ZHOOK_HANDLE)
 !*      1. COMPUTES "V_surf" and "grad(V_surf)".
 !       ----------------------------------------
 
-DO JROF=KSTART,KEND
+DO JROF=KST,KEND
   PUS(JROF)=PUF(JROF,KFLEV) 
   PVS(JROF)=PVF(JROF,KFLEV) 
 ENDDO
@@ -130,7 +130,7 @@ IF (LDER) THEN
    & .AND.PRESENT(PVFL).AND.PRESENT(PUS_L).AND.PRESENT(PVS_L) &
    & .AND.PRESENT(PUS_M).AND.PRESENT(PVS_M))) &
    & CALL ABOR1(' GPUVS: LDER=T => PDIVF to PVS_M should be present!')
-  DO JROF=KSTART,KEND
+  DO JROF=KST,KEND
     PUS_L(JROF)=PUFL(JROF,KFLEV) 
     PVS_L(JROF)=PVFL(JROF,KFLEV) 
     PUS_M(JROF)=PVFL(JROF,KFLEV)-PVORF(JROF,KFLEV)

@@ -26,11 +26,13 @@ TYPE TDYNA
 !==============================================================================
 ! High level switches (from YOMCT0)
 ! ----- type of equations:
-! LNHQE     : T if NHQE model.
-! LNHEE     : T if NHEE model.
+! LNHEE     : T if NHEE fully compressible model.
+! LNHQE     : T if NHQE quasi-elastic blended model.
+! LNHHY     : T if NHHY main switch to control NH/HY solution 
 ! LNHDYN    : .T. if 3-D non-hydrostatic dynamics is active (NHEE or NHQE)
 LOGICAL :: LNHEE
 LOGICAL :: LNHQE
+LOGICAL :: LNHHY
 LOGICAL :: LNHDYN
 
 ! ----- type of equations:
@@ -88,11 +90,6 @@ LOGICAL :: LSLAG
 
 ! LSI_NHEE : Helmholtz eqn with DIV as unknown in the NHEE model.
 
-! LNHQE_C2: T/F: constraint C2 is ensured/not ensured in NHQE model.
-! LNHQE_SIHYD: T: use HYD SI system in NHQE model for validation, Qcha is kept unchanged from one timestep to the following one.
-! LNHEE_SVDLAPL_FIRST: controls order of calculations in RHS of (gw) and vertical divergence equation in NHEE model.
-!  T: first compute "LAPL [(pre-prehyd)/prehyd]", then compute RHS of (gw) equation.
-!  F: first compute RHS of (gw) equation, then compute "LAPL [(pre-prehyd)/prehyd]".
 
 INTEGER(KIND=JPIM) :: NPDVAR
 INTEGER(KIND=JPIM) :: NVDVAR
@@ -103,9 +100,6 @@ LOGICAL :: LGWADV
 INTEGER(KIND=JPIM) :: NGWADVSI
 LOGICAL :: LRDBBC
 LOGICAL :: LSI_NHEE
-LOGICAL :: LNHQE_C2
-LOGICAL :: LNHQE_SIHYD
-LOGICAL :: LNHEE_SVDLAPL_FIRST
 
 
 ! ------ SLHD diffusion ------------------------------------------------
@@ -188,12 +182,15 @@ LOGICAL :: L3DTURB
 
 ! LSLDIA    : switch on semi-lagrangian dynamics diagnostics
 ! LRPRSLTRJ : more detailed printings in LARMES/ELARMES (SL displacement).
+! LANGMOME  : global angular momentum and adiabatic energy diagnostics
 
 LOGICAL :: LSLDIA
 LOGICAL :: LRPRSLTRJ
+LOGICAL :: LANGMOME
 
 ! ------ Semi-Lagrangian scheme ---------------------------------------------
 
+! NQMGMV/NQMGFL : keys for management (extension) of QM option for GMV/GFL
 ! LRALTVDISP : alternate way to compute vertical displacement (semi-Lagrangian advection),
 !              in order to avoid trajectories going out of the atmosphere.
 ! LVSPLIP    : .T. if vertical spline cubic SL interpolations.
@@ -224,6 +221,7 @@ LOGICAL :: LRPRSLTRJ
 ! LSLTVWENO  : WENO (weighted essentially non-oscillatory) interpolation used along Vertical for the SL 
 !              Trajectory research
 
+INTEGER(KIND=JPIM) :: NQMGMV,NQMGFL
 LOGICAL :: LRALTVDISP
 LOGICAL :: LVSPLIP
 LOGICAL :: LRHSVWENO
@@ -252,14 +250,12 @@ LOGICAL :: LSLTVWENO
 
 ! ------ Vertical discretisation --------------------------------------------
 
-! LRUBC   : .T. if radiational upper boundary condition
+! LRUBC             : .T. if radiational upper boundary condition
 
 LOGICAL :: LRUBC
 
+    
 LOGICAL :: LNHEE_REFINE_SILAPL
-LOGICAL :: LNHEE_REFINE_GRP
-LOGICAL :: LNHEE_REFINE_PREH_BBC
-LOGICAL :: LVEREGINT
 
 ! ------ PC (ICI) schemes ---------------------------------------------------
 
@@ -289,6 +285,65 @@ REAL(KIND=JPRB) :: RMIXNL_TRH
 ! L_RDRY_VD      : .T.: define vertical divergence with R_dry
 !                  .F.: define vertical divergence with R_moist
 LOGICAL :: L_RDRY_VD
+
+! L_RDRY_NHX     : .T.: define NHX-term with R_dry
+!                  .F.: define NHX-term with R_moist
+LOGICAL :: L_RDRY_NHX
+
+
+! ------ NHQE blended model settings -------------------------------------
+
+! LNHQE_SOLVER_QE : main key to allow NHEE (if .T.), or NHQE (if .F.) solution
+! LNHQE_BALANCE   : .T. starting from a quasi-elastically balanced initial state  
+! LNHQE_SPLIT_SI  : Split NHQE SI solver : part.1 before , part.2 after Horizontal Diff. computations    
+
+LOGICAL :: LNHQE_BALANCE
+LOGICAL :: LNHQE_SOLVER_QE
+LOGICAL :: LNHQE_SPLIT_SI
+
+
+! ------ NH as a departure from HY -------------------------------------
+
+! LNHHY           : main switch to allow mixed NH/HY solution controlled
+!                   RNHHY_NL1,2 and RNHHY_LI1,2 weights
+! LNHHY_SOLVER_HY : grid point part via NHHY branch but with hydrostatic solver
+! LNHHY_BALANCE   : .T. starting from a hydrostatically-balanced initial state 
+! LNHHY_VERTIC    : turn on vertical dependency of parameters
+! NNHHY_VERSION   : predefined versions of the control parameters setting
+!                   = 1 standard setting with fad:h*/h --> LI1/NL1; 
+!                                         or fabe:h*/h --> LI2/NL2
+!                   = 2 RNHHY_LI2/NL2 set to 1
+!                   = 3 RNHHY_LI1/NL1 set to 1
+!                   = 4 independent choices of all control parameters
+!                   = 5 alpha=RNHHY_LI1/NL1, delta=RNHHY_LI2/NL2
+! NOPT_NHHY_LAPL  := 1-2, default 1 is the original solution of vertical
+! Laplacian
+! RNHHY_NL1/NL2   : weights to control NH/HY solution in NL system
+! RNHHY_LI1/LI2   : weights to control NH/HY solution in LI SI system 
+!                       RNHHY_XX = 1    - NH solution
+!                       RNHHY_XX = 0    - HY solution
+! RNHHY_ALI/NL    : separate definition of alpha in the linear/nonlin model
+! RNHHY_BLI/NL    : separate definition of beta  in the linear/nonlin model
+! RNHHY_DLI/NL    : separate definition of delta in the linear/nonlin model
+! RNHHY_GLI/NL    : separate definition of gamma in the linear/nonlin model
+! RNHHY_TAUD_NL   : tau in conversion gw --> svd --> gw
+! RNHHY_TAUX_NL   : tau in X-term calculation
+
+
+LOGICAL :: LNHHY_SOLVER_HY
+LOGICAL :: LNHHY_VERTIC
+LOGICAL :: LNHHY_BALANCE
+
+INTEGER(KIND=JPIM) :: NNHHY_VERSION, NOPT_NHHY_LAPL
+
+REAL(KIND=JPRB) :: RNHHY_NL1, RNHHY_NL2, RNHHY_LI1, RNHHY_LI2
+REAL(KIND=JPRB) :: RNHHY_ALI, RNHHY_BLI, RNHHY_DLI, RNHHY_GLI
+REAL(KIND=JPRB) :: RNHHY_ANL, RNHHY_BNL, RNHHY_DNL, RNHHY_GNL
+REAL(KIND=JPRB) :: RNHHY_TAUD_NL, RNHHY_TAUX_NL
+
+! ---------------------------------------------------------------------------
+
+
 
 TYPE(TTND) :: YYTTND
 TYPE(TGMVT) :: YYTGMVT95

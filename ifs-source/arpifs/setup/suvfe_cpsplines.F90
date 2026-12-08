@@ -94,7 +94,7 @@ IF (LHOOK) CALL DR_HOOK('SUVFE_CPSPLINES',0,ZHOOK_HANDLE)
 IKNOT = KBASIS + KORDER
 
 ! limit for maxima search
-ZLIM = 1.0E-4
+ZLIM = 1.0E-4_JPRB
 
 ! set all polynomials to 0.0
 PSPLINE = 0.0_JPRB

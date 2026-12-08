@@ -9,7 +9,7 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE GPMASSCOR(YDGEOMETRY,YGFL,YDDYN,KGPMASCOR,PGPF,YDSP,PGMASS0,PGMASSI,PGMASSINC)
+SUBROUTINE GPMASSCOR(YDGEOMETRY,YGFL,YDDYN,YDGMV,KGPMASCOR,YDSP,PGMVS,PGMASS0,PGMASSI,PGMASSINC)
 !
 !     Purpose.   Correct pressure field to satisfy global mass conservation. 
 !
@@ -18,7 +18,7 @@ SUBROUTINE GPMASSCOR(YDGEOMETRY,YGFL,YDDYN,KGPMASCOR,PGPF,YDSP,PGMASS0,PGMASSI,P
 !*   Interface.
 !     ----------
 !
-!        *CALL* *GPMASSCOR(NGPMASCOR,PGPF,PSPF,PGMASS0,PGMASSI,PGMASSINC)
+!        *CALL* *GPMASSCOR(NGPMASCOR,PGMVS,PSPF,PGMASS0,PGMASSI,PGMASSINC)
 !
 !
 !!     INPUT:
@@ -30,8 +30,8 @@ SUBROUTINE GPMASSCOR(YDGEOMETRY,YGFL,YDDYN,KGPMASCOR,PGPF,YDSP,PGMASS0,PGMASSI,P
 !
 !      INPUT/OUTPUT:
 !     ---------------
-!        PGPF       : surface grid-point pressure field at current time t
-!        PSPF       : surface spectral pressure field at current time t
+!        PGMVS      : log of surface grid-point pressure field at current time t
+!        PSPF       : surface spectral log pressure field at current time t
 !        PGMASSINC  : LOG(PGMASS0/PGMASSI)
 !
 !        Implicit arguments :  None.
@@ -51,9 +51,13 @@ SUBROUTINE GPMASSCOR(YDGEOMETRY,YGFL,YDDYN,KGPMASCOR,PGPF,YDSP,PGMASS0,PGMASSI,P
 !     Author.
 !     -------
 !     Michail Diamantakis   *ECMWF*
-
 !
-! End Modifications
+
+!     Modifications
+!     -------------
+!     M. Diamantakis (Sep 2025): Changes for more efficient execution of pressure fixer
+!
+!     End Modifications
 !------------------------------------------------------------------------------
 
 USE GEOMETRY_MOD       , ONLY : GEOMETRY
@@ -62,6 +66,7 @@ USE YOMHOOK            , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMLUN             , ONLY : NULOUT
 USE YOM_YGFL           , ONLY : TYPE_GFLD
 USE YOMDYN             , ONLY : TDYN
+USE YOMGMV             , ONLY : TGMV
 USE YOMSTA             , ONLY : RTSUR
 USE YOMCST             , ONLY : RD
 USE YOMMP0             , ONLY : NPROC
@@ -74,13 +79,15 @@ IMPLICIT NONE
 
 TYPE(GEOMETRY)      ,INTENT(IN)    :: YDGEOMETRY
 TYPE(TDYN)          ,INTENT(IN)    :: YDDYN
+TYPE(TGMV)          ,INTENT(INOUT) :: YDGMV
 TYPE(TYPE_GFLD)     ,INTENT(IN)    :: YGFL
 INTEGER(KIND=JPIM)  ,INTENT(IN)    :: KGPMASCOR
 REAL(KIND=JPRB)     ,INTENT(IN)    :: PGMASS0
 REAL(KIND=JPRB)     ,INTENT(IN)    :: PGMASSI
 REAL(KIND=JPRB)     ,INTENT(INOUT) :: PGMASSINC
-REAL(KIND=JPRB)     ,INTENT(INOUT) :: PGPF(YDGEOMETRY%YRGEM%NGPTOT)
+REAL(KIND=JPRB)     ,INTENT(INOUT) :: PGMVS(YDGEOMETRY%YRDIM%NPROMA,YDGMV%NDIMGMVS,YDGEOMETRY%YRDIM%NGPBLKS) 
 TYPE(SPECTRAL_FIELD),INTENT(INOUT) :: YDSP
+
 !------------------------------------------------------------------------------
 
 INTEGER(KIND=JPIM) :: IST,  IEND, IBL, JSP, JKGLO, JROF
@@ -94,7 +101,6 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 #include "gpnorm1.intfb.h"
 #include "speree.intfb.h"
-#include "reespe.intfb.h"
 
 !------------------------------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('GPMASSCOR',0,ZHOOK_HANDLE)
@@ -139,20 +145,26 @@ IF (KGPMASCOR>0) THEN
     IEND=MIN(NPROMA,NGPTOT-JKGLO+1)
     IBL=(JKGLO-1)/NPROMA+1
     DO JROF=IST,IEND
-      ZPS0=EXP(PGPF(JROF+JKGLO-1))
-      PGPF(JROF+JKGLO-1)=LOG(ZPS0-ZLAMBDA*ZWORK(JROF,IBL))
+      ZPS0=EXP(PGMVS(JROF,YDGMV%YT0%MSP,IBL))
+      PGMVS(JROF,YDGMV%YT0%MSP,IBL)=LOG(ZPS0-ZLAMBDA*ZWORK(JROF,IBL))
     ENDDO
-  ENDDO
+ ENDDO
 !$OMP END PARALLEL DO
 ELSE
 ! apply simple proportional mass fixer
-  DO JKGLO=1,NGPTOT
-    PGPF(JKGLO)=PGPF(JKGLO)-PGMASSINC
-  ENDDO
+!$OMP PARALLEL DO SCHEDULE(STATIC) &
+!$OMP& PRIVATE(JKGLO,IEND,IBL,JROF)
+   DO JKGLO=1,NGPTOT,NPROMA
+      IEND=MIN(NPROMA,NGPTOT-JKGLO+1)
+      IBL=(JKGLO-1)/NPROMA+1   
+      DO JROF=IST,IEND
+! This corrects the ln(Ps) so it is equiv with a*ps(jk) where a=MASS0/MASSI          
+         PGMVS(JROF,YDGMV%YT0%MSP,IBL)=PGMVS(JROF,YDGMV%YT0%MSP,IBL)-PGMASSINC
+      ENDDO
+   ENDDO
+!$OMP END PARALLEL DO   
 ENDIF
 
-! back to spectral space
-CALL REESPE(YDGEOMETRY,1,1,YDSP%SP,PGPF)
 ! Reset log(incr) to 0 to prevent modifying again in spcmascor()
 PGMASSINC=0.0_JPRB
 
@@ -170,7 +182,7 @@ IF (NMFDIAGLEV>0) THEN
       DO JROF=IST,IEND
         ZDIFF=-ZLAMBDA*ZWORK(JROF,IBL)
         ZRMSDIF=ZRMSDIF+ZDIFF*ZDIFF
-        ZPS0=EXP(PGPF(JROF+JKGLO-1))-ZDIFF
+        ZPS0=EXP(PGMVS(JROF,YDGMV%YT0%MSP,IBL))-ZDIFF
         ZRMSFLD=ZRMSFLD+ZPS0*ZPS0
         ZMAXD=MAX(ABS(ZDIFF),ZMAXD)
       ENDDO
@@ -180,7 +192,7 @@ IF (NMFDIAGLEV>0) THEN
       IEND=MIN(NPROMA,NGPTOT-JKGLO+1)
       IBL=(JKGLO-1)/NPROMA+1
       DO JROF=IST,IEND
-        ZPS1=EXP(PGPF(JROF+JKGLO-1))
+        ZPS1=EXP(PGMVS(JROF,YDGMV%YT0%MSP,IBL))
         ZPS0=ZPS1*(PGMASS0/PGMASSI)
         ZDIFF=ZPS1-ZPS0
         ZRMSDIF=ZRMSDIF+ZDIFF*ZDIFF
