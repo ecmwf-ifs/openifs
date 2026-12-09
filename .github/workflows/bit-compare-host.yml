@@ -100,9 +100,9 @@ jobs:
           libnetcdf-dev libnetcdff-dev netcdf-bin \
           libboost-dev libboost-date-time-dev libboost-filesystem-dev \
           libboost-serialization-dev libboost-program-options-dev \
-          liblapack-dev libeigen3-dev libomp-dev \
+          liblapack-dev libeigen3-dev libomp-dev libqhull-dev \
           python3-venv python3-yaml python3-ruamel.yaml \
-          git wget bc ca-certificates
+          git wget bc ca-certificates cdo
 
     - name: Select compiler
       run: |
