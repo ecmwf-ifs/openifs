@@ -35,6 +35,7 @@ INTEGER(KIND=JPIM), PARAMETER  :: IKDHVVEGS=7  ! fraction, LAI (m2/m2),
    ! Canopy conductance, Aerodynamic conductance, stress function F2,
    ! Ds (spec. humidity deficit at canopy level),Dmax
 INTEGER(KIND=JPIM), PARAMETER  :: IKDHFVEGS=1  ! Latent heat flux (W/m2)
+INTEGER(KIND=JPIM), PARAMETER  :: IKDHVBVOCS=2 ! ?? , ?? (TBC, so far dummy)
 
 
 !  ---------------------------------------------------------------------

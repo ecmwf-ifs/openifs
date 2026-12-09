@@ -68,9 +68,9 @@ REAL(KIND=JPRB),DIMENSION(NDISS), INTENT(out) :: PAJVAL  ! J-values
 REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
 
 LOGICAL, PARAMETER :: lldebug = .false.
-REAL(KIND=JPRB), PARAMETER :: Zvery_large = 9.E29
+REAL(KIND=JPRB), PARAMETER :: Zvery_large = 9.E29_JPRB
 !REAL(KIND=JPRB), PARAMETER :: cst = (1.E-4/RG)*( RNAVO / (1.E-3* RMD) ) 1.E3 / 2.687E19  ! molec/cm2 -> DU
-REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265/180._JPRB       ! degree to radian
+REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265_JPRB/180._JPRB       ! degree to radian
 
 
 INTEGER(KIND=JPIM) :: izen, JLEV, jn, idx1(1), io3lo, io3hi, idx(4)
@@ -210,17 +210,17 @@ PAJVAL(1:NDISS)=0._JPRB
          ierr = 0
          IF( PZKM<ZJLEV_TABLES(1) .OR. PZKM>ZJLEV_TABLES(NJLEV) ) ierr=1
          IF( JLEV > NJLEV ) ierr = 2
-         IF( Zsct_modlev(1) /= 1. ) ierr = 3
+         IF( Zsct_modlev(1) /= 1._JPRB ) ierr = 3
          do izen = 2, nzen
            IF( Zsct_modlev(izen) <= Zsct_modlev(izen-1) ) ierr = 4
          ENDDO
          IF( izen > nzen ) ierr = 1
-         IF( Zsct_modlev(1) /= 1. ) ierr = ierr + 1
+         IF( Zsct_modlev(1) /= 1._JPRB ) ierr = ierr + 1
          do itmp = 2, nzen
             IF( Zsct_modlev(itmp)<=Zsct_modlev(itmp-1) ) ierr = ierr+10
          ENDDO
-         IF( PAJVAL(jn) < 0. ) ierr = ierr + 10000
-         IF( PAJVAL(jn) >= 1. ) ierr = ierr + 10000
+         IF( PAJVAL(jn) < 0._JPRB ) ierr = ierr + 10000
+         IF( PAJVAL(jn) >= 1._JPRB ) ierr = ierr + 10000
       ENDIF
       IF(  lldebug .and. ierr>0 ) THEN
          WRITE(NULOUT,'(a,3i3,a,i3)')' J_INTERP for process ',jn
@@ -279,7 +279,7 @@ CONTAINS
       IMPLICIT NONE
 
       REAL(KIND=JPRB)            :: PHO_CHAPMAN
-      REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265/180._JPRB       ! degree to radian
+      REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265_JPRB/180._JPRB       ! degree to radian
       REAL(KIND=JPRB), PARAMETER :: ZR0 = 6356.7                ! effective earth radius (km)
 
 ! * INPUTS:

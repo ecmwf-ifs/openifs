@@ -151,11 +151,17 @@ INTEGER(KIND=JPIM) :: mdbrble ! 'report_blacklist@hdr'
 INTEGER(KIND=JPIM) :: mdbbox ! 'sortbox@hdr'
 INTEGER(KIND=JPIM) :: mdbstd ! 'sitedep@hdr'
 INTEGER(KIND=JPIM) :: mdbsid ! 'statid@hdr'
+INTEGER(KIND=JPIM) :: mdbwid(4) ! 'wigosid@hdr[4]'
 INTEGER(KIND=JPIM) :: mdblat ! 'lat@hdr'
 INTEGER(KIND=JPIM) :: mdblon ! 'lon@hdr'
 INTEGER(KIND=JPIM) :: mdbalt ! 'stalt@hdr'
 INTEGER(KIND=JPIM) :: mdb_lsm ! 'lsm@modsurf'
 INTEGER(KIND=JPIM) :: mdb_seaice ! 'seaice@modsurf'
+INTEGER(KIND=JPIM) :: mdb_fg_sst ! 'sst@modsurf
+INTEGER(KIND=JPIM) :: mdb_sic ! 'sic@modsurf_an'
+INTEGER(KIND=JPIM) :: mdb_sst ! 'sst@modsurf_an'
+INTEGER(KIND=JPIM) :: mdb_skt ! 'skt@modsurf_an'
+INTEGER(KIND=JPIM) :: mdb_esic ! 'esic@modsurf_an'
 INTEGER(KIND=JPIM) :: mdb_orography ! 'orography@modsurf'
 INTEGER(KIND=JPIM) :: mdb_snow_depth 
 INTEGER(KIND=JPIM) :: mdb_snow_density 
@@ -313,11 +319,14 @@ INTEGER(KIND=JPIM) :: mlnk_hdr2gbrad(2)
 INTEGER(KIND=JPIM) :: mlnk_gbrad2gbrad_body(2)
 INTEGER(KIND=JPIM) :: mlnk_hdr2raingg(2)
 INTEGER(KIND=JPIM) :: mlnk_raingg2raingg_body(2)
+INTEGER(KIND=JPIM) :: mlnk_sat2ligeos(2)
+INTEGER(KIND=JPIM) :: mlnk_ligeos2ligeos_body(2)
 INTEGER(KIND=JPIM) :: mlnk_hdr2auxiliary(2)
 INTEGER(KIND=JPIM) :: mlnk_auxiliary2auxiliary_body(2)
 INTEGER(KIND=JPIM) :: mlnk_radiance2cloud_sink(2)
 INTEGER(KIND=JPIM) :: mlnk_radiance2colloc_im_info(2)
 INTEGER(KIND=JPIM) :: mlnk_hdr2modsurf(2)
+INTEGER(KIND=JPIM) :: mlnk_hdr2modsurf_an(2)
 INTEGER(KIND=JPIM) :: mlnk_hdr2surfbody_feedback(2)
 INTEGER(KIND=JPIM) :: mlnk_sat2radiance(2)
 INTEGER(KIND=JPIM) :: mlnk_radiance2radiance_body(2)
@@ -350,6 +359,7 @@ INTEGER(KIND=JPIM) :: mdbprl ! 'vertco_reference_2@body'
 INTEGER(KIND=JPIM) :: mdbvar ! 'obsvalue@body'
 INTEGER(KIND=JPIM) :: mdbomn ! 'an_depar@body'
 INTEGER(KIND=JPIM) :: mdbomf ! 'fg_depar@body'
+INTEGER(KIND=JPIM) :: mdb_bias_depar_at_body ! 'bias_depar@body'
 INTEGER(KIND=JPIM) :: mdbaso ! 'an_sens_obs@body'
 INTEGER(KIND=JPIM) :: mdbfso ! 'fc_sens_obs@body'
 INTEGER(KIND=JPIM) :: mdbfoe ! 'final_obs_error@errstat'
@@ -406,6 +416,11 @@ INTEGER(KIND=JPIM) :: mdbscsmss ! 'sm_sensitivity@scatt_body'
 
 INTEGER(KIND=JPIM) :: mdbscsmt ! 'topo_complex@scatt_body'
 INTEGER(KIND=JPIM) :: mdb_satid_at_sat  ! 'satellite_identifier@sat'
+INTEGER(KIND=JPIM) :: mdb_gnss_satellite_id_at_conv_body  ! 'gnss_satellite_id@conv_body'
+INTEGER(KIND=JPIM) :: mdb_refconst_at_conv_body  ! 'refconst@conv_body'
+INTEGER(KIND=JPIM) :: mdb_phi_at_conv_body  ! 'phi@conv_body'
+INTEGER(KIND=JPIM) :: mdb_azimuth_at_conv_body   ! 'azimuth@conv_body'
+INTEGER(KIND=JPIM) :: mdb_elevation_at_conv_body ! 'elevation@conv_body'
 INTEGER(KIND=JPIM) :: mdb_satinst_at_sat ! 'satellite_instrument@sat'
 INTEGER(KIND=JPIM) :: mdb_gen_centre_at_sat  ! 'gen_centre@sat'
 INTEGER(KIND=JPIM) :: mdb_gen_subcentre_at_sat  ! 'gen_subcentre@sat'
@@ -711,9 +726,13 @@ INTEGER(KIND=JPIM) :: mdb_zenith_at_sat          ! zenith@sat
 INTEGER(KIND=JPIM) :: mdb_azimuth_at_sat         ! azimuth@sat
 INTEGER(KIND=JPIM) :: mdb_solar_zenith_at_sat    ! solar_zenith@sat
 INTEGER(KIND=JPIM) :: mdb_solar_azimuth_at_sat   ! solar_azimuth@sat
+INTEGER(KIND=JPIM) :: mdb_rel_azimuth_at_sat     ! rel_azimuth@sat
+INTEGER(KIND=JPIM) :: mdb_solar_glint_at_radiance_body ! solar_glint@radiance_body
+INTEGER(KIND=JPIM) :: mdb_rfi_glint_at_radiance_body ! rfi_glint@radiance_body
+INTEGER(KIND=JPIM) :: mdb_rfi_glint_sat_lon_at_radiance_body ! rfi_glint_sat_lon@radiance_body
 INTEGER(KIND=JPIM) :: mdb_zenith_by_channel      ! zenith_by_channel@radiance_body
 
-INTEGER(KIND=JPIM) :: mdb_lsm_fov_at_sat         ! lsm_fov@sat
+INTEGER(KIND=JPIM) :: mdb_lsm_fov_at_radiance_body         ! lsm_fov@radiance_body
 
 INTEGER(KIND=JPIM) :: mdb_seaice_estimate
 INTEGER(KIND=JPIM) :: mdb_fg_rain_rate          ! fg_rain_rate@allsky
@@ -772,6 +791,12 @@ INTEGER(KIND=JPIM) :: mdb_report_rrflag  ! 'report_rrflag@gbrad' or 'report_rrfl
 
 !*** New item for rain gauges
 INTEGER(KIND=JPIM) :: mdb_wdeff_bcorr    ! 'wdeff_bcorr@body'
+
+!*** New item for lightning
+INTEGER(KIND=JPIM) :: mdb_livalue        ! 'livalue@ligeos_body
+INTEGER(KIND=JPIM) :: mdb_livaluetl      ! 'livaluetl@ligeos_body'
+INTEGER(KIND=JPIM) :: mdb_livaluead      ! 'livaluetl@ligeos_body
+INTEGER(KIND=JPIM) :: mdb_report_liflag  ! 'report_liflag@ligeos
 
 !*** New items for cloud radar and lidar observations
 INTEGER(KIND=JPIM) :: mdb_report_clreflflag   ! report_clreflflag@clrad

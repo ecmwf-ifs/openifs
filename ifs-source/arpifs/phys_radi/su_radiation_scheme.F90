@@ -41,6 +41,7 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
   !   2021-01-24  R. Hogan   Added ecCKD via NSWGASOPTICS and NLWGASOPTICS
   !   2022-04-13  R. Hogan   Use YAER_RAD_DESC for aerosol optical properties
   !   2022-04-13  R. Hogan   Converted from module to free subroutine
+  !   2023-09-20  S. Remy    Add dust 6 bins
   
   !-----------------------------------------------------------------------
   
@@ -91,6 +92,7 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
   ! 2=info, 3=progress, 4=detailed, 5=debug
   INTEGER(KIND=JPIM) :: IVERBOSESETUP
   INTEGER(KIND=JPIM) :: ISTAT
+  INTEGER(KIND=JPIM) :: JAER
 
   ! Data directory name
   CHARACTER(LEN=512) :: CL_DATA_DIR
@@ -110,9 +112,14 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
   ! the logic setting this needs to be the same as in
   ! su_radiation_scheme.F90
   LOGICAL :: LL_USE_TEGEN_AEROSOLS
-  
+
+  ! Is climatological dust hydrophilic?
+  LOGICAL :: LLCLIMDUSTPHILIC
+
   ! Aerosol-type loop index
-  INTEGER(KIND=JPIM) :: JA,JTAB
+  INTEGER(KIND=JPIM) :: JA, JTAB
+  ! Extinction wavelength to be used for conversion to mass density, for stratospheric aerosol
+  REAL(KIND=JPRB)    :: ZEXT_WAVELENGTH
 
   REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -128,8 +135,10 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
        & YAER_RAD_DESC=>YDERAD%YAER_RAD_DESC, &
        & NACTAERO=>YDMODEL%YRML_GCONF%YGFL%NACTAERO, &
        & YAERO_DESC=>YDEAERATM%YAERO_DESC, &
+       & NTYPAER=>YDEAERATM%NTYPAER, &
        & ITYPE_TROP_BG_AER=>PRADIATION%ITYPE_TROP_BG_AER, &
-       & ITYPE_STRAT_BG_AER=>PRADIATION%ITYPE_STRAT_BG_AER)
+       & ITYPE_STRAT_BG_AER=>PRADIATION%ITYPE_STRAT_BG_AER, &
+       & NVOLCFORMAT=>YDMODEL%YRML_GCONF%YRRIP%YRESTRATVOLC%NVOLCFORMAT)
 
   ! Configure verbosity of setup of radiation scheme
   IVERBOSESETUP = 4 ! Provide plenty of information
@@ -180,31 +189,30 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
 
   ! *** SETUP GAS OPTICS ***
 
-  IF (YDERAD%NSWGASOPTICS == 0 .AND. YDERAD%NLWGASOPTICS == 0) THEN
+  RAD_CONFIG%USE_GENERAL_AEROSOL_OPTICS = .TRUE.
 
-    ! Classic RRTMG gas optics scheme.  We assume the IFS has
-    ! already set-up RRTMG, so the setup_radiation routine below
-    ! does not have to.
-    RAD_CONFIG%I_GAS_MODEL                = IGasModelIFSRRTMG
-    RAD_CONFIG%USE_GENERAL_CLOUD_OPTICS   = .FALSE.
-    RAD_CONFIG%USE_GENERAL_AEROSOL_OPTICS = .TRUE.
-    RAD_CONFIG%DO_SETUP_IFSRRTM           = .FALSE.
-    ! Don't weight by Planck function (of sun or representative
-    ! terrestrial temperaure) when mapping from surface
-    ! albedo/emissivity bands to gas-optics bands
-    RAD_CONFIG%DO_WEIGHTED_SURFACE_MAPPING= .FALSE.
+  ! If using RRTMG then we assume the IFS has already set-up RRTMG, so
+  ! the setup_radiation routine below does not have to.
+  RAD_CONFIG%DO_SETUP_IFSRRTM           = .FALSE.
 
-  ELSEIF (YDERAD%NSWGASOPTICS == 0 .OR. YDERAD%NLWGASOPTICS == 0) THEN
+  ! Two defaults for RRTMG: if ecCKD is used for either the shortwave or
+  ! longwave then these are changed (they cannot be set separately for
+  ! longwave and shorwave)
+  ! (1) Use older cloud optical properties specified per RRTMG band
+  RAD_CONFIG%USE_GENERAL_CLOUD_OPTICS   = .FALSE.
+  ! (2) Don't weight by Planck function (of sun or representative
+  ! terrestrial temperature) when mapping from surface
+  ! albedo/emissivity bands to gas-optics bands
+  RAD_CONFIG%DO_WEIGHTED_SURFACE_MAPPING= .FALSE.
 
-    WRITE(NULERR,'(a)') '*** Error: NSWGASOPTICS and NLWGASOPTICS must either both be zero or both nonzero'
-    CALL ABOR1('RADIATION_SETUP: error interpreting NSWGASOPTICS and NLWGASOPTICS')
-
+  IF (YDERAD%NSWGASOPTICS == 0) THEN
+    ! Classic RRTMG gas optics scheme.
+    RAD_CONFIG%I_GAS_MODEL_SW              = IGasModelIFSRRTMG
   ELSE
-
     ! ecCKD gas optics scheme
-    RAD_CONFIG%I_GAS_MODEL                = IGasModelECCKD
-    RAD_CONFIG%USE_GENERAL_CLOUD_OPTICS   = .TRUE.
-    RAD_CONFIG%USE_GENERAL_AEROSOL_OPTICS = .TRUE.
+    RAD_CONFIG%I_GAS_MODEL_SW              = IGasModelECCKD
+    RAD_CONFIG%USE_GENERAL_CLOUD_OPTICS    = .TRUE.
+    RAD_CONFIG%DO_WEIGHTED_SURFACE_MAPPING = .TRUE.
 
     ! If NSWGASOPTICS or NLWGASOPTICS are negative then use the
     ! default models; if positive then interpret as the number of g
@@ -224,6 +232,17 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
       RAD_CONFIG%GAS_OPTICS_SW_OVERRIDE_FILE_NAME &
            & = 'ecckd-1.0_sw_climate_rgb-32b_ckd-definition.nc'
     ENDIF
+  ENDIF
+
+  ! Longwave gas optics
+  IF (YDERAD%NLWGASOPTICS == 0) THEN
+    ! Classic RRTMG gas optics scheme.
+    RAD_CONFIG%I_GAS_MODEL_LW             = IGasModelIFSRRTMG
+  ELSE
+    ! ecCKD gas optics scheme
+    RAD_CONFIG%I_GAS_MODEL_LW             = IGasModelECCKD
+    RAD_CONFIG%USE_GENERAL_CLOUD_OPTICS   = .TRUE.
+    RAD_CONFIG%USE_GENERAL_AEROSOL_OPTICS = .TRUE.
 
     IF (YDERAD%NLWGASOPTICS == 64) THEN
       ! 13-band model
@@ -238,7 +257,6 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
       RAD_CONFIG%GAS_OPTICS_LW_OVERRIDE_FILE_NAME &
            &  = 'ecckd-1.0_lw_climate_fsck-32b_ckd-definition.nc'
     ENDIF
-
   ENDIF
 
 
@@ -266,7 +284,8 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
     ENDIF
   ELSEIF (YDERAD%NICEOPT == 4) THEN
     RAD_CONFIG%I_ICE_MODEL = IICEMODELBARAN
-    IF (RAD_CONFIG%I_GAS_MODEL == IGasModelECCKD) THEN
+    IF (RAD_CONFIG%I_GAS_MODEL_SW == IGasModelECCKD &
+         .OR. RAD_CONFIG%I_GAS_MODEL_LW == IGasModelECCKD) THEN
       WRITE(NULERR,'(a,i0)') '*** Error: Baran ice optics unavailable with generalized cloud optics'
       CALL ABOR1('RADIATION_SETUP: error interpreting NICEOPT')
     ENDIF
@@ -304,7 +323,8 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
   ELSE
     ! Using Tegen climatology
     LL_USE_TEGEN_AEROSOLS = .TRUE.
-    IF (RAD_CONFIG%I_GAS_MODEL == IGasModelECCKD) THEN
+    IF (RAD_CONFIG%I_GAS_MODEL_SW == IGasModelECCKD &
+         &  .OR. RAD_CONFIG%I_GAS_MODEL_LW == IGasModelECCKD) THEN
       WRITE(NULERR,'(a,i0)') '*** Error: Tegen aerosol climatology incompatible with ecCKD gas optics scheme'
       CALL ABOR1('RADIATION_SETUP: Tegen/ecCKD incompatibility')
     ELSE
@@ -317,6 +337,14 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
   ! be configured on the namelist, otherwise it will either be
   ! entirely diagnostic or entirely prognostic
   CALL YAER_RAD_DESC%READ_NAMELIST(NULNAM)
+
+  ! Is climatological dust hydrophilic?
+  IF (YDERAD%NAERCLIMVER >= 5) THEN
+    LLCLIMDUSTPHILIC = .TRUE.
+  ELSE
+    LLCLIMDUSTPHILIC = .FALSE.
+  ENDIF
+  
   IF (YAER_RAD_DESC%NAEROSOL == 0) THEN
     ! No aerosols have been described on the namelist
     IF (NACTAERO > 0 .AND. YDEAERATM%LAERRRTM) THEN
@@ -338,13 +366,13 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
         ! hydrophilic dust for each bin.  ADD_CLIMATOLOGICAL already
         ! checks there is no hydrophobic dust present.
         IF (YAER_RAD_DESC%GET_INDEX('DD',.TRUE.,1) == 0) THEN
-          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin1','DD',.FALSE.,BIN=1)
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin1','DD',LLCLIMDUSTPHILIC,BIN=1)
         ENDIF
         IF (YAER_RAD_DESC%GET_INDEX('DD',.TRUE.,2) == 0) THEN
-          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin2','DD',.FALSE.,BIN=2)
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin2','DD',LLCLIMDUSTPHILIC,BIN=2)
         ENDIF
         IF (YAER_RAD_DESC%GET_INDEX('DD',.TRUE.,3) == 0) THEN
-          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin3','DD',.FALSE.,BIN=3)
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin3','DD',LLCLIMDUSTPHILIC,BIN=3)
         ENDIF
         CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Organic_Matter_hydrophilic','OM',.TRUE.)
         CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Organic_Matter_hydrophobic','OM',.FALSE.)
@@ -354,6 +382,14 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
         CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Black_Carbon_hydrophilic','BC',.TRUE.)
         CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Black_Carbon_hydrophobic','BC',.FALSE.)
         CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Sulfates','SU',.TRUE.)
+        IF (YDERAD%NAERCLIMVER >= 4) THEN
+          ! Additional aerosols in 4D climatology
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Nitrate_fine','NI',.TRUE., BIN=1)
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Nitrate_coarse','NI',.TRUE., BIN=2)
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Ammonium','AM',.TRUE.)
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Biogenic_Secondary_Organic','OB',.TRUE.)
+          CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Anthropogenic_Secondary_Organic','OA',.TRUE.)
+        ENDIF
       ENDIF
     ELSEIF (.NOT. LL_USE_TEGEN_AEROSOLS) THEN
       ! Classic CAMS climatology, storing two of the indices to use
@@ -362,13 +398,13 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
       ! prognostic and climatological aerosol, but can be overridden
       ! with the NAERAD namelist; therefore they set by the
       ! CAEROPTICSMODEL_?? strings in suecrad.F90
-      CALL YAER_RAD_DESC%RESERVE(13)
+      CALL YAER_RAD_DESC%RESERVE(18)
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Sea_Salt_bin1','SS',.TRUE.,BIN=1)
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Sea_Salt_bin2','SS',.TRUE.,BIN=2)
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Sea_Salt_bin3','SS',.TRUE.,BIN=3)
-      CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin1','DD',.FALSE.,BIN=1)
-      CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin2','DD',.FALSE.,BIN=2)
-      CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin3','DD',.FALSE.,BIN=3)
+      CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin1','DD',LLCLIMDUSTPHILIC,BIN=1)
+      CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin2','DD',LLCLIMDUSTPHILIC,BIN=2)
+      CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Mineral_Dust_bin3','DD',LLCLIMDUSTPHILIC,BIN=3)
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Organic_Matter_hydrophilic','OM',.TRUE.)
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Organic_Matter_hydrophobic','OM',.FALSE.)
       ! Note that "hydrophilic" black carbon is treated as hydrophobic
@@ -377,10 +413,18 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Black_Carbon_hydrophilic','BC',.TRUE.)
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Black_Carbon_hydrophobic','BC',.FALSE.)
       CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Sulfates','SU',.TRUE.)
+      IF (YDERAD%NAERCLIMVER >= 4) THEN
+        ! Additional aerosols in 4D climatology
+        CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Nitrate_fine','NI',.TRUE., BIN=1)
+        CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Nitrate_coarse','NI',.TRUE., BIN=2)
+        CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Ammonium','AM',.TRUE.)
+        CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Biogenic_Secondary_Organic','OB',.TRUE.)
+        CALL YAER_RAD_DESC%ADD_CLIMATOLOGICAL('Anthropogenic_Secondary_Organic','OA',.TRUE.)
+      ENDIF
       CALL YAER_RAD_DESC%ADD_PARAMETRIC('Tropospheric_background_organic',0,'OM',.FALSE., &
            &  KINDEX=ITYPE_TROP_BG_AER)
       CALL YAER_RAD_DESC%ADD_PARAMETRIC('Stratospheric_background_sulfates',1,'SU',.FALSE., &
-           &  KINDEX=ITYPE_STRAT_BG_AER)
+           &  OPTICS_MODEL='PW1975_LM2003',KINDEX=ITYPE_STRAT_BG_AER)
     ELSE
       WRITE(NULOUT,'(A)') 'Warning: using older Tegen aerosol climatology'
     ENDIF
@@ -421,7 +465,8 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
        &  [3.4e-07_JPRB, 3.55e-07_JPRB, 3.8e-07_JPRB, 4.0e-07_JPRB, 4.4e-07_JPRB, &
        &   4.69e-07_JPRB, 5.0e-07_JPRB, 5.32e-07_JPRB, 5.5e-07_JPRB, 6.45e-07_JPRB, &
        &   6.7e-07_JPRB, 8.0e-07_JPRB, 8.58e-07_JPRB, 8.65e-07_JPRB, 1.02e-06_JPRB, &
-       &   1.064e-06_JPRB, 1.24e-06_JPRB, 1.64e-06_JPRB, 2.13e-06_JPRB, 1.0e-05_JPRB])
+       &   1.064e-06_JPRB, 1.24e-06_JPRB, 1.64e-06_JPRB, 2.13e-06_JPRB, 1.0e-05_JPRB, &
+       &   9.1e-07_JPRB])
 
   IF (.NOT. LL_USE_TEGEN_AEROSOLS) THEN
     ! Using MACC climatology or prognostic aerosol variables
@@ -438,7 +483,7 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
       RAD_CONFIG%AEROSOL_OPTICS_OVERRIDE_FILE_NAME = 'aerosol_ifs_rrtm_49R1_20230119.nc'
     ELSE
       ! This file is compatible with all spectral discretizations
-      RAD_CONFIG%AEROSOL_OPTICS_OVERRIDE_FILE_NAME = 'aerosol_ifs_49R1_20230725.nc'
+      RAD_CONFIG%AEROSOL_OPTICS_OVERRIDE_FILE_NAME = 'aerosol_ifs_50R1.nc'
     ENDIF
 
     ! Load aerosol optics metadata; ecRad will later read the actual
@@ -457,6 +502,9 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
     CALL AER_DESC%PREFERRED_OPTICAL_MODEL('BC',TRIM(YDERAD%CAEROPTICSMODEL_BC))
     CALL AER_DESC%PREFERRED_OPTICAL_MODEL('OM',TRIM(YDERAD%CAEROPTICSMODEL_OM))
     CALL AER_DESC%PREFERRED_OPTICAL_MODEL('SU',TRIM(YDERAD%CAEROPTICSMODEL_SU))
+    CALL AER_DESC%PREFERRED_OPTICAL_MODEL('NI',TRIM(YDERAD%CAEROPTICSMODEL_NI))
+    CALL AER_DESC%PREFERRED_OPTICAL_MODEL('OA',TRIM(YDERAD%CAEROPTICSMODEL_OA))
+    CALL AER_DESC%PREFERRED_OPTICAL_MODEL('OB',TRIM(YDERAD%CAEROPTICSMODEL_OB))
 
     ! Read aersol-radiation settings from YAER_RAD_DESC structure
     RAD_CONFIG%N_AEROSOL_TYPES = YAER_RAD_DESC%NAEROSOL
@@ -489,7 +537,7 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
              &  = AER_DESC%GET_INDEX(DATA%AER_TYPE, DATA%LHYDROPHILIC, &
              &      IBIN=DATA%SIZE_BIN, OPTICAL_MODEL_STR=TRIM(DATA%OPTICS_MODEL))
         IF (RAD_CONFIG%I_AEROSOL_TYPE_MAP(JA) == 0) THEN
-          WRITE(NULERR,'(A,A2,A,L,A,I0)') '*** Error finding optical properties of aerosol ', &
+          WRITE(NULERR,'(A,A2,A,L,A,I0,A,A)') '*** Error finding optical properties of aerosol ', &
                &  DATA%AER_TYPE, ', hydrophilic=', DATA%LHYDROPHILIC, ', bin=', DATA%SIZE_BIN, &
                &  ', optical_model=', TRIM(DATA%OPTICS_MODEL)
           CALL ABOR1('RADIATION_SETUP: Error finding aerosol optical properties')
@@ -703,7 +751,7 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
 
   ! Do we scale the incoming solar radiation in each band?
   IF (YDERAD%NSOLARSPECTRUM > 0 &
-       &  .AND. RAD_CONFIG%I_GAS_MODEL == IGasModelIFSRRTMG) THEN
+       &  .AND. RAD_CONFIG%I_GAS_MODEL_SW == IGasModelIFSRRTMG) THEN
     IF (RAD_CONFIG%N_BANDS_SW /= 14) THEN
       WRITE(NULERR,'(a,i0,a)') '*** Error: ', RAD_CONFIG%N_BANDS_SW, &
            &  ' shortwave bands but need 14 to apply spectral scaling'
@@ -739,11 +787,19 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
     ENDIF
 
     IF (ITYPE_STRAT_BG_AER > 0) THEN
+      ! Stratsopheric aerosol extinction is provided at either 550 or 525 nm, depending on
+      ! input data format; default is 550/NVOLCFORMAT=1.
+      IF(NVOLCFORMAT==1) THEN
+         ZEXT_WAVELENGTH=550.0e-9_JPRB
+      ELSE
+         ZEXT_WAVELENGTH=525.0e-9_JPRB
+      ENDIF
       PRADIATION%STRAT_BG_AER_MASS_EXT = DRY_AEROSOL_MASS_EXTINCTION(RAD_CONFIG,&
-           &                                   ITYPE_STRAT_BG_AER, 550.0e-9_JPRB)
-      WRITE(NULOUT,'(a,i2,a,e12.4,a)') 'Stratospheric background: aerosol type ',&
-           &  ITYPE_STRAT_BG_AER, ', 550-nm mass-extinction coefficient ', &
-           &  PRADIATION%STRAT_BG_AER_MASS_EXT, ' m2 kg-1'
+           &                                   ITYPE_STRAT_BG_AER, ZEXT_WAVELENGTH)
+      WRITE(NULOUT,'(a,i2,a,e12.4,a,f5.1,a)') 'Stratospheric background: aerosol type ',&
+           &  ITYPE_STRAT_BG_AER, ', mass-extinction coefficient ', &
+           &  PRADIATION%STRAT_BG_AER_MASS_EXT, ' m2 kg-1 at wavelength ', &
+           &  ZEXT_WAVELENGTH*1.0E9_JPRB, ' nm'
     ELSE
       WRITE(NULOUT,'(a)') 'No stratospheric background aerosol'
     ENDIF
@@ -751,7 +807,7 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
 
   IF(YDEAERATM%LAERRAD) THEN
     CALL SETUP_MONO_AER_OPTICS(YAER_RAD_DESC, RAD_CONFIG%AEROSOL_OPTICS, &
-         &                     RAD_CONFIG%I_AEROSOL_TYPE_MAP)
+         &                     RAD_CONFIG%I_AEROSOL_TYPE_MAP, NTYPAER(2))
   ENDIF
 
   IF (IVERBOSESETUP > 1) THEN
@@ -765,7 +821,7 @@ SUBROUTINE SU_RADIATION_SCHEME(YDMODEL,YDERDI,YDEAERATM,YDEPHY,YDERAD,PRADIATION
 CONTAINS
 
 
-SUBROUTINE SETUP_MONO_AER_OPTICS(YDESC, AO, KMAP)
+SUBROUTINE SETUP_MONO_AER_OPTICS(YDESC, AO, KMAP, KBINDD)
   ! Copy the monochromatic aerosol optical properties to the variables
   ! needed by CAMS for aerosol diagnostics and data assimilation
   ! (replaces the old SU_AEROP).
@@ -800,6 +856,8 @@ SUBROUTINE SETUP_MONO_AER_OPTICS(YDESC, AO, KMAP)
   ! negative numbers indicate to look-up the hydrophilic rather than
   ! hydrophobic aerosol values
   INTEGER(KIND=JPIM),        INTENT(IN) :: KMAP(:)
+  ! Number of desert dust bins (3 or 6)
+  INTEGER(KIND=JPIM),        INTENT(IN) :: KBINDD
 
   REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -818,14 +876,14 @@ SUBROUTINE SETUP_MONO_AER_OPTICS(YDESC, AO, KMAP)
   
   ! Desert dust
   IF (YDESC%GET_INDEX('DD',.TRUE.,1) == 0) THEN
-    CALL SETUP_MONO_PHOBIC_AER(YDESC,AO,KMAP,'DD',1,ALF_DD(1,:,1),OMG_DD(1,:,1),ASY_DD(1,:,1),RALI_DD(1,:,1))
-    CALL SETUP_MONO_PHOBIC_AER(YDESC,AO,KMAP,'DD',2,ALF_DD(1,:,2),OMG_DD(1,:,2),ASY_DD(1,:,2),RALI_DD(1,:,2))
-    CALL SETUP_MONO_PHOBIC_AER(YDESC,AO,KMAP,'DD',3,ALF_DD(1,:,3),OMG_DD(1,:,3),ASY_DD(1,:,3),RALI_DD(1,:,3))
+    DO JAER=1,KBINDD
+      CALL SETUP_MONO_PHOBIC_AER(YDESC,AO,KMAP,'DD',JAER,ALF_DD(1,:,JAER),OMG_DD(1,:,JAER),ASY_DD(1,:,JAER),RALI_DD(1,:,JAER))
+    ENDDO
     ! Hydrophobic dust: copy values over the rest of the array
     DO JTAB=2,12
-      ALF_DD(JTAB,:,1)=ALF_DD(1,:,1)
-      ALF_DD(JTAB,:,2)=ALF_DD(1,:,2)
-      ALF_DD(JTAB,:,3)=ALF_DD(1,:,3)
+      DO JAER=1,KBINDD
+        ALF_DD(JTAB,:,JAER)=ALF_DD(1,:,JAER)
+      ENDDO
       OMG_DD(JTAB,:,1)=OMG_DD(1,:,1)
       OMG_DD(JTAB,:,2)=OMG_DD(1,:,2)
       OMG_DD(JTAB,:,3)=OMG_DD(1,:,3)
@@ -837,9 +895,9 @@ SUBROUTINE SETUP_MONO_AER_OPTICS(YDESC, AO, KMAP)
       RALI_DD(JTAB,:,3)=RALI_DD(1,:,3)
     ENDDO
   ELSE
-    CALL SETUP_MONO_PHILIC_AER(YDESC,AO,KMAP,'DD',1,ALF_DD(:,:,1),OMG_DD(:,:,1),ASY_DD(:,:,1),RALI_DD(:,:,1))
-    CALL SETUP_MONO_PHILIC_AER(YDESC,AO,KMAP,'DD',2,ALF_DD(:,:,2),OMG_DD(:,:,2),ASY_DD(:,:,2),RALI_DD(:,:,2))
-    CALL SETUP_MONO_PHILIC_AER(YDESC,AO,KMAP,'DD',3,ALF_DD(:,:,3),OMG_DD(:,:,3),ASY_DD(:,:,3),RALI_DD(:,:,3))
+    DO JAER=1,KBINDD
+      CALL SETUP_MONO_PHILIC_AER(YDESC,AO,KMAP,'DD',JAER,ALF_DD(:,:,JAER),OMG_DD(:,:,JAER),ASY_DD(:,:,JAER),RALI_DD(:,:,JAER))
+    ENDDO
   ENDIF
   ! Black carbon
   CALL SETUP_MONO_PHOBIC_AER(YDESC,AO,KMAP,'BC',0,ALF_BC,OMG_BC,ASY_BC,RALI_BC)

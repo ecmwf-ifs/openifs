@@ -120,6 +120,7 @@ SUBROUTINE APACHE(LDNEIGE,KPROMA,KSTART,KPROF,KLEV,KOPLEV,KPPGFL,KPPM,YDKC,&
 USE PARKIND1 , ONLY : JPIM, JPRB,   JPRD
 USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMCST   , ONLY : YDCST=>YRCST ! allows use of included functions. REK.
+USE YOETHF   , ONLY : YRTHF
 USE YOMLUN   , ONLY : NULOUT
 USE YOMSTA   , ONLY : RDTDZ1
 USE YOMPPVI  , ONLY : LESCALE  ,LESCALE_T, LESCALE_Q, LESCALE_U,&
@@ -128,6 +129,7 @@ USE TYPE_GFLFLDS, ONLY : TYPE_IGFLFLD
 USE INTDYN_MOD,ONLY : YYTXYB
 
 USE YOMVERT  , ONLY : TVERTICAL_GEOM
+USE YOMCT0   , ONLY : LECMWF
 
 !     -----------------------------------------------------------------
 
@@ -242,7 +244,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 #include "abor1.intfb.h"
 #include "fpview.intfb.h"
 #include "gphpre.intfb.h"
-#include "gprcp.intfb.h"
+#include "gprcp_qlirsg.intfb.h"
 #include "gprh.intfb.h"
 #include "ppinit.intfb.h"
 #include "pp2dint.intfb.h"
@@ -458,12 +460,12 @@ IF(LESCALE) THEN
 
   ! relative humidity RH:
   IF(.NOT.LDSPCH) THEN
-    CALL GPRH(.FALSE.,KPROMA,IST,IPROF,KLEV,PRHBNDS(2),PRHBNDS(1),&
+    CALL GPRH(YDCST,YRTHF,LECMWF,.FALSE.,KPROMA,IST,IPROF,KLEV,PRHBNDS(2),PRHBNDS(1),&
      & ZGFLE(1,1,YDKC%IQ),ZTE(1,1),ZPXES(1,1,2),ZZESE,ZRHFE(1,1))
   ENDIF
 
   ! moist air constant R:
-  CALL GPRCP(KPROMA,IST,IPROF,KLEV,PQ=ZGFLE(1,1,YDKC%IQ),PQI=ZGFLE(1,1,YDKC%II),&
+  CALL GPRCP_QLIRSG(KPROMA,IST,IPROF,KLEV,PQ=ZGFLE(1,1,YDKC%IQ),PQI=ZGFLE(1,1,YDKC%II),&
    & PQL=ZGFLE(1,1,YDKC%IL),PQR=ZGFLE(1,1,YDKC%IRR),PQS=ZGFLE(1,1,YDKC%IS),&
    & PQG=ZGRHLE(1,1),PR=ZRE)
 

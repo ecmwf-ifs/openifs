@@ -62,7 +62,7 @@ IMPLICIT NONE
 TYPE(TEMCICA)      ,INTENT(IN) :: YDEMCICA
 TYPE(TRIP)         ,INTENT(IN) :: YDRIP
 REAL(KIND=JPRB), PARAMETER ::&
-  & CUT = 0.001 ! Cutoff for cloud amount
+  & CUT = 0.001_JPRB ! Cutoff for cloud amount
 
 ! KNX_LOC, LDPPH, LDMAXRAN should be passed in somehow not defined as PARAMETERS
 
@@ -216,13 +216,13 @@ DO IL = KIDIA, KFDIA
       ZTMP1 = PZF(IL,JK) / PRLC_CF(IL,JK)
       ZALPHA(IL,JK) = EXP(-ZTMP1)
     ELSE
-      ZALPHA(IL,JK) = 0.0
+      ZALPHA(IL,JK) = 0.0_JPRB
     ENDIF
     IF (PRLC_CW(IL,JK) > 0.0) THEN
       ZTMP2 = PZF(IL,JK) / PRLC_CW(IL,JK)
       ZRCORR(IL,JK) = EXP(-ZTMP2)
     ELSE
-      ZRCORR(IL,JK) = 0.0
+      ZRCORR(IL,JK) = 0.0_JPRB
     ENDIF
 !    IF (ISTOP > 0) THEN
 !      PRINT 9002,ISTOP,IL,JK,ZTMP1,ZTMP2,PZF(IL,JK),PZF(IL,JK+1),PRLC_CF(IL,JK),PRLC_CW(IL,JK),ZALPHA(IL,JK),ZRCORR(IL,K)
@@ -323,7 +323,7 @@ DO IL=KIDIA,KFDIA
           IND2  = MAX(1, MIN(INT(ZRIND2), NMCI2-1))
           ZRIND2 = ZRIND2 - IND2
 
-          ZCW = (1.0-ZRIND1) * (1.0_JPRB - ZRIND2) * XCW(IND1,IND2)&
+          ZCW = (1.0_JPRB-ZRIND1) * (1.0_JPRB - ZRIND2) * XCW(IND1,IND2)&
             &               + (1.0_JPRB - ZRIND1) * ZRIND2       * XCW(IND1,IND2+1)&
             &               + ZRIND1 * (1.0_JPRB - ZRIND2)       * XCW(IND1+1,IND2)&
             &               + ZRIND1 * ZRIND2             * XCW(IND1+1,IND2+1) 

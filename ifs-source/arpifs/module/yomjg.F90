@@ -73,6 +73,9 @@ PUBLIC :: TYPE_JB_STRUCT, TYPE_JB_CONFIG, TYPE_JB_CONFIG2, &
 !                                 humidity control variable
 !                                 (linearized in the inner loops)
 !     LJB_SUPSAT: .T. => humidity cv with supersaturation and q-T balance
+!     LJB_CONDBAL: .T. => Condensation balance between temperature and humidity + cloud variables if present
+!     LJB_CONDBAL_LI: .F. => Use only (T,q) in the condensation balance (default .T.).
+!     LJB_CONDBAL_TRAJCLD: .T. => Use trajectory cloud in condensation balance (default .F. is regression(RH)).
 !     LJB_EDAQERR: .T. => relative errors read in and used in humidity control variable 
 !                         instead of normalization look-up table. Option under LJB_NONLINEAR_CVHUM=.T.
 !     LJB_SEPQERR: .T. => standard modification of errors to prescribed global mean profile
@@ -174,6 +177,7 @@ PUBLIC :: TYPE_JB_STRUCT, TYPE_JB_CONFIG, TYPE_JB_CONFIG2, &
 !-------------- Inflation of ensemble members ---------------------
 !     LINFLATCALC   .T. Calculate inflation factors
 !     LENSMEAN_CALC .T. Calculate ensemble mean
+!     LRECENTER_CTL .T. Recenter perturbed members on control member
 
 !-------------- Specific Humidity variances inflation --------------
 !     LREDNMCQ
@@ -183,6 +187,7 @@ PUBLIC :: TYPE_JB_STRUCT, TYPE_JB_CONFIG, TYPE_JB_CONFIG2, &
 ! Modifications
 ! -------------
 !     M. Fisher   7-March-2012 Moved DEALLOCATES out of DEALGES into module
+!     N. Semane   14-March-2024 Use LQINSTRATO .T. for switching on stratospheric humidity analysis increment
 !-------------------------------------------------------------------------------
 
 
@@ -208,6 +213,9 @@ TYPE TYPE_JB_CONFIG   ! Namelist variables
   LOGICAL :: LJB_NONLINEAR_BALANCE_THR
   LOGICAL :: LJB_NONLINEAR_CVHUM
   LOGICAL :: LJB_SUPSAT
+  LOGICAL :: LJB_CONDBAL
+  LOGICAL :: LJB_CONDBAL_LI
+  LOGICAL :: LJB_CONDBAL_TRAJCLD
   LOGICAL :: LJB_EDAQERR
   LOGICAL :: LJB_SEPQERR
   LOGICAL :: LJBBALBETA
@@ -224,8 +232,10 @@ TYPE TYPE_JB_CONFIG   ! Namelist variables
   LOGICAL :: LSBQ_STRATOLOW
   LOGICAL :: LINFLATCALC
   LOGICAL :: LENSMEAN_CALC
+  LOGICAL :: LRECENTER_CTL
   LOGICAL :: LJB_NETCDF_IO
   LOGICAL :: LCV_NETCDF_IO
+  LOGICAL :: LQINSTRATO
   
   INTEGER(KIND=JPIM) :: NGEOCOR
   INTEGER(KIND=JPIM) :: NJBVERB

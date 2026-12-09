@@ -58,7 +58,6 @@ INTEGER(KIND=JPIM), PARAMETER :: JPSPPLABLEN=16, NWRMAX=255
 !      1.    TYPE DEFINITIONS
 !            ----------------
 
-!      1.1   TYPE holding the configuration of the spp scheme     
 TYPE TSPP_CONFIG
   LOGICAL :: LSPP=.FALSE.        !> activates stochastically perturbed parameterisation scheme
   CHARACTER(LEN=32) :: CSPP_MODEL_NAME !> name of SPP model, selects define_spp routine
@@ -111,6 +110,7 @@ TYPE TSPP_DATA
   INTEGER(JPIM), DIMENSION(:), ALLOCATABLE :: IGRIBCODE !> array with grib codes of pattern
 
   TYPE (SPECTRAL_ARP),    DIMENSION(:), POINTER :: SP_ARP=>NULL()  !> array with patterns
+  TYPE (SPECTRAL_ARP),    DIMENSION(:,:), POINTER :: SP_ARP_SPG  !> array with aux. patterns for SPG
   TYPE (GRIDPOINT_FIELD), DIMENSION(:), POINTER :: GP_ARP=>NULL()  !> array with grid-point fields
   TYPE (GRIDPOINT_FIELD), DIMENSION(:), POINTER :: GP_ARP0=>NULL() !> array with first  time-level (NPATFR>1)
   TYPE (GRIDPOINT_FIELD), DIMENSION(:), POINTER :: GP_ARP1=>NULL() !> array with second time-level (NPATFR>1)

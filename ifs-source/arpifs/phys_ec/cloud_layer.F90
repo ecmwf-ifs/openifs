@@ -75,6 +75,7 @@ SUBROUTINE CLOUD_LAYER( &
 !      R. Forbes  2020-11-15 Remove TENDENCY_TMP and add various inputs to cloudsc
 !      M. Leutbecher 2020-10-12 SPP abstraction
 !      F. Vana     (Jan 2023): new seq. physics order
+!      F. Vana      05-Aug-2025: CAMS state update.
 !-----------------------------------------------------------------------
 
 USE YOECLDP            , ONLY : TECLDP, NCLDQR, NCLDQS, NCLDQI, NCLDQL
@@ -86,7 +87,7 @@ USE YOEVDF             , ONLY : TVDF
 USE SPP_MOD            , ONLY : TSPP_CONFIG
 USE SURFACE_FIELDS_MIX , ONLY : TSURF
 USE PARKIND1           , ONLY : JPIM, JPRB
-USE VARIABLE_MODULE    , ONLY : VARIABLE_3D
+USE VARIABLE_MODULE    , ONLY : VARIABLE_3RB
 USE YOMHOOK            , ONLY : LHOOK,   DR_HOOK, JPHOOK
 USE YOMPHYDER          , ONLY : DIMENSION_TYPE, STATE_TYPE, AUX_TYPE, PERTURB_TYPE, &
  &                              FLUX_TYPE, AUX_DIAG_LOCAL_TYPE, AUX_RAD_TYPE, KEYS_LOCAL_TYPE, &
@@ -122,7 +123,7 @@ TYPE (KEYS_LOCAL_TYPE)         , INTENT (IN)   :: LLKEYS
 TYPE (AUX_DIAG_LOCAL_TYPE)     , INTENT(INOUT) :: AUXL
 TYPE (FLUX_TYPE)               , INTENT(INOUT) :: FLUX
 TYPE (AUX_DIAG_TYPE)           , INTENT(INOUT) :: PDIAG
-TYPE (VARIABLE_3D)             , INTENT(INOUT) :: FSD
+TYPE (VARIABLE_3RB)            , INTENT(INOUT) :: FSD
 TYPE (STATE_TYPE)              , INTENT(INOUT) :: TENDENCY_LOC
 !-----------------------------------------------------------------------
 INTEGER(KIND=JPIM) :: JRF, JL, JK
@@ -157,9 +158,12 @@ ENDDO
 ZFSD(:,:)=0.0_JPRB
 
 ! Define/associate cloud tendencies from VDIFF
-ZVDFA=>TENDENCY_VDF%A(:,:)
-ZVDFL=>TENDENCY_VDF%CLD(:,:,NCLDQL)
-ZVDFI=>TENDENCY_VDF%CLD(:,:,NCLDQI)
+ALLOCATE(ZVDFA(KDIM%KLON,KDIM%KLEV))
+ALLOCATE(ZVDFL(KDIM%KLON,KDIM%KLEV))
+ALLOCATE(ZVDFI(KDIM%KLON,KDIM%KLEV))
+ZVDFA(:,:)=0._JPRB
+ZVDFL(:,:)=0._JPRB
+ZVDFI(:,:)=0._JPRB
 
 ! ------------------------------------------------------------------------------
 !
@@ -179,9 +183,8 @@ CALL CLOUDSC &
   & PRAD%PHRSW,    PRAD%PHRLW,&
   & PAUX%PVERVEL,  PAUX%PRSF1,    PAUX%PRS1, PAUX%PGEOM1,&
   & PSURF%PSD_VF(:,YSD_VF%YLSM%MP),PAUX%PGAW,     LLKEYS%LLCUM, &
-  & PDIAG%ICTOP,   PDIAG%ITYPE,    PDIAG%IPBLTYPE,PDIAG%ZEIS,&
+  & PDIAG%ICTOP,   PDIAG%ICBOT,    PDIAG%ITYPE,    PDIAG%IPBLTYPE,PDIAG%ZEIS,&
   & PDIAG%ZLU,     PDIAG%ZLUDE,    PDIAG%ZLUDELI, PDIAG%ZSNDE,   PDIAG%PMFU,     PDIAG%PMFD, ZGP2DSPP,&
-  & LLKEYS%LLSLPHY, &
   & STATE%A, &
   & STATE%CLD, &
 !-- arrays for aerosol-cloud interactions
@@ -204,6 +207,9 @@ IF(YDEPHY%LRAD_CLOUD_INHOMOG) THEN
     ENDDO
   ENDDO
 ENDIF
+
+! Cleaning
+DEALLOCATE(ZVDFA,ZVDFL,ZVDFI)
 
 !     ------------------------------------------------------------------
 END ASSOCIATE

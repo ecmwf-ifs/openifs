@@ -173,4 +173,4 @@ end interface
 !------------------------------------------------------------------------------
 
 #endif
-end module
+end module mgrids_advection_module

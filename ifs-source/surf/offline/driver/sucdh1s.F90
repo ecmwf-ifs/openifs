@@ -1,3 +1,11 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+
 SUBROUTINE SUCDH1S
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB,   JPRD
@@ -9,15 +17,8 @@ USE YOMCDH1S   ,ONLY : NLEVI   , &
      &  NDHVSSS,NDHFSSS,NDHVIIS,NDHFIIS, &
      &  NDHVWLS,NDHFWLS,NDHVRESS,NDHFRESS, &
      &  NDHVCO2S,NDHFCO2S, &
-     &  NDHVBIOS,NDHFBIOS,NDHVVEGS,NDHFVEGS
+     &  NDHVBIOS,NDHFBIOS,NDHVBVOCS,NDHVVEGS,NDHFVEGS
 
-! (C) Copyright 2005- ECMWF.
-!
-! This software is licensed under the terms of the Apache Licence Version 2.0
-! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-! In applying this licence, ECMWF does not waive the privileges and immunities
-! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
 
 IMPLICIT NONE
 
@@ -109,6 +110,8 @@ NDHFCO2S = 7 ! gross assimilation, dark respiration, net assimilation,
 NDHVBIOS = 0
 NDHFBIOS = 5 ! leaf biomass, leaf biomass loss, leaf biomass gain, above ground
              ! structural biomass, below ground structural biomass
+! Number of biogenic VOC emission species
+NDHVBVOCS = 2
 ! Variables per vegetation type, not normalized to grid square	   
 NDHVVEGS = 7 ! fraction, LAI (m2/m2), 
              ! Canopy conductance, Aerodynamic conductance, stress function F2,

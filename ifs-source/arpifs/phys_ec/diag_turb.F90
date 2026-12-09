@@ -92,7 +92,9 @@ SUBROUTINE DIAG_TURB&
 
 !          MODIFICATIONS
 !          -------------
-
+!    15/05/2024 Han-Chang Ko (ECMWF|Yonsei University)+Peter Bechtold: 
+!                   new climatological EDR derived from aircraft data
+!                   for sharper distribution and better detection of medium to severe turbulence     
 !----------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -146,8 +148,13 @@ INTEGER(KIND=JPIM), PARAMETER :: NP=5
 
 !Parameters to compute
 LOGICAL :: LLCOMP_ELLR=.FALSE.,LLCOMP_F3D=.FALSE.
+LOGICAL :: LLOPT_SEVTURB=.FALSE.
 !Climatological values for Eddy dissipation mapping
-REAL(KIND=JPRB)   , PARAMETER    :: ZC1=-2.572_JPRB, ZC2=0.5087_JPRB  
+!former values derived by Sharman
+!REAL(KIND=JPRB)   , PARAMETER    :: ZC1=-2.572_JPRB, ZC2=0.5087_JPRB  
+!new climatology
+REAL(KIND=JPRB)   , PARAMETER    :: ZC1=-3.174_JPRB, ZC2=0.8728_JPRB
+
 !Parameter for calculating convective gravity wave drag
 REAL(KIND=JPRB)   , PARAMETER    :: ZC_EPS=1.0_JPRB !0.93_JPRB
 !Lognormal distribution fit parameters: expected value and standard deviation
@@ -213,8 +220,8 @@ ENDDO
 
   DO JK=KLEV,NJKT8,-1
     DO JL=KIDIA,KFDIA
-       ZTDISS(JL,JK)=ABS(PU(JL,JK)*PTEND_UDIF(JL,JK)+PV(JL,JK)*PTEND_VDIF(JL,JK))**0.3333
-       ZTDISS(JL,JK)=ZTDISS(JL,JK)+ABS(PU(JL,JK)*PTENOGW_U(JL,JK)+PV(JL,JK)*PTENOGW_V(JL,JK))**0.3333
+       ZTDISS(JL,JK)=ABS(PU(JL,JK)*PTEND_UDIF(JL,JK)+PV(JL,JK)*PTEND_VDIF(JL,JK))**0.3333_JPRB
+       ZTDISS(JL,JK)=ZTDISS(JL,JK)+ABS(PU(JL,JK)*PTENOGW_U(JL,JK)+PV(JL,JK)*PTENOGW_V(JL,JK))**0.3333_JPRB
        ZTDISS(JL,JK)=ZTDISS(JL,JK)+PDISSCU(JL,JK)
        ZTDISS(JL,JK)=ZEA(5)*ZTDISS(JL,JK)**ZB(5)
        PEDRP(JL,JK,1)=0.66_JPRB*MIN(ZTDISS(JL,JK),1.0_JPRB)
@@ -395,6 +402,20 @@ IF(LEGWWMS) THEN
     ENDDO
   ENDDO
 
+ENDIF
+
+IF(LLOPT_SEVTURB) THEN
+! Han-Chang Ko 
+! post-processing/optimisation for better detection of medium to severe turbulence
+  DO JK=KLEV,NJKT8,-1
+    DO JL=KIDIA,KFDIA
+      IF(PEDRP(JL,JK,1)>0.0_JPRB) THEN
+        PEDRP(JL,JK,1) = 1.87_JPRB/0.592241_JPRB*LOG(PEDRP(JL,JK,1))
+        PEDRP(JL,JK,1) = PEDRP(JL,JK,1)+(-5.18_JPRB)-(1.87_JPRB)/(0.592241_JPRB)*(-2.93498_JPRB)
+        PEDRP(JL,JK,1) = EXP(PEDRP(JL,JK,1))
+      ENDIF
+    ENDDO
+  ENDDO
 ENDIF
 
 END ASSOCIATE 

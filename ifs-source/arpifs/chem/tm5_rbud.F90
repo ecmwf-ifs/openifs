@@ -6,7 +6,7 @@
 ! granted to it by virtue of its status as an intergovernmental organisation
 ! nor does it submit to any jurisdiction
 
-SUBROUTINE TM5_RBUD(YGFL,KIDIA, KFDIA, KLON, KLEV, KL, KOH, KNSTEP, PAIRD, PCR2, PCR3, &
+SUBROUTINE TM5_RBUD(YGFL,KIDIA, KFDIA, KLON, KLEV, KL, KOH, KNSTEP, PAIRD, PCR2, PCR3, PCR4, &
   &  PBUDJ, PBUDR, PBUDX )
 
 
@@ -34,7 +34,8 @@ SUBROUTINE TM5_RBUD(YGFL,KIDIA, KFDIA, KLON, KLEV, KL, KOH, KNSTEP, PAIRD, PCR2,
 ! KL    :  Current level  
 ! KNSTEP:  number of time steps for which individual budget terms are accumulated 
 ! PCR2 (KLON,NPHOTO)    : budget contribution due to photolysis           
-! PCR3 (KLON,NCHEM)     : budget contribution due to chem          !
+! PCR3 (KLON,NREAC)     : budget contribution due to gas-phase chem    !
+! PCR4 (KLON,NREC_HET)  : budget contribution due to het, chem         !
 !
 !
 ! OUTPUTS:
@@ -60,8 +61,9 @@ SUBROUTINE TM5_RBUD(YGFL,KIDIA, KFDIA, KLON, KLEV, KL, KOH, KNSTEP, PAIRD, PCR2,
 USE PARKIND1 , ONLY : JPIM, JPRB
 USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOM_YGFL , ONLY : TYPE_GFLD
-USE TM5_CHEM_MODULE , ONLY : NREAC, NRR, NRJ, NSOA_BUDG, NBUD_EXTRA, NBUD_EXTRA_CHEM, CHEM_BUDG ! Define CHEM_BUDG locally?!
-USE TM5_PHOTOLYSIS , ONLY : NPHOTO,JO2,JACH2O
+USE TM5_CHEM_MODULE , ONLY : NREAC, NREAC_HET, NRR, NRJ, NSOA_BUDG, NBUD_EXTRA, &
+    &  NBUD_EXTRA_GAS, NBUD_EXTRA_HET, CHEM_BUDG_GAS,CHEM_BUDG_HET 
+USE TM5_PHOTOLYSIS , ONLY : NPHOTO,JACH2O
 
 IMPLICIT NONE
 
@@ -69,12 +71,13 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 
-TYPE(TYPE_GFLD)   ,INTENT(INOUT):: YGFL
+TYPE(TYPE_GFLD)   ,INTENT(IN) :: YGFL
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA , KFDIA , KLON, KLEV, KL, KOH
 INTEGER(KIND=JPIM),INTENT(IN) :: KNSTEP
 REAL(KIND=JPRB),INTENT(IN)    :: PAIRD(KLON)
 REAL(KIND=JPRB),INTENT(IN)    :: PCR2(KLON,NPHOTO)
 REAL(KIND=JPRB),INTENT(IN)    :: PCR3(KLON,NREAC)
+REAL(KIND=JPRB),INTENT(IN)    :: PCR4(KLON,NREAC_HET)
 REAL(KIND=JPRB),INTENT(INOUT) :: PBUDJ(KLON,KLEV,NPHOTO+NSOA_BUDG)
 REAL(KIND=JPRB),INTENT(INOUT) :: PBUDR(KLON,KLEV,YGFL%NCHEM)
 REAL(KIND=JPRB),INTENT(INOUT) :: PBUDX(KLON,KLEV,NBUD_EXTRA)
@@ -96,44 +99,27 @@ IOH = KOH
       ! arrays nrr and nrj are used to determine which species are
       ! involved in a reaction 
       !
-  !    DO JL=KIDIA,KFDIA
-  !      DO JT=1,NCHEM
-  !        ZFAC=YCHEM(JT)%RMOLMASS/(PAIRD(JL)*KNSTEP)
-  !        ! search for all corresponding photolysis rates that contribute to loss of tracer JT
-  !        DO JR=1_JPIM,NPHOTO
-  !          IF (NRJ(JR) == JT) THEN
-  !            PBUDJ(JL,KL,JR)=PBUDJ(JL,KL,JR)+ PCR2(JL,JR)*ZFAC  !units kg/kg/s  
-  !          ENDIF
-  !        ENDDO
-  !        ! search for reactions of species JT with OH ...
-  !        DO JR=1_JPIM,NREAC
-  !          IF   ((NRR(JR,1) == JT .AND. NRR(JR,2) == IOH) & 
-  !       &  .OR.  (NRR(JR,2) == JT .AND. NRR(JR,1) == IOH)) THEN
-  !            PBUDR(JL,KL,JT)=PBUDR(JL,KL,JT)+ PCR3(JL,JR)*ZFAC  !units  kg/kg/s 
-  !         ENDIF
-  !        ENDDO !nj
-  !      ENDDO
-  !    ENDDO
-  ! alternative solution, which is supposed to be faster:
-      DO JL=KIDIA,KFDIA
-        DO JR = 1,NPHOTO
-          IF (NRJ(JR) <= NCHEM) THEN
+      DO JR = 1,NPHOTO
+        IF (NRJ(JR) > 0_JPIM ) THEN
+          DO JL=KIDIA,KFDIA
             ZFAC=YCHEM(NRJ(JR))%RMOLMASS/(PAIRD(JL)*KNSTEP)
             ! search for all corresponding photolysis rates that contribute to loss of tracer JT
-            PBUDJ(JL,KL,JR)=PBUDJ(JL,KL,JR)+ PCR2(JL,JR)*ZFAC  !units kg/kg/s
-          END IF
-        ENDDO
-        DO JR = 1,NREAC
-          ! search for reactions of species JT with OH ...
-          IF ( NRR(JR,2) == IOH  ) THEN 
-           JT = NRR(JR,1)
-           ! Make sure that we are only considering oxidation reactions with OH
-           IF ( JT > 0 ) THEN
-             ZFAC=YCHEM(JT)%RMOLMASS/(PAIRD(JL)*KNSTEP)
-             PBUDR(JL,KL,JT)=PBUDR(JL,KL,JT)+ PCR3(JL,JR)*ZFAC  !units  kg/kg/s 
-           ENDIF
+            PBUDJ(JL,KL,JR)=PBUDJ(JL,KL,JR)+ PCR2(JL,JR)*ZFAC  !units kg/kg/s  
+          ENDDO
+        ENDIF
+      ENDDO
+      DO JR = 1,NREAC
+        ! search for reactions of species JT with OH ...
+        IF ( NRR(JR,2) == IOH  ) THEN 
+          JT = NRR(JR,1)
+          ! Make sure that we are only considering oxidation reactions with OH
+          IF ( JT > 0 ) THEN
+            DO JL=KIDIA,KFDIA
+              ZFAC=YCHEM(JT)%RMOLMASS/(PAIRD(JL)*KNSTEP)
+              PBUDR(JL,KL,JT)=PBUDR(JL,KL,JT)+ PCR3(JL,JR)*ZFAC  !units  kg/kg/s 
+            ENDDO
           ENDIF
-        ENDDO
+        ENDIF
       ENDDO
 
       !
@@ -141,10 +127,10 @@ IOH = KOH
       ! (terms that are not yet provided above), or other interesting 
       ! chemistry budget terms. 
       !
-      DO JL=KIDIA,KFDIA
-        ZFAC=1._JPRB/(PAIRD(JL)*KNSTEP)
-        DO JH = 1,NBUD_EXTRA_CHEM
-          JR=CHEM_BUDG(JH)
+      DO JH = 1,NBUD_EXTRA_GAS
+        JR=CHEM_BUDG_GAS(JH)
+        DO JL=KIDIA,KFDIA
+          ZFAC=1._JPRB/(PAIRD(JL)*KNSTEP)
           ! * Compute budget in terms of O3 mass?
           ! ZFAC=YCHEM(IO3)%RMOLMASS/(PAIRD(JL)*KNSTEP)
           ! * More general: compute just in terms of (arbitrary) unity molar mass. Modify 
@@ -152,16 +138,18 @@ IOH = KOH
           ! ZFAC=1._JPRB/(PAIRD(JL)*KNSTEP)
           PBUDX(JL,KL,JH)=PBUDX(JL,KL,JH)+ PCR3(JL,JR)*ZFAC  !units kg/kg/s 
         ENDDO
-      ! ENDDO
-      ! Also include some specific photolysis budgets that are not nicely included above
-      ! DO JL=KIDIA,KFDIA
-          ! JO2
-          JH = NBUD_EXTRA-1
-          JR=JO2
-          ! ZFAC=1._JPRB/(PAIRD(JL)*KNSTEP)
-          PBUDX(JL,KL,JH)=PBUDX(JL,KL,JH)+ PCR2(JL,JR)*ZFAC  !units kg/kg/s 
+      ENDDO
+      DO JH = 1,NBUD_EXTRA_HET
+        JR=CHEM_BUDG_HET(JH)
+        DO JL=KIDIA,KFDIA
+          ZFAC=1._JPRB/(PAIRD(JL)*KNSTEP)
+          PBUDX(JL,KL,JH+NBUD_EXTRA_GAS)=PBUDX(JL,KL,JH+NBUD_EXTRA_GAS)+ PCR4(JL,JR)*ZFAC  !units kg/kg/s 
+        ENDDO
+      ENDDO
+      DO JL=KIDIA,KFDIA
+          ! Also include some specific photolysis budgets that are not nicely included above
           ! JACH2O
-          JH = NBUD_EXTRA
+          JH = NBUD_EXTRA_GAS+NBUD_EXTRA_HET+1
           JR=JACH2O
           ! ZFAC=1._JPRB/(PAIRD(JL)*KNSTEP)
           PBUDX(JL,KL,JH)=PBUDX(JL,KL,JH)+ PCR2(JL,JR)*ZFAC  !units kg/kg/s 

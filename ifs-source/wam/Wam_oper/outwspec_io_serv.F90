@@ -60,7 +60,7 @@ INTEGER (KIND=JWIM)           :: IGPTOTG, IGPTOT   ! Number of points (global & 
 INTEGER (KIND=JWIM), PARAMETER :: WAM_SPECTRAL_IO_TAG = 333
 INTEGER (KIND=JWIM), PARAMETER :: DUMMY = 0
 INTEGER (KIND=JWIM)           :: I, IANGLE, IFREQ, IOSERVNUM, JSPBUFY
-INTEGER (KIND=JWIM)           :: IPARAM, ITABLE, KLEV
+INTEGER (KIND=JWIM)           :: IPARAM, ITABLE, KLEV, ITMIN, ITMAX
 
 #include "io_serv_map_send_part1.intfb.h"
 #include "io_serv_map_send_part2.intfb.h"
@@ -72,6 +72,8 @@ IF (LHOOK) CALL DR_HOOK('OUTWSPEC_IO_SERV',0,ZHOOK_HANDLE)
       IPARAM = 251
       ITABLE = 140
       KLEV = 0
+      ITMIN = 0
+      ITMAX = 0
       
       ! -- Create field descriptors and populate with meta-data about the fields
       JFNUM=NFRE_RED*NANG
@@ -98,6 +100,8 @@ IF (LHOOK) CALL DR_HOOK('OUTWSPEC_IO_SERV',0,ZHOOK_HANDLE)
           WAMFLD%ITABLE = ITABLE
           WAMFLD%IPARAM = IPARAM
           WAMFLD%KLEV = KLEV
+          WAMFLD%ITMIN = ITMIN 
+          WAMFLD%ITMAX = ITMAX 
           WAMFLD%CDATE = CDATE
           WAMFLD%IFCST = IFCST
           WAMFLD%MARSTYPE = MARSTYPE

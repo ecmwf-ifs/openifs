@@ -65,6 +65,8 @@ SUBROUTINE CONVECTION_S_LAYER(YDSURF, YDMODEL, &
 !     --------------
 !     F. Vana  Oct-2013  Bugfix
 !     F. Vana       (Jan 2023): new seq. physics order
+!     F. Vana  08-Aug-2024: 2D&3D structure to be passed between timesteps
+!     F. Vana      05-Aug-2025: Cleaning.
 
 !-----------------------------------------------------------------------
 
@@ -75,7 +77,7 @@ USE YOMHOOK              , ONLY : LHOOK,   DR_HOOK, JPHOOK
 
 USE YOMPHYDER ,ONLY : DIMENSION_TYPE, STATE_TYPE, AUX_TYPE, &
    &                  AUX_DIAG_TYPE, AUX_DIAG_LOCAL_TYPE, SURF_AND_MORE_TYPE, &
-   &                  KEYS_LOCAL_TYPE, FLUX_TYPE, GEMS_LOCAL_TYPE
+   &                  KEYS_LOCAL_TYPE, FLUX_TYPE, GEMS_LOCAL_TYPE, TEND_VD_TYPE
 
 !-----------------------------------------------------------------------
 
@@ -86,7 +88,7 @@ TYPE(MODEL)               , INTENT(INOUT) :: YDMODEL
 TYPE (DIMENSION_TYPE)     , INTENT (IN)   :: KDIM
 TYPE (STATE_TYPE)         , INTENT (IN)   :: STATE
 TYPE (STATE_TYPE)         , INTENT (IN)   :: TENDENCY_CML
-REAL(KIND=JPRB), TARGET   , INTENT (IN)   :: PTENDENCY_VD9(KDIM%KLON,KDIM%KLEV,YDMODEL%YRML_PHY_G%YRSLPHY%NVTEND_VD)
+TYPE (TEND_VD_TYPE),TARGET, INTENT (IN)   :: PTENDENCY_VD9
 TYPE (AUX_TYPE)           , INTENT (IN)   :: PAUX
 TYPE (KEYS_LOCAL_TYPE)    , INTENT(INOUT) :: LLKEYS
 TYPE (AUX_DIAG_TYPE)      , INTENT(INOUT) :: PDIAG
@@ -119,15 +121,14 @@ ASSOCIATE(TSPHY=>YDPHY2%TSPHY, YSD_VN=>YDSURF%YSD_VN, &
 !     ------------------------------------------------------------------
 
 !  Set vertical diffusion tendencies from previous time-step
-ALLOCATE(ZTENDENCY_VD9(KDIM%KLON,KDIM%KLEV,NVTEND_VD))
-ZTENDENCY_VD9(:,:,:)=0._JPRB
+ZTENDENCY_VD9=>PTENDENCY_VD9%D3
 
 !*         1.     UNROLL THE DERIVED STRUCTURES AND CALL CUCALLN2
 
 CALL CUCALLN2 &
   & (YDMODEL%YRML_PHY_EC%YRTHF,YDMODEL%YRCST, YDERAD,YDML_PHY_SLIN,YDML_PHY_EC, &
   & KDIM%KIDIA  , KDIM%KFDIA , KDIM%KLON  , KDIM%KLEV,&
-  & LLKEYS%LLLAND, LLKEYS%LLSLPHY, LLKEYS%LLRAIN1D, &
+  & LLKEYS%LLLAND, LLKEYS%LLRAIN1D, &
   & TSPHY,RVDIFTS,&
   & STATE%T     , STATE%Q  , STATE%U    , STATE%V,&
   & PAUX%PVERVEL, FLUX%PDIFTQ(:,KDIM%KLEV+1), FLUX%PDIFTS(:,KDIM%KLEV+1), PAUX%PAPRS,&
@@ -144,9 +145,6 @@ CALL CUCALLN2 &
   & FLUX%PFPLCL , FLUX%PFPLCN, FLUX%PSTRCU, FLUX%PSTRCV, FLUX%PFCCQL, FLUX%PFCCQN,&
   & PDIAG%PMFUDE_RATE ,    PDIAG%PMFDDE_RATE ,   PDIAG%PCAPE,&
   & GEMSL%ITRAC  , GEMSL%ZCEN  , GEMSL%ZTENC,  GEMSL%ZSCAV )
-
-! Cleaning
-DEALLOCATE(ZTENDENCY_VD9)
 
 !     ------------------------------------------------------------------
 END ASSOCIATE

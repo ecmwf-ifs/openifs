@@ -1,0 +1,65 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+SUBROUTINE CPEULDYN_NOVERTFE (YDGEOMETRY, KST, KPROF, PDT, PRDELP, PT_EVEL,YDVARS)
+
+!**** *CPEULDYN_NOVERTFE*
+
+!     Author.
+!     -------
+!      Florian Suzat *METEO-FRANCE*
+!      Original : 28-11-2022
+
+USE PARKIND1, ONLY : JPIM, JPRB
+USE YOMHOOK, ONLY : DR_HOOK, LHOOK, JPHOOK
+
+USE GEOMETRY_MOD       , ONLY : GEOMETRY
+USE FIELD_VARIABLES_MOD, ONLY : FIELD_VARIABLES
+
+IMPLICIT NONE
+
+TYPE(GEOMETRY)            ,INTENT(IN)     :: YDGEOMETRY
+INTEGER(KIND=JPIM)        ,INTENT(IN)     :: KST
+INTEGER(KIND=JPIM)        ,INTENT(IN)     :: KPROF
+REAL(KIND=JPRB)           ,INTENT(IN)     :: PDT
+REAL(KIND=JPRB)           ,INTENT(IN)     :: PRDELP(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
+REAL(KIND=JPRB)           ,INTENT(IN)     :: PT_EVEL(YDGEOMETRY%YRDIM%NPROMA,0:YDGEOMETRY%YRDIMV%NFLEVG)
+TYPE(FIELD_VARIABLES)     ,INTENT(INOUT)  :: YDVARS
+
+REAL(KIND=JPRB) :: ZED
+INTEGER (KIND=JPIM) :: JGFL, JLEV, JROF
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('CPEULDYN_NOVERTFE',0,ZHOOK_HANDLE)
+
+DO JGFL = 1, SIZE (YDVARS%GFL_PTR)
+  IF(YDVARS%GFL_PTR (JGFL)%YCOMP%LADV) THEN
+    DO JLEV=1,YDGEOMETRY%YRDIMV%NFLEVG-1
+      DO JROF=KST,KPROF
+        ZED=PDT*0.5_JPRB*PT_EVEL(JROF,JLEV)
+        YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV)=&
+         & YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV)+&
+         & (YDVARS%GFL_PTR (JGFL)%T0 (JROF,JLEV)-&
+         & YDVARS%GFL_PTR (JGFL)%T0 (JROF,JLEV+1))&
+         & *ZED*PRDELP(JROF,JLEV)
+        YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV+1)=&
+         & YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV+1)+&
+         & (YDVARS%GFL_PTR (JGFL)%T0 (JROF,JLEV)-&
+         & YDVARS%GFL_PTR (JGFL)%T0 (JROF,JLEV+1))&
+         & *ZED*PRDELP(JROF,JLEV+1)
+       ENDDO
+    ENDDO
+   ENDIF
+ENDDO
+
+IF (LHOOK) CALL DR_HOOK('CPEULDYN_NOVERTFE',1,ZHOOK_HANDLE)
+END SUBROUTINE CPEULDYN_NOVERTFE

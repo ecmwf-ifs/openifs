@@ -1,11 +1,30 @@
-
-! (C) Copyright 2010- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+SUBROUTINE UPDDIAG( &
+ & KIDIA,KFDIA,KLON,KLEV,KLEVS,KLEVSN,KTILES,KVTYPES, &
+ & KDHVTLS,KDHFTLS,KDHVTSS,KDHFTSS, &
+ & KDHVTTS,KDHFTTS,KDHVSSS,KDHFSSS, &
+ & KDHVIIS,KDHFIIS,KDHVWLS,KDHFWLS, &
+ & KDHVRESS,KDHFRESS, &
+ & KDHVCO2S,KDHFCO2S,KDHVBIOS,KDHFBIOS, &
+ & KDHVVEGS,KDHFVEGS,KDHVBVOCS, &
+ & PTSPHY,KIDIAF,KFDIAF, &
+ & PEVAPTIU,&  
+ & PAN,PAG,PRD,PRSOIL_STR,PRECO,PCO2FLUX,PCH4FLUX,PBVOCFLUX, &
+ & PLAI,PBIOM,PBLOSS,PBGAIN,PBIOMSTR,PBIOMSTR2, &
+ & PTAIR,PQAIR,PUWIND,PVWIND,PPSURF,&
+ & PFRSO,PSRSOD,PFRTH,PSRTHD,PALB,PFTLHEV,PFTLHSB, &
+ & PDIFTQ,PDIFTS,PSTRTU,PSTRTV,PWSAE1,PSNSE1,PWLE1, &
+ & PCRF    ,PCSF    ,PLSRF,  PLSSF,PFWRO1, PFWROD, PFWMLT,&
+ & PDHTLS,PDHTSS,PDHTTS,PDHSSS,PDHIIS,PDHWLS,PDHRESS,&
+ & PT2M,PD2M,PDHCO2S,PDHBIOS,PDHVEGS,PDHBVOCS)
+
 !
 !**** UPDDIAG - INTERFACE ROUTINE TO COPY IFS VARIABLES TO
 !		OFFLINE CODE DIAGNOSTICS BUFFERS
@@ -120,139 +139,6 @@
 
 
 !
-
-SUBROUTINE UPDDIAG( &
- & KIDIA,KFDIA,KLON,KLEV,KLEVS,KLEVSN,KTILES,KVTYPES, &
- & KDHVTLS,KDHFTLS,KDHVTSS,KDHFTSS, &
- & KDHVTTS,KDHFTTS,KDHVSSS,KDHFSSS, &
- & KDHVIIS,KDHFIIS,KDHVWLS,KDHFWLS, &
- & KDHVRESS,KDHFRESS, &
- & KDHVCO2S,KDHFCO2S,KDHVBIOS,KDHFBIOS, &
- & KDHVVEGS,KDHFVEGS, &
- & PTSPHY,KIDIAF,KFDIAF, &
- & PEVAPTIU,&  
- & PAN,PAG,PRD,PRSOIL_STR,PRECO,PCO2FLUX,PCH4FLUX, &
- & PLAI,PBIOM,PBLOSS,PBGAIN,PBIOMSTR,PBIOMSTR2, &
- & PTAIR,PQAIR,PUWIND,PVWIND,PPSURF,&
- & PFRSO,PSRSOD,PFRTH,PSRTHD,PALB,PFTLHEV,PFTLHSB, &
- & PDIFTQ,PDIFTS,PSTRTU,PSTRTV,PWSAE1,PSNSE1,PWLE1, &
- & PCRF    ,PCSF    ,PLSRF,  PLSSF,PFWRO1, PFWROD, PFWMLT,&
- & PDHTLS,PDHTSS,PDHTTS,PDHSSS,PDHIIS,PDHWLS,PDHRESS,&
- & PT2M,PD2M,PDHCO2S,PDHBIOS,PDHVEGS)
-
-!
-!**** UPDDIAG - INTERFACE ROUTINE TO COPY IFS VARIABLES TO
-!		OFFLINE CODE DIAGNOSTICS BUFFERS
-
-!     S. Boussetta/G.Balsamo May 2010 Add CTESSEL based on:
-!        Marita Voogt (KNMI) "C-Tessel" 09/2005
-!        Sebastien Lafont (ECMWF) "C-TESSEL"
-
-!     E. Dutra May 2014, add KIDIAF,KFDIAF for NPROMA implementation 
-
-!
-! INTERFACE
-!
-!    *KLON*         NUMBER OF GRID POINTS PER PACKET
-!    *KIDIA*        FIRST POINT
-!    *KFDIA*        LAST POINT
-!    *KLEV*         NUMBER OF LOWEST LEVEL
-!    *KLEVS*        SOIL LAYERS
-!    *KLEVSN*       SNOW LAYERS
-!    *KTILES*       NUMBER OF TILES (I.E. SUBGRID AREAS WITH DIFFERENT 
-!                   OF SURFACE BOUNDARY CONDITION)
-
-!    *KVTYPES*      NUMBER OF VEGETATION TYPES
-
-!    *KDHVTLS*      Number of variables for individual tiles
-!    *KDHFTLS*      Number of fluxes for individual tiles
-!    *KDHVTSS*      Number of variables for snow energy budget
-!    *KDHFTSS*      Number of fluxes for snow energy budget
-!    *KDHVTTS*      Number of variables for soil energy budget
-!    *KDHFTTS*      Number of fluxes for soil energy budget
-!    *KDHVIIS*      Number of variables for interception water budget
-!    *KDHFIIS*      Number of fluxes for interception water budget
-!    *KDHVSSS*      Number of variables for snow water budget
-!    *KDHFSSS*      Number of fluxes for snow water budget
-!    *KDHVWLS*      Number of variables for soil water budget
-!    *KDHFWLS*      Number of fluxes for soil water budget
-!    *KDHVRESS*     Number of variables for resistances 
-!    *KDHFRESS*     Number of fluxes for resistances
-
-!    *KDHVCO2S*     Number of variables for CO2
-!    *KDHFCO2S*     Number of fluxes for CO2
-!    *KDHVBIOS*     Number of variables for biomass
-!    *KDHFBIOS*     Number of fluxes for biomass
-!    *KDHVVEGS*     Number of variables for vegetation
-!    *KDHFVEGS*     Number of fluxes for vegetation
-
-
-!
-!    *PTSPHY*       time step length
-!    *PDHTLS*	    surface fluxes
-!    *PDHTSS*	    snow fluxes
-!    *PDHTTS*	    soil T fluxes
-!    *PDHSSS*	    snow mass fluxes
-!    *PDHIIS*	    interception mass fluxes
-!    *PDHWLS*	    soil water fluxes
-!    *PDHRESS*      resistances 
-!
-!    *PT2M*         Screen-level air temperature  
-!    *PD2M*         Screen-level air dew point temperature 
-!
-!     PWSAE1	 : tendency of soil water content
-!     PWLE1	 : tendency of interception reservoir content
-!     PSNSE1	 : tendency of snow mass
-
-!    *PDHCO2S*      CO2 fluxes per vegetation type
-!    *PDHBIOS*      biomass per vegetation type
-!    *PDHVEGS*      vegetation variables per vegetation type
-
-
-
-!     PSRSOD     : SURFACE SHORTWAVE RADIATIVE FLUX DOWNWARDS.
-!     PSRTHD     : SURFACE LONGWAVE RADIATIVE FLUX DOWNWARDS.
-!     PFRSO      : SHORTWAVE RADIATIVE FLUX.
-!     PFRTH      : LONGWAVE RADIATIVE FLUX.
-!     PALB       : MODEL SURFACE SHORTWAVE ALBEDO.
-!     PFTLHEV    : SURFACE LATENT HEAT FLUX (SNOW FREE FRACTION)
-!     PFTLHSB    : SURFACE LATENT HEAT FLUX (SNOW COVERED FRACTION)
-!     PDIFTQ     : TURBULENT FLUX OF MOISTURE
-!     PDIFTS     : TURBULENT FLUX OF ENTHALPY (OR DRY STATIC ENERGY).
-!     PSTRTU     : TURBULENT MOMENTUM FLUX 
-!     PSTRTV     : TURBULENT MOMENTUM FLUX 
-!     PLSRF      : LARGE SCALE RAINFALL
-!     PCRF       : CONVECTIVE RAINFALL
-!     PLSSF      : LARGE SCALE SNOWFALL
-!     PCSF       : CONVECTIVE SNOWFALL
-!     PFWRO1     : SURFACE RUNOFF
-!     PFWROD     : DEEP RUNOFF
-!     PFWMLT     : SNOW MELT
-
-!     PAN        : NET CO2 ASSIMILATION OVER CANOPY         
-!     PAG        : GROSS CO2 ASSIMILATION OVER CANOPY   
-!     PRD        : DARK RESPIRATION                         
-!     PRSOIL_STR : RESPIRATION FROM SOIL AND STRUCTURAL BIOMASS
-!     PRECO      : ECOSYSTEM RESPIRATION 
-!     PCO2FLUX   : CO2 FLUX
-!     PCH4FLUX   : CH4 FLUX
-!     PLAI       : LAI (M2/M2)
-!     PBIOM      : BIOMASS (KG/M2)
-!     PBLOSS     : BIOMASS LOSS (KG/M2)
-!     PBGAIN     : BIOMASS GAIN (KG/M2)
-!     PBIOMSTR   : ABOVE GROUND STRUCTURAL BIOMASS (KG/M2)
-!     PBIOMSTR2  : BELOW GROUND STRUCTURAL BIOMASS (KG/M2)
-!     PWSAE1	 : tendency of soil water content
-!     PWLE1	 : tendency of interception reservoir content
-!     PSNSE1	 : tendency of snow mass
-!     PTAIR      : AIR TEMPERATURE (forcing T+1, end of timestep)
-!     PQAIR      : AIR SPECIFIC HUMIDITY (forcing T+1, end of timestep)
-!     PUWIND     : U WIND SPEED (forcing T+1, end of timestep)
-!     PVWIND     : V WIND SPEED (forcing T+1, end of timestep)
-
-
-
-!
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 USE YOETHF   , ONLY : RHOH2O
 USE YOESOIL1S, ONLY : RDAW
@@ -274,7 +160,7 @@ USE YOMGDI1S , ONLY : D1STISRD ,D1STISRU ,D1STITRD ,D1STITRU ,&
             &D1SVTAN  ,D1SVTAG  ,D1SVTRD  ,D1SVTRSOIL_STR,D1SVTRECO,&
 	    &D1SVTCO2FLUX,D1SVTRNOQ10,&
 	    &D1SAN    ,D1SAG    ,D1SRD    ,D1SRSOIL_STR ,D1SRECO,&
-	    &D1SCO2FLUX,D1SCH4FLUX,&
+	    &D1SCO2FLUX,D1SCH4FLUX, D1SBVOCFLUX, &
 	    &D1SLAI   ,D1SBIOM  ,D1SBLOSS ,D1SBGAIN ,D1SBIOMSTR,&
             &D1SBIOMSTRB,&
 	    &D1SVTLAI ,D1SVTBIOM,D1SVTBLOSS,D1SVTBGAIN,&
@@ -294,7 +180,8 @@ USE YOMGDI1S , ONLY : D1STISRD ,D1STISRU ,D1STITRD ,D1STITRU ,&
 	        &D1SVTRC  ,D1SVTRA ,&
             &D1T2M    ,D1D2M,&
             &D1WFLUXRF,D1HFLUXRF,D1WSN,&
-            &D1STIEVAPU,D1STISKC,D1SPSURF
+            &D1STIEVAPU,D1STISKC,D1SPSURF, &
+            &D1SBVOCST1,D1SBVOCST2
 
             
 IMPLICIT NONE
@@ -330,6 +217,7 @@ INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFBIOS
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVBIOS 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFVEGS 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVVEGS
+INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVBVOCS
 
 REAL(KIND=JPRB),INTENT(IN)       :: PTSPHY
 INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIAF
@@ -364,6 +252,7 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PRSOIL_STR(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRECO(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCO2FLUX(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCH4FLUX(KLON)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PBVOCFLUX(KLON,KDHVBVOCS)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAI(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PBIOM(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PBLOSS(KLON)
@@ -389,6 +278,7 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PD2M(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PDHCO2S(KLON,KVTYPES,KDHVCO2S+KDHFCO2S)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PDHBIOS(KLON,KVTYPES,KDHVBIOS+KDHFBIOS)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PDHVEGS(KLON,KVTYPES,KDHVVEGS+KDHFVEGS)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDHBVOCS(KLON,KVTYPES,KDHVBVOCS)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PEVAPTIU(KLON,KTILES)
 
 INTEGER(KIND=JPIM) :: JTILE,JL,jk,JLK
@@ -514,6 +404,7 @@ D1SRSOIL_STR(KIDIAF:KFDIAF)=PRSOIL_STR(KIDIA:KFDIA)
 D1SRECO(KIDIAF:KFDIAF)=PRECO(KIDIA:KFDIA)
 D1SCO2FLUX(KIDIAF:KFDIAF)=PCO2FLUX(KIDIA:KFDIA)
 D1SCH4FLUX(KIDIAF:KFDIAF)=PCH4FLUX(KIDIA:KFDIA)
+D1SBVOCFLUX(KIDIAF:KFDIAF)=PBVOCFLUX(KIDIA:KFDIA,1)
 
 ! Biomass per vegetation type
 D1SVTBIOM(KIDIAF:KFDIAF,:) = PDHBIOS(KIDIA:KFDIA,:,1)
@@ -614,6 +505,10 @@ D1SQAIR(KIDIAF:KFDIAF) = PQAIR(KIDIA:KFDIA)
 D1SUWIND(KIDIAF:KFDIAF) = PUWIND(KIDIA:KFDIA)
 D1SVWIND(KIDIAF:KFDIAF) = PVWIND(KIDIA:KFDIA)
 D1SPSURF(KIDIAF:KFDIAF) = PPSURF(KIDIA:KFDIA)
+
+! Biogenic VOC emission diagnostics per vegetation type. Check how this is computed!
+D1SBVOCST1(KIDIAF:KFDIAF,:) = PDHBVOCS(KIDIA:KFDIA,:,1)
+D1SBVOCST2(KIDIAF:KFDIAF,:) = PDHBVOCS(KIDIA:KFDIA,:,2)
 
 RETURN
 

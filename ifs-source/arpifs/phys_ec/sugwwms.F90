@@ -130,12 +130,12 @@ LOZPR=.TRUE.            !If .TRUE. then variable launch momemtum flux
 NGAUSS=2                
 
 GGAUSSA=20.0_JPRB       !gaussian distribution half-width in degrees (used if NGAUSS=2)
-GGAUSSB(1)=-0.25_JPRB   !relative height of gaussian distribution at equator (used if NGAUSS=2)
-GGAUSSB(2)=-0.25_JPRB
-GGAUSSB(3)=-0.25_JPRB
+GGAUSSB(1)=-0.75_JPRB   !relative height of gaussian distribution at equator (used if NGAUSS=2)
+GGAUSSB(2)=-0.75_JPRB
+GGAUSSB(3)=-0.75_JPRB
 
 GCOEFF=2000.0_JPRB      !multiplicative factor (used if NGAUSS=1) 
-LGACALC=.FALSE.         !If .TRUE. then recompute equidistant bin spacing
+LGACALC=.TRUE.          !If .TRUE. then recompute equidistant bin spacing
 LGSATL=.FALSE.          !If .TRUE. then spectrum saturated up to m* at launch
 LGINDL=.FALSE.          !If .TRUE. then saturation and launch spectrum independent of launch location
 
@@ -166,15 +166,15 @@ GTPHYGWWMS=INT(GTPHYGWWMS/TSTEP)*TSTEP
 IF(NLAUNCHLEV>1) THEN
   ZFLUXLAUN(:)=GFLUXLAUNL(:)
   IF(NSLOPE==1) THEN
-    GMSTAR_L(2)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(2))**0.25
-    GMSTAR_L(3)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(3))**0.25
-    GFLUXLAUNL(2)=GFLUXLAUNL(2)*(ZLAUNCHP(2)/ZLAUNCHP(1))**0.5
-    GFLUXLAUNL(3)=GFLUXLAUNL(3)*(ZLAUNCHP(3)/ZLAUNCHP(1))**0.5
+    GMSTAR_L(2)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(2))**0.25_JPRB
+    GMSTAR_L(3)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(3))**0.25_JPRB
+    GFLUXLAUNL(2)=GFLUXLAUNL(2)*(ZLAUNCHP(2)/ZLAUNCHP(1))**0.5_JPRB
+    GFLUXLAUNL(3)=GFLUXLAUNL(3)*(ZLAUNCHP(3)/ZLAUNCHP(1))**0.5_JPRB
   ELSEIF(NSLOPE==2) THEN
-    GMSTAR_L(2)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(2))**0.2
-    GMSTAR_L(3)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(3))**0.2
-    GFLUXLAUNL(2)=GFLUXLAUNL(2)*(ZLAUNCHP(2)/ZLAUNCHP(1))**0.6
-    GFLUXLAUNL(3)=GFLUXLAUNL(3)*(ZLAUNCHP(3)/ZLAUNCHP(1))**0.6
+    GMSTAR_L(2)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(2))**0.2_JPRB
+    GMSTAR_L(3)=GMSTAR_L(1)*(ZLAUNCHP(1)/ZLAUNCHP(3))**0.2_JPRB
+    GFLUXLAUNL(2)=GFLUXLAUNL(2)*(ZLAUNCHP(2)/ZLAUNCHP(1))**0.6_JPRB
+    GFLUXLAUNL(3)=GFLUXLAUNL(3)*(ZLAUNCHP(3)/ZLAUNCHP(1))**0.6_JPRB
   ENDIF
 ELSE
   GFLUXLAUNL(1)=GFLUXLAUN

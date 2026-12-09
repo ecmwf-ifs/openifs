@@ -1,10 +1,11 @@
-! (C) Copyright 2018- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
 
 !     ------------------------------------------------------------------
 
@@ -16,17 +17,8 @@
 
 !     ------------------------------------------------------------------
 
-
-!     ------------------------------------------------------------------
-
-!     *FCZ0WN** CONTAINS STATEMENT FUNCTIONS DESCRIBING ROUGNESS LENGTH
-!               FOR MOMENTUM UNDER NEUTRAL WIND CONDITIONS.
-
-!     JEAN BIDLOT    E.C.M.W.F.      10/12/2018.
-
-!     ------------------------------------------------------------------
-
-FUNCTION PZ0WN(PWIND, PGEO, PCHAR, PG, PNUM, PKAP)
+FUNCTION PZ0WN(PWIND, PGEO, PCHAR, PG, PNUM, PKAP, NITER, ACD, &
+               & BCD, XEPS, USTMIN, PCHARMAX, Z0FG)
 
 IMPLICIT NONE
 
@@ -50,19 +42,19 @@ REAL(KIND=JPRB) :: PWIND, PGEO, PCHAR, PG, PNUM, PKAP
 ! *PNUM*  EFFECTIVE KINEMATIC VISCOUS COEFFIENT OF AIR
 ! *PKAP*  VON KARMAN CONSTANCE
 
-!*    LOCAL STORAGE
-!     -------------
-INTEGER(KIND=JPIM), PARAMETER :: NITER=15
+INTEGER(KIND=JPIM) :: NITER
 
 ! CD=ACD+BCD*U10
-REAL(KIND=JPRB), PARAMETER :: ACD=0.0008_JPRB
-REAL(KIND=JPRB), PARAMETER :: BCD=0.00008_JPRB
+REAL(KIND=JPRB) :: ACD
+REAL(KIND=JPRB) :: BCD
 
-REAL(KIND=JPRB), PARAMETER :: XEPS=0.00001_JPRB
-REAL(KIND=JPRB), PARAMETER :: USTMIN=0.000001_JPRB
-REAL(KIND=JPRB), PARAMETER :: PCHARMAX=0.1_JPRB
-REAL(KIND=JPRB), PARAMETER :: Z0FG=0.01_JPRB
+REAL(KIND=JPRB) :: XEPS
+REAL(KIND=JPRB) :: USTMIN
+REAL(KIND=JPRB) :: PCHARMAX
+REAL(KIND=JPRB) :: Z0FG
 
+  !*    LOCAL STORAGE
+  !     -------------
 INTEGER(KIND=JPIM) :: ITER
 REAL(KIND=JPRB) :: ZLEV, XZLEV, PCHAROG, XKPWIND, XOLOGZ0
 REAL(KIND=JPRB) :: UST, USTOLD, Z0, Z0CH, Z0VIS, F, DELF

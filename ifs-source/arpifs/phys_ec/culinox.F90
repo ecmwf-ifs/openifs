@@ -72,6 +72,7 @@ SUBROUTINE CULINOX &
 !    MODIFICATIONS
 !    -------------
 !    P. Lopez 08/10/2015 : Separate routine from lightning computations.
+!    M. Cussac March 2023: Implementation of an additional scheme 
 !
 !----------------------------------------------------------------------
 
@@ -84,7 +85,7 @@ USE YOMCHEM   , ONLY : TCHEM
 
 IMPLICIT NONE
 
-TYPE(TCHEM)       ,INTENT(INOUT):: YDCHEM
+TYPE(TCHEM)       ,INTENT(IN)   :: YDCHEM
 INTEGER(KIND=JPIM),INTENT(IN)   :: KLON 
 INTEGER(KIND=JPIM),INTENT(IN)   :: KLEV 
 INTEGER(KIND=JPIM),INTENT(IN)   :: KIDIA 
@@ -141,7 +142,7 @@ REAL(KIND=JPRB),DIMENSION(4,17) , PARAMETER :: ZNOPROF=RESHAPE( &
 
 IF (LHOOK) CALL DR_HOOK('CULINOX',0,ZHOOK_HANDLE)
 
-ASSOCIATE(LCHEM_CSHAPE=>YDCHEM%LCHEM_CSHAPE, RCHEM_LINOX_SCALING=>YDCHEM%RCHEM_LINOX_SCALING)
+ASSOCIATE(LCHEM_CSHAPE=>YDCHEM%LCHEM_CSHAPE, RCHEM_LINOX_SCALING=>YDCHEM%RCHEM_LINOX_SCALING, LCHEM_CSHAPE98=>YDCHEM%LCHEM_CSHAPE98)
 LLTEST=.FALSE.
 LLCSHAPE=LCHEM_CSHAPE
 !LLCSHAPE=.TRUE.
@@ -193,13 +194,20 @@ DO JL=KIDIA,KFDIA
 !       assume all IC-LNO and 70% of CG-LNOx betweem t=-15 and cloudtop;
 !       assume                 10% of CG-LNOx between EARTH SURFACE and t=-15
 !       assume                 20% of CG-LNOx in BOUNDARY LAYER
+!
+!     Original CSHAPE profile with CSHAPE98 (Pickering et al., 1998)
+!     IC above T=-15C and CG below 
 !         
 ! - LNO within one of these three regions is distributed proportional to the mass of each layer.
 !                      
       IF ( LLCSHAPE ) THEN 
+        IF (LCHEM_CSHAPE98) THEN
+!       Distribute all IC-LNO and betweem t=-15 and cloudtop;        
+          ZNO = ZNO_IC
+        ELSE
 !       Distribute all IC-LNO and 70% of CG-LNOx betweem t=-15 and cloudtop;
- 
-        ZNO = ZNO_IC + 0.7_JPRB * ZNO_CG
+          ZNO = ZNO_IC + 0.7_JPRB * ZNO_CG
+        ENDIF
 !       some checks for IFREEZ15 == -1 or above KCTOP 
         IF ( IFREEZ15 < 0 ) IFREEZ15 = KCTOP(JL)
         IF ( IFREEZ15 < KCTOP(JL) ) IFREEZ15 = KCTOP(JL)
@@ -207,14 +215,24 @@ DO JL=KIDIA,KFDIA
         DO JK= IFREEZ15, KCTOP(JL), -1 
           PNOEMI(JL, JK) = PNOEMI(JL, JK) + ZNO * (PAPH(JL,JK) - PAPH(JL,JK-1)) / ZDELPC
         ENDDO
+        IF (LCHEM_CSHAPE98) THEN
+!       distributing all CG LNOx between EARTH SURFACE and t=-15
+          ZNO = ZNO_CG
+        ELSE
 !       distributing 10% of CG LNOx between EARTH SURFACE and t=-15
-        ZNO = 0.1_JPRB * ZNO_CG
+          ZNO = 0.1_JPRB * ZNO_CG
+        ENDIF
         ZDELPC = PAPH(JL,KLEV) - PAPH(JL,IFREEZ15-1) 
         DO JK= KLEV, IFREEZ15, -1 
           PNOEMI(JL, JK) =  PNOEMI(JL, JK) + ZNO * (PAPH(JL,JK ) - PAPH(JL,JK - 1)) / ZDELPC
         ENDDO
+        IF (LCHEM_CSHAPE98) THEN
+!       everything already taken into account with CSHAPE98 case          
+          ZNO = 0.0_JPRB
+        ELSE
 !       distributing 20% of CG LNOx in lowest 10 levels 
-        ZNO = 0.2_JPRB * ZNO_CG
+          ZNO = 0.2_JPRB * ZNO_CG
+        ENDIF
         ZDELPC = PAPH(JL,KLEV) - PAPH(JL,KLEV - 10 - 1) 
         DO JK = KLEV, KLEV-10, -1 
           PNOEMI(JL, JK) =  PNOEMI(JL, JK) + ZNO * (PAPH(JL,JK ) - PAPH(JL,JK - 1)) / ZDELPC

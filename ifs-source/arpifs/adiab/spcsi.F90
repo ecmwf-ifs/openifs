@@ -11,7 +11,7 @@
 
 SUBROUTINE SPCSI(&
  ! --- INPUT -----------------------------------------------------------------
- & YDGEOMETRY,YDLDDH,YDRIP,YDDYN,YDDYNA,KM,KMLOC,KSTA,KEND,LDONEM,&
+ & YDCST,YDGEOMETRY,YDLDDH,YDRIP,YDDYN,YDDYNA,KM,KMLOC,KSTA,KEND,LDONEM,&
  ! --- INOUT -----------------------------------------------------------------
  & PSPVORG,PSPDIVG,PSPTG,PSPSPG,&
  & PSPTNDSI_VORG,PSPTNDSI_DIVG,PSPTNDSI_TG,&
@@ -82,29 +82,33 @@ USE YOMDYN       , ONLY : TDYN
 USE YOMDYNA      , ONLY : TDYNA
 USE YOMLDDH      , ONLY : TLDDH
 USE YOMRIP       , ONLY : TRIP
+USE YOMCST       , ONLY : TCST
+USE SIGAM_MOD    , ONLY : SIGAM_SP_OPENMP 
+USE SITNU_MOD    , ONLY : SITNU_SP_OPENMP
 
 !     ------------------------------------------------------------------
 
 IMPLICIT NONE
 
-TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
-TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
-TYPE(TDYNA)       ,INTENT(IN)    :: YDDYNA
-TYPE(TLDDH)       ,INTENT(IN)    :: YDLDDH
-TYPE(TRIP)        ,INTENT(IN)    :: YDRIP
-INTEGER(KIND=JPIM),INTENT(IN)    :: KM 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KMLOC
-INTEGER(KIND=JPIM),INTENT(IN)    :: KSTA 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KEND 
-LOGICAL           ,INTENT(IN)    :: LDONEM 
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PSPVORG(:,:) 
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PSPDIVG(:,:) 
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PSPTG(:,:) 
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PSPSPG(:) 
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PSPTNDSI_VORG(:,:)
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PSPTNDSI_DIVG(:,:)
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PSPTNDSI_TG(:,:)
-REAL(KIND=JPRB)   ,INTENT(IN), OPTIONAL :: PSPAUXG(:,:) 
+TYPE(TCST)         ,INTENT(IN)               :: YDCST
+TYPE(GEOMETRY)     ,INTENT(IN)               :: YDGEOMETRY
+TYPE(TLDDH)        ,INTENT(IN)               :: YDLDDH
+TYPE(TRIP)         ,INTENT(IN)               :: YDRIP
+TYPE(TDYN)         ,INTENT(IN)               :: YDDYN
+TYPE(TDYNA)        ,INTENT(IN)               :: YDDYNA
+INTEGER(KIND=JPIM) ,INTENT(IN)               :: KM 
+INTEGER(KIND=JPIM) ,INTENT(IN)               :: KMLOC
+INTEGER(KIND=JPIM) ,INTENT(IN)               :: KSTA 
+INTEGER(KIND=JPIM) ,INTENT(IN)               :: KEND 
+LOGICAL            ,INTENT(IN)               :: LDONEM 
+REAL(KIND=JPRB)    ,INTENT(INOUT)            :: PSPVORG(:,:) 
+REAL(KIND=JPRB)    ,INTENT(INOUT)            :: PSPDIVG(:,:) 
+REAL(KIND=JPRB)    ,INTENT(INOUT)            :: PSPTG(:,:) 
+REAL(KIND=JPRB)    ,INTENT(INOUT)            :: PSPSPG(:) 
+REAL(KIND=JPRB)    ,INTENT(INOUT)            :: PSPTNDSI_VORG(:,:)
+REAL(KIND=JPRB)    ,INTENT(INOUT)            :: PSPTNDSI_DIVG(:,:)
+REAL(KIND=JPRB)    ,INTENT(INOUT)            :: PSPTNDSI_TG(:,:)
+REAL(KIND=JPRB)    ,INTENT(IN)    ,OPTIONAL  :: PSPAUXG(:,:) 
 
 !     ------------------------------------------------------------------
 
@@ -124,6 +128,9 @@ INTEGER(KIND=JPIM) :: II, IN, IOFF, IS0, IS02, ISE, ISPCOL, JLEV, JN, JSP
 REAL(KIND=JPRB) :: ZBDT, ZBDT2
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
+
+CHARACTER         :: CLVERBOSE
+INTEGER           :: ILVERBOSE
 !     ------------------------------------------------------------------
 
 #include "mxmaop.h"
@@ -132,9 +139,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 #include "mxture.h"
 #include "mxturs.h"
 #include "abor1.intfb.h"
-#include "sigam.intfb.h"
 #include "spcimpfsolve.intfb.h"
-#include "sitnu.intfb.h"
 
 !     ------------------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('SPCSI',0,ZHOOK_HANDLE)
@@ -148,14 +153,13 @@ ASSOCIATE(NSMAX=>YDDIM%NSMAX, &
  & RSTRET=>YDGEM%RSTRET, &
  & LRSIDDH=>YDLDDH%LRSIDDH, &
  & NPTRSV=>YDMP%NPTRSV, NPTRSVF=>YDMP%NPTRSVF, NSPEC2V=>YDMP%NSPEC2V, &
- & NSPEC2VF=>YDMP%NSPEC2VF, &
+ & NSPEC2VF=>YDMP%NSPEC2VF, NSPEC2=>YDGEOMETRY%YRDIM%NSPEC2,&
  & TDT=>YDRIP%TDT, &
  & SCGMAP=>YDSPGEOM%SCGMAP)
 !     ------------------------------------------------------------------
 
 !*       0.    TESTINGS.
 !              ---------
-
 
 IF (LIMPF .AND. .NOT.PRESENT(PSPAUXG)) THEN
   CALL ABOR1(' SPCSI: If LIMPF=T, argument PSPAUXG must be present!')
@@ -197,8 +201,7 @@ ZBDT2=(ZBDT*RSTRET)**2
 !*        2.3  Computes right-hand side of Helmholtz equation.
 
 IF( .NOT.LDONEM ) CALL GSTATS(1655,0) ! Main routines and loops in SIGAM chain are parallel
-CALL SIGAM(YDGEOMETRY,YDDYN,1,NFLEVG,ZSDIV,PSPTG(:,KSTA:KEND),PSPSPG(KSTA:KEND),ISPCOL,NFLEVG)
-
+CALL SIGAM_SP_OPENMP(YDCST,YDGEOMETRY,YDDYN,NFLEVG,ISPCOL,ZSDIV,PSPTG(:,KSTA:KEND),PSPSPG(KSTA:KEND))
 IF( .NOT.LDONEM ) CALL GSTATS(1655,1)
 
 IF( .NOT.LDONEM ) CALL GSTATS(1656,0)
@@ -234,6 +237,7 @@ ELSE
     ENDDO
   ENDDO
 !$OMP END PARALLEL DO
+
 ENDIF
 
 !        Add [F] * result to rhs of Helmholtz equation
@@ -254,12 +258,13 @@ IF( .NOT.LDONEM ) CALL GSTATS(1656,1)
 !           Current space --> vertical eigenmodes space.
 
 IF( .NOT.LDONEM ) CALL GSTATS(1660,0) ! MXMAOP Call to SGEMMX Parallelised
+
 CALL MXMAOP(SIMI,1,NFLEVG,ZSDIV,1,NFLEVG,ZSDIVP(:,KSTA:KEND),1,NFLEVG,&
  & NFLEVG,NFLEVG,ISPCOL)  
+
 IF( .NOT.LDONEM ) CALL GSTATS(1660,1)
 
 IF (LSIDG) THEN
-
   !             Inversion of two tridiagonal systems (Helmholtz equation)
   !                --> (SIMI*DIVprim(t+dt)).
 
@@ -325,13 +330,18 @@ ENDIF
 !           Vertical eigenmodes space --> current space.
 
 IF( .NOT.LDONEM ) CALL GSTATS(1660,0) ! MXMAOP Calls SGEMMX in parallel region
+
 CALL MXMAOP(SIMO,1,NFLEVG,ZSPDIVP(:,KSTA:KEND),1,NFLEVG,PSPDIVG(:,KSTA:KEND),1,&
  & NFLEVG,NFLEVG,NFLEVG,ISPCOL)  
+
 IF( .NOT.LDONEM ) CALL GSTATS(1660,1)
 
 IF (LSIDG) THEN
 
+
   !           ZSPDIV=(DIVprim(t+dt)) --> ZSPDIVG=(GM**2 * DIVprim(t+dt)) .
+  IS0=YDLAP%NSE0L(KMLOC)
+  II=MIN(KM,1)+1
 
   ZSDIVPL(:,:,:)=0.0_JPRB
   ZSPDIVPL(:,:,:)=0.0_JPRB
@@ -356,6 +366,7 @@ IF (LSIDG) THEN
     ISE=KSTA+2*(JN-KM)
     ZHELP(:,ISE:ISE+1)=ZSPDIVPL(:,JN,1:2)
   ENDDO
+
 ELSE
 
   !       ZSPDIV=(DIVprim(t+dt)) --> ZSPDIVG=(GMBAR**2 * DIVprim(t+dt)) .
@@ -380,7 +391,7 @@ ENDIF
 !                                    and [  nu * (GMBAR**2 * DIVprim(t+dt)) ]
 
 IF( .NOT.LDONEM ) CALL GSTATS(1657,0)  ! Main routines and loops in SITNU chain are parallel
-CALL SITNU(YDGEOMETRY,YDDYN,1,NFLEVG,ZHELP,ZST,ZSP,ISPCOL)
+CALL SITNU_SP_OPENMP(YDCST,YDGEOMETRY,YDDYN,NFLEVG,ISPCOL,ZHELP,ZST,ZSP)
 IF( .NOT.LDONEM ) CALL GSTATS(1657,1)
 
 !*       2.5  Increment Temperature and surface pressure
@@ -419,3 +430,4 @@ END ASSOCIATE
 END ASSOCIATE
 IF (LHOOK) CALL DR_HOOK('SPCSI',1,ZHOOK_HANDLE)
 END SUBROUTINE SPCSI
+

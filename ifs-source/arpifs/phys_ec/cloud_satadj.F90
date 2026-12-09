@@ -54,6 +54,8 @@ SUBROUTINE CLOUD_SATADJ(YDECLDP, YDEPHLI, YDECUMF, YDEPHY, YDSPP_CONFIG,&
 !                            New simpler fn QSATMIXADJ/QSATWATADJ to replace CUADJTQ
 !     R. El Khatib 08-Jul-2022 Contribution to the encapsulation of YOMCST and YOETHF
 !     F. Vana  (Jan 2023): No diagnostics in predictor step
+!     R. Forbes (Nov 2024): Included linear reduction of cloud cover with condensate evaporation
+!     R. Forbes (Nov 2024): Added timescale for ice cloud to become overcast
 !
 !
 !     REFERENCES.
@@ -216,7 +218,7 @@ REAL(KIND=JPRB) :: ZDPMXDT
 REAL(KIND=JPRB) :: ZDTDP
 REAL(KIND=JPRB) :: ZEPSEC
 REAL(KIND=JPRB) :: ZFAC
-REAL(KIND=JPRB) :: ZFACW
+REAL(KIND=JPRB) :: ZFACW, ZFACI
 REAL(KIND=JPRB) :: ZQE
 REAL(KIND=JPRB) :: ZQTMST
 REAL(KIND=JPRB) :: ZRDCP
@@ -227,6 +229,7 @@ REAL(KIND=JPRB) :: ZZDL
 REAL(KIND=JPRB) :: ZZZDT
 REAL(KIND=JPRB) :: ZTMPA
 REAL(KIND=JPRB) :: ZEPSILON
+REAL(KIND=JPRB) :: ZSSICEFACTOR
 
 ! A bunch of SPP variables 
 LOGICAL            :: LLPERT_QSATVERVEL, LLPERT_RAMID
@@ -270,7 +273,7 @@ ASSOCIATE(RG=>YDCST%RG, RCPD=>YDCST%RCPD, RETV=>YDCST%RETV, RTT=>YDCST%RTT, RLVT
  & RAMIN=>YDECLDP%RAMIN,   &
  & RLMIN=>YDECLDP%RLMIN,   &
  & RTHOMO=>YDECLDP%RTHOMO, &
- & RKOOPTAU=>YDECLDP%RKOOPTAU, &
+ & RKOOPTAU=>YDECLDP%RKOOPTAU,&
  & RMFADVW=>YDECUMF%RMFADVW, RMFADVWDD=>YDECUMF%RMFADVWDD )
 
 !===============================================================================
@@ -291,6 +294,7 @@ ZEPSILON=100._JPRB*EPSILON(ZEPSILON)
 ZQTMST  = 1.0_JPRB/PTSPHY
 ZRDCP   = RD/RCPD
 ZEPSEC  = 1.E-14_JPRB
+ZSSICEFACTOR = MIN(PTSPHY/RKOOPTAU,1.0_JPRB)
 
 ! -----------------------------------------------------------
 ! Parameters for convective subsidence treatment in dynamics
@@ -607,7 +611,6 @@ DO JK=NCLDTOP,KLEV
     
     IF(ZDQS(JL) <= -RLMIN .AND. PA(JL,JK)<1.0_JPRB-ZEPSEC) THEN
 
-
       !---------------------------
       ! Supersaturation options
       !---------------------------      
@@ -619,12 +622,16 @@ DO JK=NCLDTOP,KLEV
         ! note: not **2 on 1-a term if ZQE is used. 
         ZACOND(JL) = -(1.0_JPRB-PA(JL,JK))*ZDQS(JL)/&
          &MAX(2.0_JPRB*(ZQSLIQK(JL)-ZQE),ZEPSEC)
-
+  
+        ! Limit rate of increase in cloud cover using relaxation timescale
+        ZFACI = ZFOEALFA(JL) + (1.0_JPRB-ZFOEALFA(JL))*ZSSICEFACTOR
+        ZACOND(JL) = MIN(ZACOND(JL),(1.0_JPRB-PA(JL,JK))*ZFACI)
+        
         ZACOND(JL) = MIN(ZACOND(JL),1.0_JPRB-PA(JL,JK))
-
+        
         ZLCOND_ENV(JL) = -ZDQS(JL)*0.5_JPRB*ZACOND(JL)
 
-        ! new limiter formulation
+        ! Limit condensate formation to saturated grid box
         ZZDL = 2.0_JPRB*(ZQSLIQK(JL)-ZQE)/MAX(ZEPSEC,1.0_JPRB-PA(JL,JK))
         IF (ZDQS(JL) < -ZZDL) THEN
           ZLCONDLIM = (PA(JL,JK)-1.0_JPRB)*ZDQS(JL)-ZQSLIQK(JL)+PQ(JL,JK)
@@ -707,11 +714,10 @@ DO JK=NCLDTOP,KLEV
       ZLEVAP_CLD(JL)   = MIN(PA(JL,JK)*ZDQS(JL),ZLI(JL))
       ZLEVAP_CLD_L(JL) = ZLIQFRAC(JL)*ZLEVAP_CLD(JL)
       ZLEVAP_CLD_I(JL) = ZICEFRAC(JL)*ZLEVAP_CLD(JL)
-
-      ! Assumes a delta function of cloud condensate, no change to cloud cover
-      ! If all condensate evaporated, then remove all cloud cover
-      ZAEVAP(JL) = 0.0_JPRB
-
+      
+      ! Reduce cloud cover linearly with proportion of condensate evaporation
+      ZAEVAP(JL) = PA(JL,JK)*ZLEVAP_CLD(JL)/ZLI(JL)
+      
     ELSE
     
       ZLEVAP_CLD_L(JL) = 0.0_JPRB
@@ -767,7 +773,7 @@ DO JK=NCLDTOP,KLEV
   ! Saturation adjustment step if there is any supersaturation above the defined limit
   IFTLIQICE = 2  ! Distribute liquid and ice, all liquid warmer than homog freezing temperature
   CALL CLOUD_SUPERSATCHECK(YDECLDP, KIDIA, KFDIA, KLON, KLEV, IFTLIQICE, &
-                         & ZT_UPD, ZQ_UPD, ZA_UPD, PAP(:,JK), PAPH(:,KLEV+1), &
+                         & PTSPHY, ZT_UPD, ZQ_UPD, ZA_UPD, PAP(:,JK), PAPH(:,KLEV+1), &
                          & ZT_ADJ, ZQ_ADJ, ZA_ADJ, ZL_ADJ, ZI_ADJ)
                              
   DO JL=KIDIA,KFDIA

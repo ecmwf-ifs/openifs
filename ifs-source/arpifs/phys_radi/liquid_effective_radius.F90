@@ -28,7 +28,8 @@ SUBROUTINE LIQUID_EFFECTIVE_RADIUS &
 ! -------------
 !
 !   M Leutbecher (Oct 2020) SPP abstraction
-!
+!   L Descamps   (Jul 2023) 3 hard-coded values transformed in YDERAD parameters
+!   for MF EPS Random parameters
 ! -------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -138,7 +139,6 @@ CASE(0)
   ! Very old parameterization as a function of pressure, used in ERA-15
   PRE_UM(KIDIA:KFDIA,:) = 10.0_JPRB&
        &  + (100000.0_JPRB-PPRESSURE(KIDIA:KFDIA,:))*3.5_JPRB
-  
 CASE(1)
   ! Simple distinction between land (10um) and ocean (13um) by Zhang
   ! and Rossow
@@ -161,7 +161,8 @@ CASE(2)
       ELSE
         ZCCN = YDERAD%RCCNSEA
       ENDIF
-      ZSPECTRAL_DISPERSION = 0.77_JPRB
+!      ZSPECTRAL_DISPERSION = 0.77_JPRB
+      ZSPECTRAL_DISPERSION = YDERAD%RRATSEA
       ! Cloud droplet concentration in cm-3 (activated CCN) over
       ! ocean
       ZNTOT_CM3 = -1.15E-03_JPRB*ZCCN*ZCCN + 0.963_JPRB*ZCCN + 5.30_JPRB
@@ -172,7 +173,8 @@ CASE(2)
       ELSE  
         ZCCN=YDERAD%RCCNLND
       ENDIF
-      ZSPECTRAL_DISPERSION = 0.69_JPRB
+!      ZSPECTRAL_DISPERSION = 0.69_JPRB
+      ZSPECTRAL_DISPERSION = YDERAD%RRATLAND
       ! Cloud droplet concentration in cm-3 (activated CCN) over
       ! land
       ZNTOT_CM3 = -2.10E-04_JPRB*ZCCN*ZCCN + 0.568_JPRB*ZCCN - 27.9_JPRB
@@ -185,8 +187,9 @@ CASE(2)
            &                         *PPERT(JL,PN1%MP_RADGRID))
     ENDIF
 
-    ZRATIO = (0.222_JPRB/ZSPECTRAL_DISPERSION)**0.333_JPRB
-    
+!    ZRATIO = (0.222_JPRB/ZSPECTRAL_DISPERSION)**0.333_JPRB
+    ZRATIO = (YDERAD%RRATDRI/ZSPECTRAL_DISPERSION)**0.333_JPRB 
+   
     DO JK = 1,KLEV
 
       ! Only consider cloudy regions

@@ -129,6 +129,9 @@ diagnostic:
   - {name: LAN, comment: fraction of land}
   - {name: SST, comment: (open) sea surface temperature}
   - {name: SSS, comment: sea surface salinity}
+  - {name: ICTH, comment: sea ice thickness}
+  - {name: ICALB, comment: sea ice albedo}
+  - {name: SNTH, comment: thickness of snow on ice}
   - {name: LZ0H, comment: logarithm of roughness length for heat}
   - {name: CVL, comment: low vegetation cover}
   - {name: CO2TYP, comment: CO2 photosynthesis type (c3/c4) for low vegetation cover}
@@ -138,11 +141,16 @@ diagnostic:
   - {name: TVH, comment: high vegetation type}
   - {name: LAIL, comment: low vegetation LAI}
   - {name: LAIH, comment: high vegetation LAI}
+  - {name: LAILP, comment: low vegetation LAI, previous time step}
+  - {name: LAIHP, comment: high vegetation LAI, previous time step}
+  - {name: AVGPAR, comment: Average PAR for use in BVOC emissions}
+  - {name: ISOP_EP, comment: Isoprene Emission Potential for use in BVOC emissions}
   - {name: FWET, comment: wetland fraction}
   - {name: SOTY, comment: soil type}
   - {name: CLK, comment: lake cover}
   - {name: DL, comment: lake depth}
   - {name: CI, comment: sea ice fraction}
+  - {name: CIL, comment: land ice fraction}
   - {name: UCUR, comment: U-component of the ocean current}
   - {name: VCUR, comment: V-component of the ocean current}
   - {name: Z0RLF, comment: gravity * vegetation roughness length}
@@ -162,6 +170,8 @@ diagnostic:
   - {name: AERDEP, comment: dust emission potential}
   - {name: AERLTS, comment: dust lifting threshold speed}
   - {name: AERSCC, comment: dust soil clay content}
+  - {name: AERHDD, comment: HDD climatology}
+  - {name: WORLDREGION, comment: socio-economic world region}
   - {name: DSF, comment: dust source function}
   - {name: CHEMFLXO, array: true, comment: total chemistry flux (emissions + deposition)}
   - {name: CHEMWDFLX, array: true, comment: wet deposition chemistry flux }
@@ -379,6 +389,48 @@ diagnostic:
   - {name: MXCAP6, array: true, comment: Bins for maximum CAPE in last 6 hours}
   - {name: MXCAPS6, array: true, comment: Bins for maximum CAPE-Shear in last 6 hours}
   - {name: TROPOTP, comment: Pressure of thermal Tropopause}
+  - {name: VITHE, comment: Vertically-integrated thermal energy}
+  - {name: VIPIE, comment: Vertically-integrated potential+internal energy}
+  - {name: VIPILE, comment: Vertically-integrated potential+internal+latent energy}
+  - {name: VIKE, comment: Vertically-integrated kinetic energy}  
+  - {name: VITOE, comment: Vertically-integrated total energy}  
+  - {name: VIWEN, comment: Vertically-integrated water enthalpy}  
+  - {name: TIVIEM,  comment: time-int. vert.-int. eastward mass flux}
+  - {name: TIVINM,  comment: time-int. vert.-int. northward mass flux}
+  - {name: TIVIEWV,  comment: time-int. vert.-int. eastward water vapour flux}
+  - {name: TIVINWV,  comment: time-int. vert.-int. northward water vapour flux}
+  - {name: TIVIELW,  comment: time-int. vert.-int. eastward cloud liquid water flux}
+  - {name: TIVINLW,  comment: time-int. vert.-int. northward cloud liquid water flux}
+  - {name: TIVIEIW,  comment: time-int. vert.-int. eastward cloud ice water flux}
+  - {name: TIVINIW,  comment: time-int. vert.-int. northward cloud ice water flux}
+  - {name: TIVIER,  comment: time-int. vert.-int. eastward rain flux}
+  - {name: TIVINR,  comment: time-int. vert.-int. northward rain flux}
+  - {name: TIVIES,  comment: time-int. vert.-int. eastward snow flux}
+  - {name: TIVINS,  comment: time-int. vert.-int. northward snow flux}
+  - {name: TIVIEOZ,  comment: time-int. vert.-int. eastward ozone flux}
+  - {name: TIVINOZ,  comment: time-int. vert.-int. northward ozone flux}
+  - {name: TIVISOZ,  comment: time-int. vert.-int. net source of ozone}
+  - {name: TIVIEEN,  comment: time-int. vert.-int. eastward enthalpy flux}
+  - {name: TIVINEN,  comment: time-int. vert.-int. northward enthalpy flux}
+  - {name: TIVIEG,  comment: time-int. vert.-int. eastward geopotential flux}
+  - {name: TIVING,  comment: time-int. vert.-int. northward geopotential flux}
+  - {name: TIVIEKE,  comment: time-int. vert.-int. eastward kinetic energy flux}
+  - {name: TIVINKE,  comment: time-int. vert.-int. northward kinetic energy flux}
+  - {name: TIVIETE,  comment: time-int. vert.-int. eastward total energy flux}
+  - {name: TIVINTE,  comment: time-int. vert.-int. northward total energy flux}
+  - {name: TIDVIM,  comment: time-int. divergence of vert.-int. mass flux}
+  - {name: TIDVIWV, comment: time-int. divergence of vert.-int. water vapour flux}
+  - {name: TIDVILW, comment: time-int. divergence of vert.-int. cloud liquid water flux}
+  - {name: TIDVIIW, comment: time-int. divergence of vert.-int. cloud ice water flux}
+  - {name: TIDVIR,  comment: time-int. divergence of vert.-int. rain flux}
+  - {name: TIDVIS,  comment: time-int. divergence of vert.-int. snow flux}
+  - {name: TIDVIOZ, comment: time-int. divergence of vert.-int. ozone flux}
+  - {name: TIDVIEN, comment: time-int. divergence of vert.-int. enthalpy flux}
+  - {name: TIDVIG,  comment: time-int. divergence of vert.-int. geopotential flux}
+  - {name: TIDVIKE, comment: time-int. divergence of vert.-int. kinetic energy flux}
+  - {name: TIDVITE, comment: time-int. divergence of vert.-int. total energy flux}
+  - {name: TIDVIWEN, comment: time-int. divergence of vert.-int. water enthalpy flux}
+  - {name: TIDVIWG, comment: time-int. divergence of vert.-int. water geopotential flux}
   - {name: TSRC, comment: Top solar radiation clear sky}
   - {name: TTRC, comment: Top thermal radiation clear sky}
   - {name: SSRC, comment: Surface solar radiation clear sky}
@@ -409,7 +461,8 @@ diagnostic:
   - {name: ZTWETB1, comment: Height of 1 deg wet bulb temperature}
   - {name: TCGHG, array: true, comment: Total column greenhouse gases}
   - {name: TCCHEM, array: true, comment: Total column chemistry}
-  # The below variables encapsulate 2D arrays!
+  - {name: TRCCHEM, array: true, comment: Tropospheric column chemistry}
+    # The below variables encapsulate 2D arrays!
   - {name: AERODIAG, array: 2, comment: Per-aerosol-type diagnostics}
   - {name: AERO_WVL_DIAG, array: 2, comment: Per-wavelength aerosol optical diagnostics}
   - {name: 100U, comment: 100m zonal wind}
@@ -489,6 +542,13 @@ diagnostic:
   - {name: VSTRW, comment: Ocean surface stress V-component passed to the wave model (WAM).}
   - {name: UCURW, comment: Ocean current    U-component passed to the wave model (WAM).}
   - {name: VCURW, comment: Ocean current    V-component passed to the wave model (WAM).}
+
+- type: group
+  name: PRECFRAC
+  short: PF
+  dimension: 3
+  comment: Precip fraction
+  variables: []
 
 - type: group
   name: VEXTRA

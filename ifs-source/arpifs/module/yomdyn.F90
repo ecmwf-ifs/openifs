@@ -10,6 +10,7 @@
 MODULE YOMDYN
 
 USE PARKIND1, ONLY : JPIM, JPRB
+USE YOMSWE  , ONLY : TSWE
 
 IMPLICIT NONE
 
@@ -255,12 +256,12 @@ REAL(KIND=JPRB),ALLOCATABLE:: RSAVEDP(:,:,:,:)
 ! SLHD_MASK_T : controls heat variables when LSLHDHEAT=true
 ! NLEV_SPONGE : lowermost level to compute SLHD
 
-REAL(KIND=JPRB),ALLOCATABLE :: SLHDA(:)
+REAL(KIND=JPRB),ALLOCATABLE :: SLHDA(:,:)
 REAL(KIND=JPRB) :: SLHDA0
 REAL(KIND=JPRB) :: SLHDA0T
 REAL(KIND=JPRB) :: SLHDB
 REAL(KIND=JPRB) :: SLHDBT
-REAL(KIND=JPRB),ALLOCATABLE :: SLHDD0(:)
+REAL(KIND=JPRB),ALLOCATABLE :: SLHDD0(:,:)
 REAL(KIND=JPRB) :: SLHDD00
 REAL(KIND=JPRB) :: SLHDD00T
 REAL(KIND=JPRB) :: SLHDDIV
@@ -355,6 +356,21 @@ REAL(KIND=JPRB) :: RRFTAU
 REAL(KIND=JPRB) :: RTEMRB
 INTEGER(KIND=JPIM) :: NRUBC
 
+!==== IMPLICIT UPPER ABSORBING-LAYER ======================================
+
+! RGWFRIC(0:NFLEVG) : vertical coefficients of absorbing-layer.
+! NLEV_GWFRIC       : maximum level for which Rayleigh friction is applied.
+!                     absorbing-layer is applied, we set NLEV_GWFRIC=0
+! RGWFRIC_PLM       : pressure limit - no absorption for hyd_pres > PLM
+! RGWFRIC_MAX       : max absorbing value .
+
+LOGICAL :: LGWFRIC
+INTEGER(KIND=JPIM) :: NLEV_GWFRIC
+REAL(KIND=JPRB) :: RGWFRIC_MAX
+REAL(KIND=JPRB) :: RGWFRIC_PLM
+REAL(KIND=JPRB),ALLOCATABLE :: RGWFRIC(:)
+
+
 !==== SEMI-IMPLICIT SCHEME, VERTICAL EIGENMODES, PC SCHEMES ===================
 
 ! LSIDG   : .F.: Semi-implicit-scheme with reduced divergence.
@@ -397,7 +413,7 @@ INTEGER(KIND=JPIM) :: NRUBC
 !  when the constraint C1 is matched: in this case there is no corrector
 !  iteration in the SI scheme.
 
-! * PRESSURES LINKED TO A REFERENCE PRESSURE = SIPR
+! * PRESSURES LINKED TO A REFERENCE GRAVITY SURFACE PRESSURE = SIPR
 ! SIALPH(NFLEVG)  : coefficients "alpha" of hydrostatics.
 ! SILNPR(NFLEVG)  : Log of ratio of pressures between levels.
 ! SIDELP(NFLEVG)  : pressure differences across layers.
@@ -415,23 +431,45 @@ INTEGER(KIND=JPIM) :: NRUBC
 ! SIHEGB(NFLEVG,(NSMAX+1)*(NSMAX+2)/2,3), SIHEGB2(NFLEVG,NSMAX+1,2:3):
 !  Additional operators in case of LSIDG=T SI computations in the NH model.
 
-! SIFAC : Used in SI scheme (NHEE model).
+! * PRESSURES LINKED TO A REFERENCE ACOUSTIC SURFACE PRESSURE = SIPRA
+! SIALPH_NH(NFLEVG)  : coefficients "alpha" of nonhydrostatics.
+! SILNPR_NH(NFLEVG)  : Log of ratio of pressures between levels.
+! SIDELP_NH(NFLEVG)  : pressure differences across layers.
+! SIRDEL_NH(NFLEVG)  : their inverse.
+! SITLAH_NH(0:NFLEVG): half-level pressures.
+! SITLAF_NH(NFLEVG)  : full-level pressures.
+! SIDPHI_NH(NFLEVG)  : geopotential differences across layers.
+
+! SIWH2F(NFLEVG,2): vertical interpolating parameters from half-to-full levels
+! SIWF2H(NFLEVG)  : vertical interpolating parameters from full-to-half levels
+
+! * SI VERTICAL PARAMETERS LINKED TO THE DOMAIN's MAX OROGRAPHY SLOPE 
+! SITFM(NFLEVG)   : merid. gradient of theta of the SI reference-state 
+! SITFL(NFLEVG)   : zonal  gradient of theta of the SI reference-state  
+! SIGFM(NFLEVG)   : merid. gradient of Phi of the SI reference-state 
+! SIGFL(NFLEVG)   : zonal  gradient of Phi of the SI reference-state 
+
+! SIFAC : Used in SI scheme (NHDYN models).
 !         For example, contains:
 !         [ 1 - beta**2 (Delta t)**2 C**2 (SITR/SITRA) (LLstar/H**2) ]
 ! SIFACI: Inverse of SIFAC. 
 
-! SI_ILAPKSSI: Used in SI scheme (NHQE model).
-!  Contains LLstarstar_kappa**-1 and (LLstarstar_kappa**-1 * SSstar_kappa)
-
 ! VNORM : constant for new scaling.
+! SLOPE_MAX : max of orography slope over the domain
+! PSURF_MIN : min of surface pressure of the standard atmosphere
+
 
 LOGICAL :: LSIDG
 LOGICAL :: LDYN_STABAN
+LOGICAL :: LREFINE_SILAPL
+LOGICAL :: LRHDI_LASTITERPC
+
 REAL(KIND=JPRB) :: BETADT
 REAL(KIND=JPRB) :: RBT
 REAL(KIND=JPRB) :: RBTS2
 REAL(KIND=JPRB) :: REFGEO
 REAL(KIND=JPRB) :: SIPR
+REAL(KIND=JPRB) :: SIPRA
 REAL(KIND=JPRB) :: SITR
 REAL(KIND=JPRB) :: SITRA
 REAL(KIND=JPRB) :: SITRUB
@@ -439,13 +477,14 @@ REAL(KIND=JPRB) :: SIPRUB
 REAL(KIND=JPRB) :: SITIME
 REAL(KIND=JPRB) :: SIRPRG
 REAL(KIND=JPRB) :: SIRPRN
-REAL(KIND=JPRB) :: SIRSLP
-REAL(KIND=JPRB) :: RSLOPE_MAX
+REAL(KIND=JPRB) :: SISLP
+
 INTEGER(KIND=JPIM) :: NSITER
 INTEGER(KIND=JPIM) :: NCURRENT_ITER
-LOGICAL :: LRHDI_LASTITERPC
 INTEGER(KIND=JPIM) :: NITERHELM
 INTEGER(KIND=JPIM) :: NOPT_SITRA
+INTEGER(KIND=JPIM) :: NOPT_SIPRA
+INTEGER(KIND=JPIM) :: NOPT_SISLP
 
 REAL(KIND=JPRB),ALLOCATABLE:: SIALPH(:)
 REAL(KIND=JPRB),ALLOCATABLE:: SILNPR(:)
@@ -454,7 +493,22 @@ REAL(KIND=JPRB),ALLOCATABLE:: SIRDEL(:)
 REAL(KIND=JPRB),ALLOCATABLE:: SITLAH(:)
 REAL(KIND=JPRB),ALLOCATABLE:: SITLAF(:)
 REAL(KIND=JPRB),ALLOCATABLE:: SIDPHI(:)
-REAL(KIND=JPRB),ALLOCATABLE:: SIWEIG(:,:)
+
+REAL(KIND=JPRB),ALLOCATABLE:: SIALPH_NH(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SILNPR_NH(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SIDELP_NH(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SIRDEL_NH(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SITLAH_NH(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SITLAF_NH(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SIDPHI_NH(:)
+
+REAL(KIND=JPRB),ALLOCATABLE:: SIWF2H(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SIWH2F(:,:)
+REAL(KIND=JPRB),ALLOCATABLE:: SIGFL(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SIGFM(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SITFL(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SITFM(:)
+
 REAL(KIND=JPRB),ALLOCATABLE:: SIB(:,:)
 REAL(KIND=JPRB),ALLOCATABLE:: SIMO(:,:)
 REAL(KIND=JPRB),ALLOCATABLE:: SIMI(:,:)
@@ -465,9 +519,15 @@ REAL(KIND=JPRB),ALLOCATABLE:: SIHEGB(:,:,:)
 REAL(KIND=JPRB),ALLOCATABLE:: SIHEGB2(:,:,:)
 REAL(KIND=JPRB),ALLOCATABLE:: SIFAC(:,:)
 REAL(KIND=JPRB),ALLOCATABLE:: SIFACI(:,:)
-REAL(KIND=JPRB),ALLOCATABLE:: SI_ILAPKSSI(:,:,:)
 REAL(KIND=JPRB),ALLOCATABLE:: SITRAM(:)
+
+REAL(KIND=JPRB),ALLOCATABLE:: SIZA(:)
+REAL(KIND=JPRB),ALLOCATABLE:: SIZC(:)
+
 REAL(KIND=JPRB) :: VNORM
+REAL(KIND=JPRB) :: SLOPE_MAX
+REAL(KIND=JPRB) :: PSURF_MIN
+
 
 !=========== SEMI-LAGRANGIAN SWITCHES AND WEIGHTS =============================
 !=========== + ADDITIONAL "ADVECTION" SWITCHES ALSO USED IN EULERIAN ========== 
@@ -661,6 +721,7 @@ REAL(KIND=JPRB) :: RALPHA
 REAL(KIND=JPRB) :: RALPHA_TOP
 INTEGER(KIND=JPIM) :: NLEV_ZALPHA
 INTEGER(KIND=JPIM) :: NEDER
+REAL(KIND=JPRB)    :: RBETAK(1:3,1:10)
 LOGICAL :: LWENOBC
 INTEGER(KIND=JPIM) :: NQMHOISLT
 LOGICAL :: LSLDP_RK
@@ -791,8 +852,44 @@ LOGICAL         :: LNODRYFLX
 ! It is in here, rather than in YOMJG, because it is set up in SUDYN!
 
 REAL(KIND=JPRB), ALLOCATABLE :: SIBI(:,:)
+REAL(KIND=JPRB) :: RESGP 
+REAL(KIND=JPRB) :: RESGM 
 
 !---------------------------------------------------------------------
+
+!---------------------------------------------------------------------
+!     NH AS A DEPARTURE FROM HY
+!
+! RNHHY_ALPHA_LI/NL:final alpha weights in linear/nonlin model (vertically dependent)
+! RNHHY_BETA_LI/NL: final beta weights in linear/nonlin model (vertically dependent)
+! RNHHY_GAMA_LI/NL: final gamma weights in linear/nonlin model (vertically dependent)
+! RNHHY_DELTA_LI/NL:final delta weights in linear/nonlin model (vertically dependent)
+! RNHHY_EPS_LI/NL : final epsilon weights in linear/nonlin model (vertically dependent)
+! RNHHY_CHI_LI : final chi weights in linear model (vertically dependent)
+
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_ALPHA_NL(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_BETA_NL(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_GAMA_NL(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_DELTA_NL(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_EPS_NL(:)
+
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_ALPHA_LI(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_BETA_LI(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_GAMA_LI(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_DELTA_LI(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_EPS_LI(:)
+REAL(KIND=JPRB), ALLOCATABLE :: RNHHY_CHI_LI(:)
+
+!---------------------------------------------------------------------
+
+
+
+TYPE (TSWE) :: YRSWE
+
+CHARACTER(LEN=8) :: CLAITRI_TYPE = 'NONE'
+CHARACTER(LEN=8) :: CLAITRI_WENO_TYPE = 'NONE'
+
+REAL(KIND=JPRB), ALLOCATABLE :: RGAMMA_WENO(:,:)
 
 CONTAINS
 
@@ -1014,18 +1111,23 @@ CONTAINS
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'REFGEO = ', SELF%REFGEO
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIPR = ', SELF%SIPR
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITR = ', SELF%SITR
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITRA = ', SELF%SIPRA
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITRA = ', SELF%SITRA
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITRUB = ', SELF%SITRUB
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIPRUB = ', SELF%SIPRUB
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITIME = ', SELF%SITIME
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIRPRG = ', SELF%SIRPRG
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIRPRN = ', SELF%SIRPRN
-    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIRSLP = ', SELF%SIRSLP
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SISLP = ', SELF%SISLP
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NSITER = ', SELF%NSITER
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NCURRENT_ITER = ', SELF%NCURRENT_ITER
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'LRHDI_LASTITERPC = ', SELF%LRHDI_LASTITERPC
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'LREFINE_SILAPL =',SELF%LREFINE_SILAPL
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NITERHELM = ', SELF%NITERHELM
-
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NOPT_SITRA = ', SELF%NOPT_SITRA
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NOPT_SIPRA = ', SELF%NOPT_SIPRA
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NOPT_SISLP = ', SELF%NOPT_SISLP
+    
     IF (ALLOCATED(SELF%SIALPH)) THEN
       WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIALPH allocated of shape ', SHAPE( SELF%SIALPH )
     ELSE
@@ -1061,11 +1163,74 @@ CONTAINS
     ELSE
       WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIDPHI not allocated '
     ENDIF
-    IF (ALLOCATED(SELF%SIWEIG)) THEN
-      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIWEIG allocated of shape ',SHAPE( SELF%SIWEIG )
+    !* parameters related to SIPRA ------------------------------------------------------
+    IF (ALLOCATED(SELF%SIALPH_NH)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIALPH_NH allocated of shape',SHAPE( SELF%SIALPH_NH )
     ELSE
-      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIWEIG not allocated '
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIALPH_NH not allocated '
     ENDIF
+    IF (ALLOCATED(SELF%SILNPR_NH)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SILNPR_NH allocated of shape',SHAPE( SELF%SILNPR_NH )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SILNPR_NH not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SIDELP_NH)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIDELP_NH allocated of shape',SHAPE( SELF%SIDELP_NH )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIDELP_NH not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SIRDEL_NH)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIRDEL_NH allocated of shape',SHAPE( SELF%SIRDEL_NH )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIRDEL_NH not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SITLAH_NH)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITLAH_NH allocated of shape',SHAPE( SELF%SITLAH_NH )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITLAH_NH not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SITLAF_NH)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITLAF_NH allocated of shape',SHAPE( SELF%SITLAF_NH )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITLAF_NH not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SIDPHI_NH)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIDPHI_NH allocated of shape',SHAPE( SELF%SIDPHI_NH )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIDPHI_NH not allocated '
+    ENDIF
+    !* parameters related to SISLP -------------------------------------------------------
+    IF (ALLOCATED(SELF%SIWF2H)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIWF2H allocated of shape',SHAPE( SELF%SIWF2H )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIWF2H not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SIWH2F)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIWH2F allocated of shape',SHAPE( SELF%SIWH2F )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIWH2F not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SIGFL)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIGFL allocated of shape',SHAPE(SELF%SIGFL )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIGFL not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SIGFM)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIGFM allocated of shape',SHAPE(SELF%SIGFM )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIGFM not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SITFL)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITFL allocated of shape',SHAPE(SELF%SITFL )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITFL not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SITFM)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITFM allocated of shape',SHAPE(SELF%SITFM )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SITFM not allocated '
+    ENDIF
+    !*--------------------------------------------------------------------------------------
     IF (ALLOCATED(SELF%SIB)) THEN
       WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIB allocated of shape ', SHAPE( SELF%SIB )
     ELSE
@@ -1116,6 +1281,19 @@ CONTAINS
     ELSE
       WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIFACI not allocated '
     ENDIF
+     IF (ALLOCATED(SELF%SIZA)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIZA allocated of shape ',SHAPE(SELF%SIZA )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIZA not allocated '
+    ENDIF
+    IF (ALLOCATED(SELF%SIZC)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIZC allocated of shape ',SHAPE(SELF%SIZC )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIZC not allocated '
+    ENDIF
+
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SLOPE_MAX = ', SELF%SLOPE_MAX
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'PSURF_MIN = ', SELF%PSURF_MIN
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'VNORM = ', SELF%VNORM
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NVLAG = ', SELF%NVLAG
     WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NWLAG = ', SELF%NWLAG
@@ -1188,9 +1366,83 @@ CONTAINS
     ELSE
       WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'SIBI not allocated'
     ENDIF
+    !* Upper boundary gw Rayleigh Friction 
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NLEV_GWFRIC = ', SELF%NLEV_GWFRIC
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'LGWFRIC = ', SELF%LGWFRIC
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RGWFRIC_MAX = ', SELF%RGWFRIC_MAX
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RGWFRIC_PLM = ', SELF%RGWFRIC_PLM
+    IF (ALLOCATED(SELF%RGWFRIC)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RGWFRIC allocated of shape',SHAPE( SELF%RGWFRIC )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RGWFRIC not allocated '
+    ENDIF
+
+    !* parameter linked to nhhy blending approach
+    IF (ALLOCATED(SELF%RNHHY_ALPHA_NL)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_ALPHA_NL allocated of shape ', SHAPE( SELF%RNHHY_ALPHA_NL )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_ALPHA_NL not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_BETA_NL)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_BETA_NL allocated of shape', SHAPE( SELF%RNHHY_BETA_NL )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_BETA_NL not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_GAMA_NL)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_GAMA_NL allocated of shape', SHAPE( SELF%RNHHY_GAMA_NL )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_GAMA_NL not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_DELTA_NL)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_DELTA_NL allocated of shape', SHAPE( SELF%RNHHY_DELTA_NL )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_DELTA_NL not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_EPS_NL)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_EPS_NL allocated of shape', SHAPE( SELF%RNHHY_EPS_NL )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_EPS_NL not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_ALPHA_LI)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_ALPHA_LI allocated of shape', SHAPE( SELF%RNHHY_ALPHA_LI )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_ALPHA_LI not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_BETA_LI)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_BETA_LI allocated of shape', SHAPE( SELF%RNHHY_BETA_LI )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_BETA_LI not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_GAMA_LI)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_GAMA_LI allocated of shape', SHAPE( SELF%RNHHY_GAMA_LI )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_GAMA_LI not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_DELTA_LI)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_DELTA_LI allocated of shape', SHAPE( SELF%RNHHY_DELTA_LI )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_DELTA_LI not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_EPS_LI)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_EPS_LI allocated of shape', SHAPE( SELF%RNHHY_EPS_LI )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_EPS_LI not allocated'
+    ENDIF
+    IF (ALLOCATED(SELF%RNHHY_CHI_LI)) THEN
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_CHI_LI allocated of shape', SHAPE( SELF%RNHHY_CHI_LI )
+    ELSE
+      WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RNHHY_CHI_LI not allocated'
+    ENDIF
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RESGP = ', SELF%RESGP
+    WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RESGM = ', SELF%RESGM
+   WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'CLAITRI_TYPE = ', SELF%CLAITRI_TYPE
+   WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'CLAITRI_WENO_TYPE = ', SELF%CLAITRI_WENO_TYPE
+   WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'RGAMMA_WENO = ', SELF%RGAMMA_WENO
+
 IF (LHOOK) CALL DR_HOOK('YOMDYN:PRINT_CONFIGURATION',1,ZHOOK_HANDLE)
     
   END SUBROUTINE PRINT_CONFIGURATION
 
 !     ------------------------------------------------------------------
 END MODULE YOMDYN
+

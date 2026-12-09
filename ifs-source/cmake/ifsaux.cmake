@@ -13,29 +13,37 @@ ecbuild_add_library( TARGET ifsaux.${PREC}
   LINKER_LANGUAGE Fortran
 
   SOURCES_GLOB
+    ifsaux/hack/stack_mod.F90
     ifsaux/module/*
     ifsaux/fi_libc/*
     ifsaux/ddh/*
     ifsaux/support/*
     ifsaux/utilities/*
+    ifsaux/lfifa/src/fa/fi_libc/*
+    ifsaux/lfifa/src/fa/module/*
+    ifsaux/lfifa/src/lfi/module/*
+    ifsaux/lfifa/src/lfa/*
+
+  SOURCES_EXCLUDE_REGEX
+    ifsaux/support/bbt.*
 
   PUBLIC_INCLUDES
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/ifsaux/include>
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/ifsaux/fa>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/ifsaux/ddh>
+    
     $<BUILD_INTERFACE:${CMAKE_Fortran_MODULE_DIRECTORY}>
     ${MPI_Fortran_INCLUDE_PATH}
 
   PRIVATE_INCLUDES
-    ifsaux/fi_libc
-    ifsaux/lfi
-    ifsaux/lfi_alt
+    
+    ifsaux/lfifa/src/fa/fi_libc/internal
 
   PUBLIC_LIBS
     ${IFS_OMP_Fortran_LIBRARIES}
     ${ECCODES_LIBRARIES}
     fiat parkind_${prec}
     ifsdummy
+    field_api_${prec}
 
   PRIVATE_LIBS
     ${MULTIO_LIBRARIES} ${FDB_LIBRARIES}
@@ -43,7 +51,7 @@ ecbuild_add_library( TARGET ifsaux.${PREC}
 
 foreach(target ddhrun)
   if( NOT TARGET ${target} )
-    ecbuild_add_executable(TARGET ${target} SOURCES ifsaux/programs/${target}.F LIBS ifsaux.${PREC})
+    ecbuild_add_executable(TARGET ${target} SOURCES ifsaux/programs/${target}.F LIBS ifsaux.${PREC} LINKER_LANGUAGE Fortran)
     set_property(TARGET ${target} PROPERTY SERIAL TRUE)
   endif()
 endforeach()

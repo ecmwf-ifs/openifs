@@ -56,9 +56,10 @@ SUBROUTINE SUFPIOS(KFPGRIB,KFPSURFEX,PTSTEP,KSTOP,CDFPDIR,CDFPDOM,CDFPFN,CDFPCLI
 !      R. El Khatib : 09-Dec-2015 NFPWRITE
 !      R. El Khatib : 09-Dec-2015 NFPADDING
 !      R. El Khatib : 23-Jun-2021 NFRFPDI, NFPDITS
+!      R. El Khatib : 27-Jul-2023 Disable norms computation in single precision if LECMWF=.T.
 !     ------------------------------------------------------------------
 
-USE PARKIND1  ,ONLY : JPIM     ,JPRB
+USE PARKIND1  ,ONLY : JPIM     ,JPRB   ,JPRD
 USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 
 USE PARFPOS  , ONLY : JPOSDOM
@@ -99,6 +100,7 @@ INTEGER(KIND=JPIM), POINTER :: NFPWRITE, NFPDIGITS, NFPXFLD
 LOGICAL, POINTER :: LFTZERO, LPGDFWR, LHISFWR
 REAL (KIND=JPRB), POINTER ::  XZSEPS
 INTEGER(KIND=JPIM), POINTER :: NSURFEXCTL
+INTEGER(KIND=JPIM), POINTER :: NSTEP_DUMP_STATE
 INTEGER(KIND=JPIM), POINTER :: NFPDITS(:), NFPDITSMIN(:), NFRFPDI
 
 
@@ -160,7 +162,11 @@ ENDDO
 IF (NCONF==1) THEN
   NFPDITS(:)=0
   IF (LECMWF) THEN
-    NFRFPDI=1
+    IF (JPRB==JPRD) THEN
+      NFRFPDI=1
+    ELSE
+      NFRFPDI=0
+    ENDIF
   ELSE
     ! reduce norms frequency to 6 hours for computational time savings (unless the forecast is less, or no forecast)
     NFRFPDI=MIN(MAX(1,KSTOP),NINT(6._JPRB*3600._JPRB/PTSTEP))

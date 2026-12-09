@@ -110,7 +110,9 @@ type allsky_body_table
    real(kind=jprl), pointer :: tbvalue(:) => null()
    real(kind=jprl), pointer :: tbvaluetl(:) => null()
    real(kind=jprl), pointer :: tbvaluead(:) => null()
+   real(kind=jprl), pointer :: datum_tbinfo(:) => null()
    real(kind=jprl), pointer :: datum_tbflag(:) => null()
+   real(kind=jprl), pointer :: datum_tberror(:) => null()
    real(kind=jprl), pointer :: ob_cloudprox(:) => null()
    real(kind=jprl), pointer :: fg_cloudprox(:) => null()
    real(kind=jprl), pointer :: an_cloudprox(:) => null()
@@ -151,6 +153,7 @@ type body_table
    real(kind=jprl), pointer :: fg_depar(:) => null()
    real(kind=jprl), pointer :: actual_depar(:) => null()
    real(kind=jprl), pointer :: actual_ndbiascorr(:) => null()
+   real(kind=jprl), pointer :: bias_depar(:) => null()
    real(kind=jprl), pointer :: qc_a(:) => null()
    real(kind=jprl), pointer :: qc_l(:) => null()
    real(kind=jprl), pointer :: qc_pge(:) => null()
@@ -362,6 +365,11 @@ type conv_body_table
    real(kind=jprl), pointer :: ppcode(:) => null()
    real(kind=jprl), pointer :: level(:) => null()
    real(kind=jprl), pointer :: datum_qcflag(:) => null()
+   real(kind=jprl), pointer :: gnss_satellite_id(:) => null()
+   real(kind=jprl), pointer :: azimuth(:) => null()
+   real(kind=jprl), pointer :: elevation(:) => null()
+   real(kind=jprl), pointer :: refconst(:) => null()
+   real(kind=jprl), pointer :: phi(:) => null()
 end type conv_body_table
 
 type ensemble_table
@@ -454,6 +462,7 @@ type hdr_table
    real(kind=jprl), pointer :: trlon(:) => null()
    real(kind=jprl), pointer :: restricted(:) => null()
    real(kind=jprl), pointer :: modsurf(:) => null()
+   real(kind=jprl), pointer :: modsurf_an(:) => null()
    real(kind=jprl), pointer :: statid(:) => null()
    real(kind=jprl), pointer :: conv(:) => null()
    real(kind=jprl), pointer :: sat(:) => null()
@@ -490,7 +499,15 @@ type modsurf_table
    real(kind=jprl), pointer :: v10m(:) => null()
    real(kind=jprl), pointer :: surface_class(:) => null()
    real(kind=jprl), pointer :: tsfc(:) => null()
+   real(kind=jprl), pointer :: sst(:) => null()
 end type modsurf_table
+
+type modsurf_an_table
+   real(kind=jprl), pointer :: sic(:) => null()
+   real(kind=jprl), pointer :: sst(:) => null()
+   real(kind=jprl), pointer :: skt(:) => null()
+   real(kind=jprl), pointer :: esic(:) => null()
+end type modsurf_an_table
 
 type radar_table
    real(kind=jprl), pointer :: iternoconv_1dv(:) => null()
@@ -574,7 +591,11 @@ type radiance_body_table
    real(kind=jprl), pointer :: stdev_averaged(:) => null()
    real(kind=jprl), pointer :: polarization(:) => null()
    real(kind=jprl), pointer :: zenith_by_channel(:) => null()
+   real(kind=jprl), pointer :: solar_glint(:) => null()
+   real(kind=jprl), pointer :: rfi_glint(:) => null()
+   real(kind=jprl), pointer :: rfi_glint_sat_lon(:) => null()
    real(kind=jprl), pointer :: dust_aod_ir(:) => null()
+   real(kind=jprl), pointer :: lsm_fov(:) => null()
 end type radiance_body_table
 
 type raingg_table
@@ -616,14 +637,20 @@ type sat_table
    real(kind=jprl), pointer :: azimuth(:) => null()
    real(kind=jprl), pointer :: solar_zenith(:) => null()
    real(kind=jprl), pointer :: solar_azimuth(:) => null()
+   real(kind=jprl), pointer :: rel_azimuth(:) => null()
    real(kind=jprl), pointer :: solar_zen_inst_ref(:) => null()
    real(kind=jprl), pointer :: solar_azi_inst_ref(:) => null()
    real(kind=jprl), pointer :: moon_spaceview_angle(:) => null()
    real(kind=jprl), pointer :: orbit_angle(:) => null()
    real(kind=jprl), pointer :: orbit_angle_sun(:) => null()
    real(kind=jprl), pointer :: range(:) => null()
+   real(kind=jprl), pointer :: satellite_lon(:) => null()
+   real(kind=jprl), pointer :: satellite_lat(:) => null()
+   real(kind=jprl), pointer :: satellite_alt(:) => null()
+   real(kind=jprl), pointer :: satellite_roll(:) => null()
+   real(kind=jprl), pointer :: satellite_pitch(:) => null()
+   real(kind=jprl), pointer :: satellite_yaw(:) => null()
    real(kind=jprl), pointer :: arg_lat(:) => null()
-   real(kind=jprl), pointer :: lsm_fov(:) => null()
    real(kind=jprl), pointer :: instrument_temp1(:) => null()
    real(kind=jprl), pointer :: instrument_temp2(:) => null()
    real(kind=jprl), pointer :: instrument_temp3(:) => null()
@@ -647,6 +674,7 @@ type sat_table
    real(kind=jprl), pointer :: aeolus_hdr(:) => null()
    real(kind=jprl), pointer :: radar_station(:) => null()
    real(kind=jprl), pointer :: radar(:) => null()
+   real(kind=jprl), pointer :: ligeos(:) => null()
 end type sat_table
 
 type satob_table
@@ -790,5 +818,16 @@ type surfbody_feedback_table
    real(kind=jprl), pointer :: snow_density(:) => null()
    real(kind=jprl), pointer :: lsm(:) => null()
 end type surfbody_feedback_table
+
+type ligeos_table
+   real(kind=jprl), pointer :: report_liflag(:) => null()
+   real(kind=jprl), pointer :: ligeos_body(:) => null()
+end type ligeos_table
+
+type ligeos_body_table
+   real(kind=jprl), pointer :: livalue(:) => null()
+   real(kind=jprl), pointer :: livaluetl(:) => null()
+   real(kind=jprl), pointer :: livaluead(:) => null()
+end type ligeos_body_table
 
 end module ifsobs_schema_mod

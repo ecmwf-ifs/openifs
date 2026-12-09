@@ -66,4 +66,4 @@ C
       NSTEP(2)=KT
 C
       RETURN
-      END
+      END SUBROUTINE SWAPTS

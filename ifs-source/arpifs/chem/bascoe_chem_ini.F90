@@ -41,16 +41,17 @@ SUBROUTINE BASCOE_CHEM_INI(YGFL,YDCHEM)
 !     2018-03-27: YVES CHRISTOPHE (YC) *BIRA*
 !                   photolysis initialization is done from BASCOE_J_INI, which only
 !                   prepares environment to run TUV (compute J rates) on line 
-!     2021-05-20 JONAS DEBOSSCHER (JD) *BIRA*
+!     2021-05-20 JONAS DEBOSSCHER *BIRA*
 !                   Aerosol SAD climatology initialization
+!     2024-01-15 Daniele Minganti *BIRA*
+!                   Support for online photolysis in reduced set of vertical levels
 
-
+USE YOMLUN   , ONLY : NULOUT
 USE YOM_YGFL , ONLY : TYPE_GFLD
 USE YOMCHEM  , ONLY : TCHEM
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 USE BASCOE_TRACERS, ONLY : NBC, BASCOE_BCVAL, BASCOE_BCNAME
-
 
 
 IMPLICIT NONE
@@ -61,7 +62,7 @@ IMPLICIT NONE
 
 
 ! * LOCAL 
-TYPE(TYPE_GFLD),INTENT(INOUT)   :: YGFL
+TYPE(TYPE_GFLD),INTENT(IN)      :: YGFL
 TYPE(TCHEM),    INTENT(IN)      :: YDCHEM
 REAL(KIND=JPHOOK)                 :: ZHOOK_HANDLE
 
@@ -70,7 +71,6 @@ REAL(KIND=JPHOOK)                 :: ZHOOK_HANDLE
 #include "bascoe_setbin.intfb.h"
 #include "bascoe_sage_init.intfb.h"
 #include "bascoe_tropopause_init.intfb.h"
-#include "bascoe_climSAD_ini.intfb.h"
 #include "bascoe_j_tables_init.intfb.h"
 
 
@@ -83,14 +83,25 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_CHEM_INI',0,ZHOOK_HANDLE)
  ! Some checking
  CALL TRACER_IDX_CHECK_BASCOE(YGFL)
  
- IF (YDCHEM%LCHEM_BASCOE_JON) THEN
-   ! Online J-rate computation
-   ! Prepare data to compute photolysis rates
-   CALL BASCOE_J_INI
- ELSE
-   ! Initialize J-lookup tables
-   CALL BASCOE_J_TABLES_INIT
- ENDIF
+  SELECT CASE (YDCHEM%KCHEM_BASCOE_J)
+    CASE(1) 
+      WRITE(NULOUT,*) ' KCHEM_BASCOE_J=1: use of LUT for photolysis ' 
+      ! Initialize J-lookup tables
+      CALL BASCOE_J_TABLES_INIT
+    CASE(2)  
+      WRITE(NULOUT,*) ' KCHEM_BASCOE_J=2: use of online photolysis on full model levels ' 
+      ! Online J-rate computation
+      CALL BASCOE_J_INI
+    CASE(3) 
+      WRITE(NULOUT,*) ' KCHEM_BASCOE_J=3: use of online photolysis on reduced set of vertical levels ' 
+      ! Online J-rate computation
+      CALL BASCOE_J_INI
+    CASE DEFAULT
+      WRITE(NULOUT,*) ' KCHEM_BASCOE_J=', YDCHEM%KCHEM_BASCOE_J, ' - invalid value'
+      CALL ABOR1('   Problem with KCHEM_BASCOE_J')
+  END SELECT
+
+
 
   ! Prepare data with lower boundary conditions
  CALL BASCOE_LBC_INI(NBC, BASCOE_BCVAL, BASCOE_BCNAME)
@@ -104,7 +115,7 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_CHEM_INI',0,ZHOOK_HANDLE)
  ! Tropopause pressure level initialization
  CALL BASCOE_TROPOPAUSE_INIT
  
- ! JD: Aerosol SAD climatology initialization
+ ! Aerosol SAD climatology initialization
  CALL BASCOE_CLIMSAD_INI
 
 IF (LHOOK) CALL DR_HOOK('BASCOE_CHEM_INI',1,ZHOOK_HANDLE)
@@ -132,7 +143,8 @@ USE BASCOE_TRACERS  , ONLY : &
  & ICFC113 ,ICFC114 ,ICFC115 ,&
  & ICCL4 ,ICLNO2 ,ICH3CCL3 ,ICH3CL ,IHCFC22 ,ICH3BR ,IHF ,IHA1301 ,&
  & IHA1211 ,ICHBR3 ,ICLOO ,IO ,IO1D ,IN ,ICLO ,ICL ,&
- & IBR ,IBRO ,IH ,IH2 ,ICO2 ,IBR2, ICH2BR2, ISTRATAER
+ & IBR ,IBRO ,IH ,IH2 ,ICO2 ,IBR2, ICH2BR2, ISTRATAER, &
+ & IOCS, ISO2, ISO3, ISO4, IH2SO4
  
    
 USE YOMLUN             , ONLY : NULOUT
@@ -144,7 +156,7 @@ IMPLICIT NONE
 ! Local parameters
 
 ! * counters
-TYPE(TYPE_GFLD),INTENT(INOUT):: YGFL
+TYPE(TYPE_GFLD),INTENT(IN) :: YGFL
 INTEGER(KIND=JPIM) :: JL
 LOGICAL            :: LLFOUND
 REAL(KIND=JPHOOK)                :: ZHOOK_HANDLE
@@ -212,6 +224,11 @@ ASSOCIATE(NCHEM=>YGFL%NCHEM, YCHEM=>YGFL%YCHEM)
        CASE ('CO2')   ; LLFOUND = (ICO2 == JL )
        CASE ('BR2')   ; LLFOUND = (IBR2 == JL )
        CASE ('CH2BR2'); LLFOUND = (ICH2BR2 == JL )
+       CASE ('OCS')   ; LLFOUND = (IOCS == JL )
+       CASE ('SO2')   ; LLFOUND = (ISO2 == JL )
+       CASE ('SO3')   ; LLFOUND = (ISO3 == JL )
+       CASE ('SO4')   ; LLFOUND = (ISO4 == JL )
+       CASE ('H2SO4') ; LLFOUND = (IH2SO4 == JL )
        CASE ('NOXA')  ; LLFOUND = .TRUE. 
        CASE ('CLXA')  ; LLFOUND = .TRUE. 
        CASE ('BRXA')  ; LLFOUND = .TRUE.

@@ -30,6 +30,7 @@ CHARACTER(LEN=16)  :: CNAME     = ''        ! ARPEGE field name
 INTEGER(KIND=JPIM) :: IGRBCODE  = -999      ! GRIB code
 LOGICAL            :: LADV      = .FALSE.   ! Field advected or not
 LOGICAL            :: LADV5     = .FALSE.   ! Field advected without wind increments
+LOGICAL            :: LWADVTRAC = .FALSE.   ! Use weight when field advected with wind increments
 LOGICAL            :: LTDIABLIN = .FALSE.   ! Diabatic tendency is interpolated by lin. int.
 LOGICAL            :: LHORTURB  = .FALSE.   ! Horizontal part affected by 3D turbulence
 INTEGER(KIND=JPIM) :: NREQIN    = 0         ! 1 if field requiered in input, 0 if not, -1 if initialised
@@ -64,6 +65,7 @@ REAL(KIND=JPRB)    :: REFVALC   = 0.0_JPRB  ! Reference value for coupling, used
 LOGICAL            :: LBIPER    = .FALSE.   ! True if field must be biperiodised inside the transforms
 ! End LAM specific attributes (Arome/Aladin)
 CHARACTER(LEN=12)  :: CSLINT    = ''        ! S.L interpolaion "type"
+INTEGER(KIND=JPIM) :: MGFL      = -99999999 ! GFL rank
 INTEGER(KIND=JPIM) :: MP        = -99999999 ! Basic field "pointer"
 INTEGER(KIND=JPIM) :: MPL       = -99999999 ! zonal derivative "pointer"
 INTEGER(KIND=JPIM) :: MPM       = -99999999 ! Meridional derivative "pointer"
@@ -80,6 +82,8 @@ INTEGER(KIND=JPIM) :: MP_SL1    = -99999999 ! Basic field "pointer" in SLBUF1
 INTEGER(KIND=JPIM) :: MP_SLX    = -99999999 ! Basic field "pointer" in SLBUF1 for CPG_PT
 INTEGER(KIND=JPIM) :: MPPT      = -99999999 ! Physics tendency "pointer"
 INTEGER(KIND=JPIM) :: MPPC      = -99999999 ! Predictor/corrector auxiliary array "pointer"
+INTEGER(KIND=JPIM) :: MPPC_PH   = -99999999 ! Predictor/corrector auxiliary array "pointer" for physics
+
 
 ! daand: INTFLEX attributes
 LOGICAL            :: LWATER                ! TRUE for water species
@@ -93,6 +97,7 @@ INTEGER(KIND=JPIM) :: NCOUPLO4              ! Coupled to CTM by OASIS4 interface
 LOGICAL            :: LASSIM                ! use as Control Variable (either monitored or assimilated)
 INTEGER(KIND=JPIM) :: IGRIBDV               ! GRIB code of deposition velocity
 INTEGER(KIND=JPIM) :: IGRIBTC               ! GRIB code of Total Column
+INTEGER(KIND=JPIM) :: IGRIBTRC              ! GRIB code of Tropospheric Total Column
 INTEGER(KIND=JPIM) :: IGRBFLXO              ! GRIB code of Surface Flux (output)
 INTEGER(KIND=JPIM) :: IGRBWDFLX             ! GRIB code of wet deposition flux (output)
 INTEGER(KIND=JPIM) :: IGRBDDFLX             ! GRIB code of dry deposition flux (output)
@@ -139,12 +144,14 @@ LOGICAL :: LDIAG     = .FALSE.  ! Field is "diagnostic" at t; e.g. cloud fractio
 LOGICAL :: LPC       = .FALSE.  ! Field in predictor/corrector time stepping GFLPC
 LOGICAL :: LADV      = .FALSE.  ! Field advected or not
 LOGICAL :: LADV5     = .FALSE.  ! Field advected without wind increments
+LOGICAL :: LWADVTRAC = .FALSE.  ! Use weight when field advected with wind increments
 LOGICAL :: LINTLIN   = .FALSE.  ! Linear interpolation for field
 LOGICAL :: LTDIABLIN = .FALSE.  ! Diabatic tendency is interpolated by linear int.
 LOGICAL :: LHORTURB  = .FALSE.  ! Horizontal part affected by 3D turbulence
 LOGICAL :: LQM       = .FALSE.  ! quasi-monotonous interpolation for field
 LOGICAL :: LQMH      = .FALSE.  ! quasi-monotonous interpolation in horizontal for field
-LOGICAL :: LQM3D     = .FALSE.  ! quasi-monotone interpolation applied directly in 3 dimensions
+LOGICAL :: LQM3D     = .FALSE.  ! Bermejo & Staniforth quasi-monotone interpolation 3d limiter
+LOGICAL :: LQM3DCONS = .FALSE.  ! like LQM3D but with vertical conservative adjustment
 LOGICAL :: LQML3D    = .FALSE.  ! quasi-monotone cubi-linear hybrid interpolation
 LOGICAL :: LVWENO    = .FALSE.  ! vertical quintic interpolation of WENO family
 REAL(KIND=JPRB) :: WENO_ALPHA = 0.0_JPRB   ! alpha parameter defining the WENO interpolation
@@ -163,6 +170,7 @@ INTEGER(KIND=JPIM)  :: NCOUPLO4              ! Coupled to CTM by OASIS4 intefrac
 LOGICAL             :: LASSIM  = .FALSE.     ! use as Control Variable (either monitored or assimilated)
 INTEGER(KIND=JPIM)  :: IGRIBDV               ! GRIB code of deposition velocity 
 INTEGER(KIND=JPIM)  :: IGRIBTC               ! GRIB code of Total Column
+INTEGER(KIND=JPIM)  :: IGRIBTRC              ! GRIB CODE for Tropospheric Total column
 INTEGER(KIND=JPIM)  :: IGRBFLXO              ! GRIB code of Surface Flux (output)
 INTEGER(KIND=JPIM)  :: IGRBWDFLX             ! GRIB code of wet deposition flux (output)
 INTEGER(KIND=JPIM)  :: IGRBDDFLX             ! GRIB code of dry deposition flux (output)
@@ -201,6 +209,7 @@ END TYPE TYPE_GFL_NAML
 ! 14-Feb-2019 P Bechtold- add turbulence diagnostics EDR Parameter
 ! 20-Feb-2019 F. Vana  - WENO quintic interpolation
 ! 11-Sep-2020 F. Vana  - SLAVEPP in TL/AD
+! 28-Mar-2024 S. Massart - Flow-dependent wind tracing
 
 TYPE TYPE_GFLD
 
@@ -229,6 +238,7 @@ INTEGER(KIND=JPIM) :: NDIMSLP     = 0  ! Diminsion of S.L. phys. GFL/GFL5 array 
 INTEGER(KIND=JPIM) :: NDIM_SPL    = 0  ! Dim. of arrays holding GFL fields (S.L.spline int.)
 INTEGER(KIND=JPIM) :: NDIMPT      = 0  ! Dimension of phy. tend. GFL array (GFLPT)
 INTEGER(KIND=JPIM) :: NDIMPC      = 0  ! Dimension of iterative scheme auxiliary array (GFLPC)
+INTEGER(KIND=JPIM) :: NWADVTRAC   = 0  ! Dimension of wind tracing weights
 
 INTEGER(KIND=JPIM) :: NGFL_EXT
 INTEGER(KIND=JPIM) :: NGFL_FORC
@@ -251,6 +261,7 @@ INTEGER(KIND=JPIM) :: NFSD
 
 LOGICAL :: LAERCHEM    = .FALSE.   ! Couple sulphur cycle between chemistry and aerosol
 LOGICAL :: LTRCMFIX    = .FALSE.   ! Activates tracer mass fixer
+LOGICAL :: LTRCMFIXTLAD= .FALSE.   ! Activates tracer mass fixer in TL/AD
 LOGICAL :: LTRCMFIX_PS = .FALSE.   ! Adjust pressure to conserve dry mass in mass fixer calculations
 LOGICAL :: LTRCMFQM    = .FALSE.   ! Ensure global conservation is fully restored after limiter is used
                                    ! For NWP tracers limiter effect is negligible and option not essential 
@@ -269,6 +280,7 @@ INTEGER(KIND=JPIM) :: NCHEM_WDFLX
 INTEGER(KIND=JPIM) :: NCHEM_DDFLX 
 INTEGER(KIND=JPIM) :: NCHEM_DV
 INTEGER(KIND=JPIM) :: NCHEM_TC
+INTEGER(KIND=JPIM) :: NCHEM_TRC ! Number of chemical species for calculation of tropo column diag
 INTEGER(KIND=JPIM) :: NCHEM_SCV
 INTEGER(KIND=JPIM) :: NEMIS2D ! Number of 2D emission fields for composition
 INTEGER(KIND=JPIM) :: NEMIS2DAUX ! Number of 2D emission auxiliary fields for composition
@@ -276,6 +288,8 @@ INTEGER(KIND=JPIM) :: NEMIS3D ! Number of 3D emission fields for composition
 INTEGER(KIND=JPIM) :: NLIMA  ! Total number of LIMA fields
 INTEGER(KIND=JPIM) :: NAERO_WVL_DIAG
 INTEGER(KIND=JPIM) :: NAERO_WVL_DIAG_TYPES
+INTEGER(KIND=JPIM) :: NCHEMSULF1
+INTEGER(KIND=JPIM) :: NCHEMHNO3
 
 !     ------------------------------------------------------------------
 !      Mass fixers
@@ -283,9 +297,6 @@ INTEGER(KIND=JPIM) :: NAERO_WVL_DIAG_TYPES
 INTEGER(KIND=JPIM) :: NNEGAFIX     ! Num of fields to apply -ve fixer
 INTEGER(KIND=JPIM) :: NOPTNEGFIX   ! 1: simple negative fixer (reset to 0)
                                    ! 2: reset to local minimum
-
-LOGICAL :: LQM3DCONS    = .FALSE.  ! Bermejo & Staniforth quasi-monotone limiter with improved
-                                   ! conservation option. When true, applied to all GFL s.t. LQM3D=true
 LOGICAL :: LADVNEGFIX   = .FALSE.  ! Activates negative fixer for advection
 LOGICAL :: LTRCMFBC     = .FALSE.  ! Activate Bermejo & Conde mass fixer if true
 LOGICAL :: LTRCMFPR     = .FALSE.  ! Activate Priestley mass fixer if true
@@ -339,6 +350,9 @@ TYPE(TYPE_GFL_COMP),POINTER  :: YEFB3       => NULL() ! Third variable EFB schem
 TYPE(TYPE_GFL_COMP),POINTER  :: YA          => NULL() ! Cloud fraction
 TYPE(TYPE_GFL_COMP),POINTER  :: YO3         => NULL() ! Ozone
 TYPE(TYPE_GFL_COMP),POINTER  :: YSRC        => NULL() ! Second-order flux for AROME s'rc'/2Sigma_s2 multiplied by Lambda_3
+TYPE(TYPE_GFL_COMP),POINTER  :: YLMF        => NULL() ! QL from mass flux
+TYPE(TYPE_GFL_COMP),POINTER  :: YIMF        => NULL() ! QI from mass flux
+TYPE(TYPE_GFL_COMP),POINTER  :: YAMF        => NULL() ! CF from mass flux
 TYPE(TYPE_GFL_COMP),POINTER  :: YMXL        => NULL() ! Prognostic mixing length
 TYPE(TYPE_GFL_COMP),POINTER  :: YSHTUR      => NULL() ! Shear source term for turbulence.
 TYPE(TYPE_GFL_COMP),POINTER  :: YFQTUR      => NULL() ! Flux form source term for turbulence -moisture.
@@ -416,6 +430,9 @@ TYPE(TYPE_GFL_NAML)  :: YO3_NL                ! Ozone
 TYPE(TYPE_GFL_NAML)  :: YSRC_NL               ! Second-order flux for AROME
                                               ! s'rc'/2Sigma_s2
                                               ! multiplied by Lambda_3
+TYPE(TYPE_GFL_NAML)  :: YAMF_NL               ! Cloud fraction from mass flux
+TYPE(TYPE_GFL_NAML)  :: YLMF_NL               ! Cloud from mass flux
+TYPE(TYPE_GFL_NAML)  :: YIMF_NL               ! ice from mass flux
 TYPE(TYPE_GFL_NAML)  :: YMXL_NL               ! Prognostic mixing length
 TYPE(TYPE_GFL_NAML)  :: YSHTUR_NL             ! Shear source term for turbulence.
 TYPE(TYPE_GFL_NAML)  :: YFQTUR_NL             ! Flux form source term for turbulence -moisture.

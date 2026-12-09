@@ -59,7 +59,7 @@ C
 
 C
       RETURN
-      END
+      END SUBROUTINE GETDOM
 
 
 

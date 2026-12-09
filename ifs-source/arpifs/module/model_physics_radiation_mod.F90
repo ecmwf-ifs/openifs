@@ -28,6 +28,7 @@ MODULE MODEL_PHYSICS_RADIATION_MOD
   USE EINT_MOD       , ONLY : SL_STRUCT
   USE PARKIND1       , ONLY : JPRB
   USE YOMHOOK        , ONLY : LHOOK, DR_HOOK, JPHOOK
+  USE YOMASTRO       , ONLY : TASTRO
   IMPLICIT NONE
 
   TYPE MODEL_PHYSICS_RADIATION_TYPE
@@ -54,6 +55,7 @@ MODULE MODEL_PHYSICS_RADIATION_MOD
   TYPE(SL_STRUCT)             :: YRRI
 ! YRRO : radiation grid to model grid
   TYPE(SL_STRUCT)             :: YRRO
+  TYPE(TASTRO)                :: YRASTRO    !! Astronomical quantities (needed in solar eclipse computations).
 
     CONTAINS
 

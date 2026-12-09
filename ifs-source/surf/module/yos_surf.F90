@@ -1,3 +1,11 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+
 MODULE YOS_SURF
  
 USE YOS_AGS     , ONLY : TAGS
@@ -14,18 +22,11 @@ USE YOS_RDI     , ONLY : TRDI
 USE YOS_SOIL    , ONLY : TSOIL
 USE YOS_SW      , ONLY : TSW
 USE YOS_VEG     , ONLY : TVEG
+USE YOS_BVOC    , ONLY : TBVOC
 USE YOS_URB     , ONLY : TURB
 
 USE ISO_C_BINDING
 USE ABORT_SURF_MOD
-
-! (C) Copyright 2005- ECMWF.
-!
-! This software is licensed under the terms of the Apache Licence Version 2.0
-! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-! In applying this licence, ECMWF does not waive the privileges and immunities
-! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
 
 IMPLICIT NONE
 
@@ -48,6 +49,7 @@ TYPE, PUBLIC :: TSURF
   TYPE(TSOIL)     :: YSOIL
   TYPE(TSW)       :: YSW
   TYPE(TVEG)      :: YVEG
+  TYPE(TBVOC)     :: YBVOC
   TYPE(TURB)      :: YURB
 END TYPE TSURF
 

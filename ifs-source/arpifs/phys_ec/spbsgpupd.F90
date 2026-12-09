@@ -244,8 +244,8 @@ ASSOCIATE(NSMAX=>YDDIM%NSMAX, &
 !       estimate convective dissipation rate
 !     -----------------------------------------------------------------
       IF (NSTOCHOPT==1) THEN
-        ZALPHAINVDEEP2=1./ALPHA_DEEP_CONV**2 
-        ZALPHAINVSHAL2=1./ALPHA_SHAL_CONV**2
+        ZALPHAINVDEEP2=1._JPRB/ALPHA_DEEP_CONV**2 
+        ZALPHAINVSHAL2=1._JPRB/ALPHA_SHAL_CONV**2
         DO JK=1,KLEV
           DO JL=KIDIA,KFDIA
             ZRHO= PAPRSF(JL,JK)/(RD*PT(JL,JK))

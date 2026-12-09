@@ -65,7 +65,7 @@ IMPLICIT NONE
 TYPE(GEOMETRY), INTENT(IN)   :: YDGEOMETRY
 TYPE(TDYNA)   , INTENT(IN)   :: YDDYNA
 TYPE(TCHEM)    ,INTENT(INOUT):: YDCHEM
-TYPE(TRIP)     ,INTENT(INOUT):: YDRIP
+TYPE(TRIP)     ,INTENT(IN)   :: YDRIP
 
 ! The unformatted READs filling these are of a double-precision data file
 REAL(KIND=JPRD),ALLOCATABLE :: ZFLD1(:,:), ZFLD2(:,:)

@@ -84,7 +84,7 @@
 !
 ! ZCVM0(KLON,NCHEM)           : initial volume ratios OF TRACERS           (molec/cm3)
 ! ZCVM1(KLON,NCHEM)           :         volume ratios OF TRACERS ; corrected for NOx  (molec/cm3)
-! ZCVM (KLON,NCHEM+3)         : final   volume ratios OF TRACERS           (molec/cm3)
+! ZCVM (KLON,NCHEM)           : final   volume ratios OF TRACERS           (molec/cm3)
 ! ZRJ(KLON,NPHOTO)            : photolysis reaction rates
 ! ZRR(KLON,NREAC)             : reaction rates
 ! ZCC (KPROMA,KFLEV)          : OVERHEAD CLOUD COVER 
@@ -99,6 +99,7 @@
 
 ! ZCR2(KLON,NPHOTO)           : accumulators for budget calculations: photolysis
 ! ZCR3(KLON,NREAC)            : accumulators for budget calculations: gas phase chemistry
+! ZCR4(KLON,NREAC_HET)        : accumulators for budget calculations: heterogeneous chemistry
 !
 !     AUTHOR.
 !     -------
@@ -129,11 +130,12 @@ USE YOMRIP0,    ONLY : NINDAT
 ! NCHEM : number of chemical species
 ! YCHEM : Data structure with Chemistry meta data 
 USE TM5_TRACERS, ONLY : IO3, ICH4, IHNO3, &
- & IACID, IAIR, IH2O, IO3S, INO, INO2, IPSC, &
+ & IH2O2, IHCOOH,IMCOOH, &
+ & IO3S, INO, INO2, IPSC, &
  & INO3_A, ISO4, INH3 , INH4, IMSA, IHO2, IOH, ICO, &
  & ISOG1,ISOG2A,ISOG2B, ISO2, IVSO2
-USE TM5_CHEM_MODULE, ONLY: NREAC, NBUD_EXTRA, NSOA_BUDG, KCOOH, KHO2L, KHO2_AER, &
- & XMH2O, NCHEM2GHG
+USE TM5_CHEM_MODULE, ONLY: NREAC, NREAC_HET, NBUD_EXTRA, NSOA_BUDG, & 
+ & KCOOH, NCHEM2GHG
 USE TM5_PHOTOLYSIS , ONLY : NPHOTO,NBANDS_TROP,NGRID, JNO2
 
 ! TM5 chemistry ...
@@ -153,7 +155,7 @@ IMPLICIT NONE
 
 TYPE(TVAB)        ,INTENT(IN) :: YDVAB
 TYPE(TDIMV)       ,INTENT(IN) :: YDDIMV
-TYPE(MODEL)       ,INTENT(INOUT):: YDMODEL
+TYPE(MODEL)       ,INTENT(IN) :: YDMODEL
 INTEGER(KIND=JPIM),INTENT(IN) :: KSTEP, KIDIA , KFDIA , KLON , KLEV, KVCLIS, KAERO
 REAL(KIND=JPRB)   ,INTENT(IN) :: PTSTEP
 REAL(KIND=JPRB)   ,INTENT(IN) :: PDELP(KLON,KLEV)
@@ -218,9 +220,9 @@ INTEGER(KIND=JPIM) :: ISSO4, ISNH4, ISNO3
 INTEGER(KIND=JPIM) :: ISSOA1,ISSOA2
 
 ! * chemical data 
-REAL(KIND=JPRB) , DIMENSION(KLON,YDMODEL%YRML_GCONF%YGFL%NCHEM+3)   :: ZCVM
+REAL(KIND=JPRB) , DIMENSION(KLON,YDMODEL%YRML_GCONF%YGFL%NCHEM)     :: ZCVM
 REAL(KIND=JPRB) , DIMENSION(KLON,YDMODEL%YRML_GCONF%YGFL%NCHEM)     :: ZCVM0, ZCVM1 
-REAL(KIND=JPRB) , DIMENSION(KLON)           :: ZAIRDM
+REAL(KIND=JPRB) , DIMENSION(KLON)           :: ZAIRDM, ZDENS
 
 !REAL(KIND=JPRB)     :: ZHGT(KLON)       ! geopotential layer bottom  
 
@@ -241,6 +243,7 @@ REAL(KIND=JPRB) , DIMENSION(KLON,KLEV)   ::   ZSAD_AER, ZSAD_CLD, ZSAD_ICE
 REAL(KIND=JPRB) , DIMENSION(KLON,NREAC)       :: ZRR 
 REAL(KIND=JPRB) , DIMENSION(KLON,KLEV,NPHOTO) :: ZRJ 
 REAL(KIND=JPRB) , DIMENSION(KLON,NPHOTO)      :: ZRJ_IN 
+REAL(KIND=JPRB) , DIMENSION(KLON,NREAC_HET)   :: ZRR_HET 
 
 !* Saturation pressure for water vapour
 REAL(KIND=JPRB) , DIMENSION(KLON,KLEV) :: ZQSAT, ZRHCL
@@ -249,8 +252,9 @@ REAL(KIND=JPRB) , DIMENSION(KLON,KLEV) :: ZQSAT, ZRHCL
 REAL(KIND=JPRB)                          :: ZCEN_O3
 
 ! * budget accumulators
-REAL(KIND=JPRB) , DIMENSION(KLON,NPHOTO) :: ZCR2 
-REAL(KIND=JPRB) , DIMENSION(KLON,NREAC)  :: ZCR3 
+REAL(KIND=JPRB) , DIMENSION(KLON,NPHOTO)   :: ZCR2 
+REAL(KIND=JPRB) , DIMENSION(KLON,NREAC)    :: ZCR3 
+REAL(KIND=JPRB) , DIMENSION(KLON,NREAC_HET):: ZCR4 
 
 ! * EQSAM input / output parameters
 REAL(KIND=JPRB)                          :: ZRH,ZCCS !,ZTR,ZWV,ZRRH
@@ -284,10 +288,11 @@ INTEGER(KIND=JPIM)                        :: IERR, IFLAG
 
 INTEGER(KIND=JPIM), DIMENSION(3)          :: JAER_TRACER
 INTEGER(KIND=JPIM), DIMENSION(2)          :: JRATE_TRACER
+INTEGER(KIND=JPIM), DIMENSION(11)         :: JWETCHEM_TRACER
 
 
 REAL(KIND=JPRB)                           :: ZTAU_NUDGE
-REAL(KIND=JPRB)                           :: ZRGI, ZDELP, ZT0NO, ZT0NO2, ZCONC_HO2 
+REAL(KIND=JPRB)                           :: ZRGI, ZDELP 
 ! Switch for selection of aerosol parameterization for photolysis
 INTEGER(KIND=JPIM), PARAMETER             :: ITAU_MACC=0
 ! Switch for selection of HNO3 BC parameterization. 1=updated
@@ -319,6 +324,7 @@ REAL(KIND=JPRB)                           :: ZVSO2, ZRAT_VSO2, ZDELTA_SO2
 ! #include "tm5_do_ebi_tc02b.intfb.h"
 #include "tm5_eqsam.intfb.h"
 #include "tm5_glomap_aerosol.intfb.h"
+#include "tm5_hetchem.intfb.h"
 #include "tm5_ibud.intfb.h"
 #include "tm5_macc_aerosol.intfb.h"
 #include "tm5_o3s.intfb.h"
@@ -367,8 +373,8 @@ ASSOCIATE(NACTAERO=>YGFL%NACTAERO, NCHEM=>YGFL%NCHEM, NCHEM_DV=>YGFL%NCHEM_DV, &
 ! ----------------------------------------------------------------------
 !VH RTOLS = RTOLS_G
 
-RTOL(1:NVAR) = 0.5 * RTOLS_G
-ATOL(1:NVAR) = 10.  !  was 1.e-16*cfactor before v3s04 or v3d06
+RTOL(1:NVAR) = 0.5_JPRB * RTOLS_G
+ATOL(1:NVAR) = 10._JPRB  !  was 1.e-16*cfactor before v3s04 or v3d06
 
 ICNTRL(:) = 0_JPIM
 ICNTRL(1) = IAUTONOM
@@ -395,6 +401,17 @@ JAER_TRACER(3)=INO3_A
 JRATE_TRACER(1)=IO3
 JRATE_TRACER(2)=IHO2
 
+JWETCHEM_TRACER(1)=IO3
+JWETCHEM_TRACER(2)=IH2O2
+JWETCHEM_TRACER(3)=IHNO3
+JWETCHEM_TRACER(4)=ISO2
+JWETCHEM_TRACER(5)=IMSA
+JWETCHEM_TRACER(6)=ISO4
+JWETCHEM_TRACER(7)=INH3
+JWETCHEM_TRACER(8)=INH4
+JWETCHEM_TRACER(9)=INO3_A
+JWETCHEM_TRACER(10)=IHCOOH
+JWETCHEM_TRACER(11)=IMCOOH
 
 IF (LAERSOA .AND. LAERSOA_COUPLED) THEN
 
@@ -595,25 +612,29 @@ DO JK=ILEVMIN,KLEV
      ZRJ_IN(KIDIA:KFDIA,JT)=ZRJ(KIDIA:KFDIA,JK,JT)
    ENDDO
 
-    ZRR(KIDIA:KFDIA,:) = 0.0_JPRB ! 97-100 are not assigned TM5_CALRATES
+   ZRR(KIDIA:KFDIA,:) = 0.0_JPRB 
+   ZRR_HET(KIDIA:KFDIA,:) = 0.0_JPRB 
 
-   CALL TM5_CALRATES(YDCHEM,YDCOMPO,YDEAERSNK,YDEAERSRC,YDEAERATM,YGFL, &
-     & KIDIA, KFDIA, KLON, JK, KLEV, JRATE_TRACER, KAERO, NMODES, PTP, PRSF1 ,&
-     & PQP,PAP, PIP,PLP, ZRJ_IN, ZCLOUD_REFF, PCEN(:,JK,IO3), PCEN(:,JK,IHO2),&
-     & PCEN(:,JK,INH4),PCEN(:,JK,INO3_A), PCEN(:,JK,ISO4),PWETDIAM,&
-     & PWETVOL,PND, &
-     & PAEROP,ZSAD_AER,ZSAD_CLD, ZSAD_ICE,&
+   CALL TM5_CALRATES(YDCHEM,YDCOMPO,YGFL,KIDIA, KFDIA, KLON, JK, KLEV, &
+     & PTP, PRSF1 ,&
+     & PQP,ZRJ_IN, PCEN(:,JK,IO3), &
      & ZRR)     
+
+
+   CALL TM5_HETCHEM(YDCHEM,YDCOMPO,YDEAERSNK,YDEAERSRC,YDEAERATM,YGFL, &
+     & KIDIA, KFDIA, KLON, JK, KLEV, KAERO, NMODES, PTP, PRSF1 ,&
+     & PQP,PAP, PIP,PLP, ZCLOUD_REFF, PCEN(:,JK,IHO2),&
+     & PCEN(:,JK,INH4),PCEN(:,JK,INO3_A), PCEN(:,JK,ISO4),PWETDIAM,PWETVOL,PND, &
+     & PAEROP,ZSAD_AER,ZSAD_CLD, ZSAD_ICE,&
+     & ZRR_HET)
+
 
 !2.3 convert concentrations (mass mixing ratios) to #/cm3
    DO JL=KIDIA,KFDIA
 !*   ZAIRD(JL) = 7.24291e24_JPR * PRSF1(JL,JK)/PTP(JL,JK) * 1e-3_JPRB * 1.0e-6_JPRB * 10.0_JPRB
 !*   multiply with RMD (dry air molar mass) for efficiency  
      ZAIRDM(JL) = (7.24291E16_JPRB * PRSF1(JL,JK) / PTP(JL,JK)) * RMD
-!*   fill some extra fields, required for budget calculations:
-     ZCVM(JL,IAIR) = ZAIRDM(JL) / RMD
-     ZCVM(JL,IH2O) = PQP(JL,JK)*ZAIRDM(JL)/XMH2O
-     ZCVM(JL,IACID) = 0._JPRB
+     ZDENS(JL) = ZAIRDM(JL) / RMD
 
      DO JT=1,NCHEM
 !*       assure positivity for initial concentrations
@@ -634,7 +655,7 @@ DO JK=ILEVMIN,KLEV
 !*       use aerosol scheme NH4 for WETCHEM and hetchem.
       ISNH4 = SUM(NTYPAER(1:6)) + 1
       ZCVM0(JL,INH4) = MAX(PAEROP(JL,JK,ISNH4) / YCHEM(INH4)%RMOLMASS * ZAIRDM(JL), 0._JPRB)
-     END IF
+     ENDIF
 
 !*       PSC is not part of chemistry 
      ZCVM0(JL,IPSC) = 0.0_JPRB  
@@ -678,6 +699,7 @@ DO JK=ILEVMIN,KLEV
    IF (LCHEM_DIAC) THEN
       ZCR2(KIDIA:KFDIA,:) = 0._JPRB
       ZCR3(KIDIA:KFDIA,:) = 0._JPRB
+      ZCR4(KIDIA:KFDIA,:) = 0._JPRB
    ENDIF
 
 !2.6 Initialize NOy components - should not be used!!!
@@ -696,9 +718,17 @@ IF ( KCHEM_SOLVE == 1_JPIM) THEN
 !3.1  wet sulphur/ammonia chemistry
       ZHPLUS(:)=0._JPRB
       ZHPLUSR(:)=0._JPRB
-      CALL TM5_WETCHEM(YDCOMPO,YGFL,KIDIA,KFDIA,KLON,ZDT_EBI,PTP(:,JK),PAP(:,JK),PPRCOV(:,JK),PRSF1(:,JK),&
+      CALL TM5_WETCHEM(YDCOMPO,YGFL,JWETCHEM_TRACER,KIDIA,KFDIA,KLON,ZDT_EBI,PTP(:,JK),PAP(:,JK),PPRCOV(:,JK),PRSF1(:,JK),&
                & PLP(:,JK), PFLXR(:,JK), PFLXS(:,JK), PFLXRC(:,JK), PFLXSC(:,JK), ZDZ(:), &
-               & PCLOUDPH(:,JK),PRAINPH(:,JK),ZCVM1,ZHPLUS,ZHPLUSR,ZCVM)
+               & PCLOUDPH(:,JK),PRAINPH(:,JK),ZHPLUS,ZHPLUSR,ZCVM(:,1:NCHEM))
+      ! Update ZCVM1 intermediate array with TM5-wetchem output 
+      ZCVM1(KIDIA:KFDIA,INH3)=ZCVM(KIDIA:KFDIA,INH3)
+      ZCVM1(KIDIA:KFDIA,INH4)=ZCVM(KIDIA:KFDIA,INH4)
+      ZCVM1(KIDIA:KFDIA,IO3) =ZCVM(KIDIA:KFDIA,IO3)
+      ZCVM1(KIDIA:KFDIA,ISO2)=ZCVM(KIDIA:KFDIA,ISO2)
+      ZCVM1(KIDIA:KFDIA,ISO4)=ZCVM(KIDIA:KFDIA,ISO4)
+      ZCVM1(KIDIA:KFDIA,IH2O2)=ZCVM(KIDIA:KFDIA,IH2O2)
+
 
 
       IMAXIT=8_JPIM ! maximum EBI iterations
@@ -707,7 +737,7 @@ IF ( KCHEM_SOLVE == 1_JPIM) THEN
 !3.2  Call 'euler backward integration' - solver for individual levels
       ! Tropospheric Chemistry version 'tc02a':
       ! Standard chemistry
-      CALL TM5_DO_EBI(YGFL,KIDIA,KFDIA,KLON,IMAXIT,ZDT_EBI,ZRR,ZRJ_IN,ZCVM1,ZCVM,ZVD,PRSF1(:,JK))
+      CALL TM5_DO_EBI(YGFL,KIDIA,KFDIA,KLON,IMAXIT,ZDT_EBI,ZRR,ZRR_HET,ZRJ_IN,ZCVM1,ZCVM,ZVD,PRSF1(:,JK))
 
 !      ZCVM(KIDIA:KFDIA,1:NREAC) =ZCVM1(KIDIA:KFDIA,1:NREAC)
 
@@ -717,7 +747,7 @@ IF ( KCHEM_SOLVE == 1_JPIM) THEN
 
       IF (LCHEM_DIAC) THEN
 !3.4     increase budget accumulators ZCR2 and ZCR3 (photolysis / gas-phase chem)
-         CALL TM5_IBUD(YGFL,KIDIA,KFDIA,KLON,ZRR,ZRJ_IN,ZCVM,ZCR2,ZCR3)
+         CALL TM5_IBUD(YGFL,KIDIA,KFDIA,KLON,ZRR,ZRR_HET, ZRJ_IN,ZCVM,ZCR2,ZCR3, ZCR4)
       ENDIF
 
 !3.5 Update initial concentrations in solver
@@ -760,9 +790,9 @@ ELSEIF( KCHEM_SOLVE == 2_JPIM) THEN
       ZDZ(KIDIA:KFDIA)=PDELP(KIDIA:KFDIA,JK)/(ZRHO(KIDIA:KFDIA)*RG)
       ZHPLUS(:)=0._JPRB
       ZHPLUSR(:)=0._JPRB
-      CALL TM5_WETCHEM(YDCOMPO,YGFL,KIDIA,KFDIA,KLON,PTSTEP,PTP(:,JK),PAP(:,JK),PPRCOV(:,JK),PRSF1(:,JK), &
+      CALL TM5_WETCHEM(YDCOMPO,YGFL,JWETCHEM_TRACER,KIDIA,KFDIA,KLON,PTSTEP,PTP(:,JK),PAP(:,JK),PPRCOV(:,JK),PRSF1(:,JK), &
                 & PLP(:,JK), PFLXR(:,JK), PFLXS(:,JK), PFLXRC(:,JK), PFLXSC(:,JK), ZDZ(:), &
-                & PCLOUDPH(:,JK),PRAINPH(:,JK),ZCVM1,ZHPLUS,ZHPLUSR,ZCVM)
+                & PCLOUDPH(:,JK),PRAINPH(:,JK),ZHPLUS,ZHPLUSR,ZCVM(:,1:NCHEM))
 
 
 !3.2  Call selected kpp solver 
@@ -777,7 +807,7 @@ DO JL=KIDIA,KFDIA
 
           ! Near surface reduce initial time step near surface (at least lowest 2 levels)
           IF ( PRSF1(JL,JK)> 80000_JPRB .OR. JK > KLEV-6 ) THEN
-            ZCNTRL_P(3)=ZCNTRL_P(3)/4.
+            ZCNTRL_P(3)=ZCNTRL_P(3)/4._JPRB
           ENDIF
 
           ! Special fix for HO2+HO2 -> H2O2 reactions.
@@ -786,18 +816,20 @@ DO JL=KIDIA,KFDIA
           ! Now scale kho2_aer and kho2_liq with HO2 concentrations, 
           ! to account for it as a self-reaction in KPP solver
           ! To ensure a reasonably small reaction rate assume a minimum HO2 concentration 
-          ZCONC_HO2 = MAX(ZCVM(JL,IHO2), 1E5_JPRB)
-          ZRR(JL,KHO2L)   =ZRR(JL,KHO2L)    / ZCONC_HO2
-          ZRR(JL,KHO2_AER)=ZRR(JL,KHO2_AER) / ZCONC_HO2
+
+          ! Update VH; 5 July 2023 with het-chem code change: this scaling is no longer required!
+          ! ZCONC_HO2 = MAX(ZCVM(JL,IHO2), 1E5_JPRB)
+          ! ZRR(JL,KHO2L)   =ZRR(JL,KHO2L)    / ZCONC_HO2
+          ! ZRR(JL,KHO2_AER)=ZRR(JL,KHO2_AER) / ZCONC_HO2
   
           ! Update kpp rates... (Assume dry deposition is done outside chemistry!!!
-          CALL TM5_KPP_RATES(ZRR(JL,1:NREAC),ZRJ_IN(JL,1:NPHOTO),ZRCONST)
+          CALL TM5_KPP_RATES(ZRR(JL,1:NREAC),ZRR_HET(JL,1:NREAC_HET),ZRJ_IN(JL,1:NPHOTO),ZRCONST)
                
           ! Initialize concentrations to KPP (merge with prepare_kpp_conc)
           CALL TM5_V0_KPP_INITIALIZE(YGFL,ZCVM(JL,1:NCHEM),ZVAR(1:NVAR),LAERSOA_COUPLED)
 
           ! Call kpp integrator...
-          CALL TM5_KPP_INTEGRATOR(0._JPRB, PTSTEP, ICNTRL,ZCNTRL_P, ISTATUS,ZSTATE,IERR,ZVAR,ZRCONST,ZCVM(JL,iair) )
+          CALL TM5_KPP_INTEGRATOR(0._JPRB, PTSTEP, ICNTRL,ZCNTRL_P, ISTATUS,ZSTATE,IERR,ZVAR,ZRCONST,ZDENS(JL) )
 
           ! update new preferred time step...
           ! ZHSAVE_KPP(JL,JLEV) = ZSTATE(Nhnew)
@@ -811,8 +843,8 @@ DO JL=KIDIA,KFDIA
           ELSEIF( IERR==-9) THEN
             write(NULERR,'(a)') '     ZVAR below are out of range:'
             DO JT= 1, NVAR
-               IF( ZVAR(JT)/ZCVM(JL,iair) > VMR_BAD_LARGE) THEN
-                 WRITE(NULERR,'(a,2(i5),a,es12.5)') '  vmr-idx ',JT,JK, ' ; reached value: ', ZVAR(JT)/ZCVM(JL,iair)
+               IF( ZVAR(JT)/ZDENS(JL) > VMR_BAD_LARGE) THEN
+                 WRITE(NULERR,'(a,2(i5),a,es12.5)') '  vmr-idx ',JT,JK, ' ; reached value: ', ZVAR(JT)/ZDENS(JL)
                ENDIF
             ENDDO
             WRITE(NULERR,*) '  -> chem integrator skipped'
@@ -826,8 +858,8 @@ DO JL=KIDIA,KFDIA
         ENDDO
 
         IF (LCHEM_DIAC) THEN
-!3.4           increase budget accumulators ZCR2 and ZCR3 (photolysis / gas-phase chem)
-           CALL TM5_IBUD(YGFL, KIDIA, KFDIA, KLON, ZRR, ZRJ_IN, ZCVM, ZCR2, ZCR3 )
+!3.4           increase budget accumulators ZCR2, ZCR3, ZCR4 (photolysis / gas-phase / het. chem)
+           CALL TM5_IBUD(YGFL, KIDIA, KFDIA, KLON, ZRR, ZRR_HET, ZRJ_IN, ZCVM, ZCR2, ZCR3, ZCR4 )
         ENDIF
 
 !3.5 Update initial concentrations in solver
@@ -873,7 +905,7 @@ DO JL=KIDIA,KFDIA
 
 !3.7 add budgets for this timestep
    IF (LCHEM_DIAC) THEN
-      CALL TM5_RBUD(YGFL,KIDIA,KFDIA,KLON,KLEV,JK,IOH,ITEREBI,ZAIRDM,ZCR2,ZCR3,PBUDJ,PBUDR,PBUDX)
+      CALL TM5_RBUD(YGFL,KIDIA,KFDIA,KLON,KLEV,JK,IOH,ITEREBI,ZAIRDM,ZCR2,ZCR3,ZCR4,PBUDJ,PBUDR,PBUDX)
    ENDIF
 
 !4.0 Eqsam solver for aerosol- gas phase interaction 
@@ -888,7 +920,7 @@ DO JL=KIDIA,KFDIA
        ZRH = MAX(0.01_JPRB,MIN(ZRHCL(JL,JK),0.99_JPRB))
        ! scale relative humidity to cloudfree part
        ! assuming 100% rh in the cloudy part, but never smaller than 0.75!
-       IF (ZRH > 0.90) THEN 
+       IF (ZRH > 0.90_JPRB) THEN 
          ZCCS = PAP(JL,JK)
          IF((1._JPRB - ZCCS) > TINY(ZCCS)) ZRH = MAX(0.75_JPRB, (ZRH-ZCCS)/(1._JPRB - ZCCS)) 
        ENDIF
@@ -897,10 +929,10 @@ DO JL=KIDIA,KFDIA
        ZNO3 = (ZCVM(JL,INO3_A) + ZCVM(JL,IHNO3))/6.02E23_JPRB * 1E6_JPRB ! molec/cm3 -> mol/m3
        ZSO4 = ZCVM(JL,ISO4)/6.02E23_JPRB*1E6_JPRB ! molec/cm3 -> mol/m3 . SO4 is ony used in input
        CALL TM5_EQSAM(PTP(JL,JK),ZRH,ZNH,ZNO3,ZSO4,ZYEQ)
-       ZCVM(JL,IHNO3) = ZYEQ(1)*6.02E23*1E-6 !  mol/m3 -> molec/cm3 
-       ZCVM(JL,INH3)  = ZYEQ(2)*6.02E23*1E-6
-       ZCVM(JL,INH4)  = ZYEQ(3)*6.02E23*1E-6
-       ZCVM(JL,INO3_A)= ZYEQ(4)*6.02E23*1E-6
+       ZCVM(JL,IHNO3) = ZYEQ(1)*6.02E23_JPRB*1E-6_JPRB !  mol/m3 -> molec/cm3 
+       ZCVM(JL,INH3)  = ZYEQ(2)*6.02E23_JPRB*1E-6_JPRB
+       ZCVM(JL,INH4)  = ZYEQ(3)*6.02E23_JPRB*1E-6_JPRB
+       ZCVM(JL,INO3_A)= ZYEQ(4)*6.02E23_JPRB*1E-6_JPRB
      ENDDO
    ENDIF
 
@@ -968,7 +1000,7 @@ DO JL=KIDIA,KFDIA
        ELSE ! JK > ILEVMIN_GAS(JL)
 
         !Five-day lifetime in stratosphere, (representing photolysis) to prevent build-up..
-        ZTSCALI =  1./(1._JPRB+2.315E-6_JPRB*PTSTEP)
+        ZTSCALI =  1._JPRB/(1._JPRB+2.315E-6_JPRB*PTSTEP)
         DO JT=1,INSOG
            ZCVM(JL,JSOG_TRACER(JT)) =  ZCVM(JL,JSOG_TRACER(JT)) *ZTSCALI
         ENDDO
@@ -1216,7 +1248,7 @@ DO JL=KIDIA,KFDIA
 ENDDO
 IF (IMODE_HNO3BC > 0) THEN
   !* additional constraints at 50  and 100 hpa, with 1-day nudging time step
-  ZTAU_NUDGE=86400.
+  ZTAU_NUDGE=86400._JPRB
   DO JL=KIDIA,KFDIA
     PTENC1(JL,JLEVBC(JL,2),IHNO3) = ((1._JPRB - EXP(-PTSTEP / (ZTAU_NUDGE)))*ZTENBC(JL,2))  / PTSTEP
     POUT(JL,3,1)=POUT(JL,3,1)+PTSTEP * PTENC1(JL,JLEVBC(JL,2),IHNO3)*PDELP(JL,JLEVBC(JL,2)) / RG 
@@ -1229,7 +1261,7 @@ IF (IMODE_HNO3BC > 0) THEN
 
   !* final constraint on NO and NO2 at altitudes above 1 hPa adopting a 10-day nudging time step
   !* on top of existing diurnal cycle.
-  ZTAU_NUDGE=864000.
+  ZTAU_NUDGE=864000._JPRB
   DO JL=KIDIA,KFDIA
     DO JK = 1,JLEVBC(JL,4) 
       PTENC1(JL,JK,INO2) = PTENC1(JL,JK,INO2) - PCEN(JL,JK,INO2) * (1._JPRB - EXP(-PTSTEP / (ZTAU_NUDGE))) / PTSTEP

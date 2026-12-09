@@ -145,6 +145,34 @@ SAVE
 !
   REAL(KIND=JPRB), DIMENSION(0:NABSLAYER,NABSPEC) :: DENS, HDENS
 
+! number of levels of the vertical grid for vertical interpolation:
+INTEGER(KIND=JPIM), PARAMETER  :: NLEV_JVINTERP = 23 
+
+! vertical grid for interpolation of the J online
+REAL(KIND=JPRB), PARAMETER, DIMENSION(1:NLEV_JVINTERP) :: LEV_JINTERP = (/ &
+  &     1.08801402E-02,     &
+  &     1.92664974E-02,     &
+  &     3.41170163E-02,     &
+  &     6.04142403E-02,     &
+  &     1.06981232E-01,     &
+  &     1.89441825E-01,     &
+  &     3.35462628E-01,     &
+  &     5.94035528E-01,     &
+  &     1.05191511E+00,     &
+  &     1.86272598E+00,     & ! 10
+  &     3.29850576E+00,     &
+  &     5.84097734E+00,     &
+  &     1.03431732E+01,     &
+  &     1.43294061E+01,     &
+  &     1.83156389E+01,     &
+  &     2.53744399E+01,     &
+  &     3.24332409E+01,     &
+  &     4.49329301E+01,     &
+  &     7.331716105E+01,    &
+  &     1.01701392E+02,     & ! 20
+  &     1.80092312E+02,     &
+  &     3.18906557E+02,     &
+  &     5.64718122E+02 /)
 
 
 END MODULE BASCOE_J_EXT_MODULE

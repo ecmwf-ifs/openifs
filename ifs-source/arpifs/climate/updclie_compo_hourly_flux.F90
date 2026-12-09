@@ -1,0 +1,674 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+SUBROUTINE UPDCLIE_COMPO_HOURLY_FLUX(YDGEOMETRY,YDDYNA,YDSURF,YDCOMPO,YDMCC,YDERAD,YDML_GCONF,PTSTEP)
+
+!**** *UPDCLIE_COMPO_HOURLY_FLUX*
+
+!     PURPOSE.
+!     --------
+
+!     Updates the iemission and dry depostion fields for composition every 24 h  
+!     (ECMWF version, distributed or shared memory)
+
+!**   INTERFACE.
+!     ----------
+
+!     CALL UPDCLIE_COMPO_HOURLY_FLUX(...)
+
+!        Explicit arguments :
+!        --------------------
+!        PTSTEP: TIME STEP
+
+!     METHOD.
+!     -------
+
+!     Reads the time-varying fields ifor composition (chem and aerosol) 
+!     only).  No time interpolation, the most recent fields are used.
+
+!     EXTERNALS.
+!     ----------
+
+!     UPDCAL
+
+!     AUTHORS.
+!     --------
+!       J Flemming (ECMWF) Nov 2013.  (based on routine UPDCLI)
+
+!     MODIFICATIONS.
+!     --------------
+!     ------------------------------------------------------------------
+
+USE MODEL_GENERAL_CONF_MOD , ONLY : MODEL_GENERAL_CONF_TYPE
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE SURFACE_FIELDS_MIX , ONLY : TSURF
+USE PARKIND1 , ONLY : JPIM, JPRB, JPRD, JPIB
+USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOERAD   , ONLY : TERAD
+USE YOMCST   , ONLY : RDAY
+USE YOMCT0   , ONLY : CNMEXP
+USE YOMLUN   , ONLY : NULOUT, NULERR
+USE YOMMCC   , ONLY : TMCC
+USE YOMMP0   , ONLY : MYPROC
+USE YOMRIP0  , ONLY : NINDAT, NSSSSS
+USE YOMCOMPO , ONLY : TCOMPO 
+USE YOMDYNA  , ONLY : TDYNA
+USE MPL_MODULE, ONLY : MPL_BROADCAST, MPL_BARRIER
+USE DISGRID_MOD, ONLY : DISGRID_SEND, DISGRID_RECV
+USE GRIB_API, ONLY : GRIB_OPEN_FILE, GRIB_SUCCESS, GRIB_NEW_FROM_FILE, GRIB_END_OF_FILE, GRIB_GET, GRIB_SET,&
+     & GRIB_RELEASE, GRIB_CLOSE_FILE
+USE EC_DATETIME_MOD,   ONLY : HOURDIFF
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYNA)       ,INTENT(IN)    :: YDDYNA
+TYPE(TSURF)       ,INTENT(INOUT) :: YDSURF
+TYPE(TCOMPO)      ,INTENT(INOUT) :: YDCOMPO
+TYPE(TERAD)       ,INTENT(INOUT) :: YDERAD
+TYPE(TMCC)        ,INTENT(INOUT) :: YDMCC
+TYPE(MODEL_GENERAL_CONF_TYPE),INTENT(INOUT):: YDML_GCONF
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSTEP
+!     ------------------------------------------------------------------
+
+
+INTEGER(KIND=JPIM) :: ILMOIS(12),ILMOIS_D(12),IDM(3)
+INTEGER(KIND=JPIM) :: IINFO(10000,2,YDMCC%NCLIMR_COMPO)
+INTEGER(KIND=JPIM) :: ILOENG(YDGEOMETRY%YRDIM%NDGLG)
+
+INTEGER(KIND=JPIM) :: FLUXFREQ
+INTEGER(KIND=JPIM) :: NFLUXMN1
+INTEGER(KIND=JPIM) :: NFLUXMN2
+INTEGER(KIND=JPIM) :: NFLUXYY1
+INTEGER(KIND=JPIM) :: NFLUXYY2
+INTEGER(KIND=JPIM) :: IHFOUND
+
+REAL(KIND=JPRB) :: ZBUF(YDGEOMETRY%YRGEM%NGPTOTG)
+CHARACTER :: CLNOMF*26
+CHARACTER :: CLEVTY*20,CLREPRT*20
+
+
+INTEGER(KIND=JPIM) :: IA0, IAE, IAN, ICCYYE,&
+  & IADD1, IADD2, IDIF, IDIFD, IEND,&
+  & IFIRST, IGRIB, ICOUNT, IDGNH,&
+  & IJ0, IJE, IJOUR, IDDE, IJT1, IJT2,&
+  & IM0, IME, IME1, IMME, IMOIS, IMT1, IMT2,&
+  & IPARAM, IPARMAL, IBL,&
+  & IRET, IST, ISTADDE, ISTASSE,&
+  & ITAG, ITIM, ITIME, IZTE, J, JCL, JF, JGL,&
+  & JROF, JSTGLO, JTIM, ISECND,&
+  & IHOUR,IH0,ISEC,IUMIN(2),&
+  & IAT1,IAT2,IAE1, IHT1,IHT2,IHE,IHE1,IHHE,&
+  & IMIN,IMNT1,IMNT2,IMNE,IMNE1,IMNE2,IJE1,&
+  & NDAYS,IJT_D,IMT_D, IA_D,  &
+  & IHE2,IJE2,IME2,IAE2, IYYMD0, IIHMN0, &
+  & IMDE, IYYMDE, IIHMNE, &
+  & IAT1R, IAT2R, ILASTYYYYMM, ILASTDDHHMN
+  
+LOGICAL :: LLFIRST,LLFOUND, LLREAD
+INTEGER(KIND=JPIM),SAVE :: IUNITCOMPO, IYYMD, IHHMM
+INTEGER(KIND=JPIM),SAVE :: FDATEREFA(2)
+INTEGER(KIND=JPIB) :: FDATEREF
+INTEGER(KIND=JPIB) :: FDATE
+INTEGER(KIND=JPIM) :: IBITMAP, IYSDMP
+INTEGER(KIND=JPIM) :: JEMIS
+REAL(KIND=JPRB) :: ZPOID1, ZPOID2
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+
+!     ------------------------------------------------------------------
+
+#include "abor1.intfb.h"
+#include "updcal.intfb.h"
+
+#include "fcttim.func.h"
+
+!     ------------------------------------------------------------------
+
+
+!     ------------------------------------------------------------------
+IF (LHOOK) CALL DR_HOOK('UPDCLIE_COMPO_HOURLY_FLUX',0,ZHOOK_HANDLE)
+ASSOCIATE(YDDIM=>YDGEOMETRY%YRDIM,YDDIMV=>YDGEOMETRY%YRDIMV, &
+  & YDGEM=>YDGEOMETRY%YRGEM, YDMP=>YDGEOMETRY%YRMP, YDRIP=>YDML_GCONF%YRRIP,YGFL=>YDML_GCONF%YGFL)
+ASSOCIATE(NACTAERO=>YGFL%NACTAERO, NCHEM=>YGFL%NCHEM, YCHEM=>YGFL%YCHEM, NGHG=>YGFL%NGHG, &
+ & NDGLG=>YDDIM%NDGLG, NDGNH=>YDDIM%NDGNH, NDLON=>YDDIM%NDLON, &
+ & NPROMA=>YDDIM%NPROMA, &
+ & YEMIS2D_DESC=>YDCOMPO%YEMIS2D_DESC, &
+ & LPERPET=>YDERAD%LPERPET, &
+ & NGPTOT=>YDGEM%NGPTOT, NGPTOTG=>YDGEM%NGPTOTG, NHTYP=>YDGEM%NHTYP, &
+ & NLOENG=>YDGEM%NLOENG, &
+ & CLIMRCOMPO=>YDMCC%CLIMRCOMPO, LMCCIEC_COMPO=>YDMCC%LMCCIEC_COMPO, &
+ & NCLIGC_COMPO=>YDMCC%NCLIGC_COMPO, NCLIMR_COMPO=>YDMCC%NCLIMR_COMPO, &
+ & NDIFC_COMPO=>YDMCC%NDIFC_COMPO, NJDCR_COMPO=>YDMCC%NJDCR_COMPO,NYSDMP_COMPO=>YDMCC%NYSDMP_COMPO, &
+ & NPCOMPO_1=>YDMCC%NPCOMPO_1, NPCOMPO_2=>YDMCC%NPCOMPO_2, &
+ & NUNITCM=>YDMCC%NUNITCM, &
+ & NSTADD=>YDRIP%NSTADD, NSTASS=>YDRIP%NSTASS, NSTOP=>YDRIP%NSTOP, &
+ & SD_VF=>YDSURF%SD_VF, YSD_VF=>YDSURF%YSD_VF)
+!     ------------------------------------------------------------------
+!*
+  
+  LLFIRST = YDMCC%LFIRSTCOMPO
+  YDMCC%LFIRSTCOMPO=.FALSE.
+!*    1.1 Calendar
+
+IJ0=NDD(NINDAT)
+IM0=NMM(NINDAT)
+IA0=NCCAA(NINDAT)
+IH0=NSSSSS/3600_JPIM
+
+
+CALL UPDCALSEC(IH0,IJ0,IM0,IA0,NSTADD,NSTASS,IHOUR,IMIN,ISEC,IJOUR,IMOIS,IAN,ILMOIS,NULOUT)
+
+FDATE=IAN*100000000_JPIB+IMOIS*1000000_JPIB + IJOUR*10000_JPIB+IHOUR*100_JPIB+IMIN
+WRITE(NULOUT,*) 'UPDCLIE_COMPO_FLUX_HOURLY: Date to interpolate at YYYYMMDDHHMN : ',FDATE
+
+
+
+ITIME=NINT(PTSTEP)
+IF (YDDYNA%LTWOTL) THEN
+    IZTE=NINT(PTSTEP*(REAL(NSTOP,JPRB)+0.5_JPRB))
+ELSE
+    IZTE=ITIME*NSTOP
+ENDIF
+
+ISTADDE=IZTE/NINT(RDAY)
+ISTASSE=IZTE-ISTADDE*RDAY
+CALL UPDCALSEC(IH0,IJ0,IM0,IA0,ISTADDE,ISTASSE,IHE,IMNE,ISEC,IJE,IME,IAE,ILMOIS,NULOUT)      
+
+
+DO JEMIS=1,YDCOMPO%NEMIS2D_DESC
+   ! Assume all the tracers have the same temporality
+    IF (YEMIS2D_DESC(JEMIS)%PARAMID ==  NCLIGC_COMPO(1)) THEN
+        FLUXFREQ=YEMIS2D_DESC(JEMIS)%FLUXFREQ
+        NFLUXMN1=YEMIS2D_DESC(JEMIS)%NFLUXMN1
+        NFLUXMN2=YEMIS2D_DESC(JEMIS)%NFLUXMN2
+        NFLUXYY1=YEMIS2D_DESC(JEMIS)%NFLUXYY1
+        NFLUXYY2=YEMIS2D_DESC(JEMIS)%NFLUXYY2
+        EXIT
+    ENDIF
+ENDDO    
+
+! Initialise the indices and parameters for the temporal update of each species/sector
+
+IMNT1=MOD(NFLUXMN1,60_JPIM)
+IMNT2=IMNT1
+IUMIN(1)=IHOUR*60_JPIM+IMIN
+IUMIN(2)=IHE*60_JPIM+IMNE
+IMNE1=MOD(NFLUXMN1,60_JPIM)
+IMNE2=IMNE1
+       
+! Assume we are not using a climatology, but real-time fluxes consistent with the forecast
+! First and last year
+NFLUXYY1=IA0
+NDAYS=NINT(PTSTEP*REAL(NSTOP,JPRB)/86400_JPRB)
+CALL UPDCAL(IJ0,IM0,IA0,NDAYS,IJT_D,IMT_D,IA_D,ILMOIS_D,NULOUT)
+NFLUXYY2=IA_D
+    
+! temporal indices for first flux field in the forecast
+IF(IUMIN(1) >= NFLUXMN1 .and. IUMIN(1) < NFLUXMN2) THEN
+  IHFOUND=(IUMIN(1)-NFLUXMN1)/FLUXFREQ
+  IHT1 = (NFLUXMN1 + IHFOUND * FLUXFREQ)/60_JPIM
+  IHT2 = IHT1 + FLUXFREQ/60_JPIM
+  ! flux input data is provided for the period between NFLUXYY1 and NFLUXYY2 
+  IAT1=MAX(NFLUXYY1,IAN)
+  IAT1=MIN(IAT1,NFLUXYY2)
+  IAT2=IAT1
+  IMT1=IMOIS
+  IJT1=IJOUR
+  IJT2=IJT1
+  IMT2=IMT1
+ELSEIF(IUMIN(1) < NFLUXMN1) THEN 
+  IHT1 = NFLUXMN2/60_JPIM
+  IHT2 = NFLUXMN1/60_JPIM
+  CALL UPDCAL(IJOUR,IMOIS,IAN,-1,IJT1,IMT1,IAT1,ILMOIS,NULOUT)
+  ! If date before is not available in flux inventory, set it to first date available
+  IHT1=MOD(MAX(NFLUXYY1*1000000_JPIM+1_JPIM*10000+1_JPIM*100+1_JPIM, &
+  &                   IAT1*1000000_JPIM+  IMT1*10000+  IJT1*100+IHT1),100_JPIM) 
+  IJT1=MOD(MAX(NFLUXYY1*10000_JPIM+1_JPIM*100+1_JPIM, &
+  &                   IAT1*10000_JPIM+IMT1*100+IJT1),100_JPIM) 
+  IMT1=MOD(MAX(NFLUXYY1*100_JPIM+1_JPIM,IAT1*100_JPIM+IMT1),100_JPIM) 
+  IAT1=MAX(NFLUXYY1,IAT1)
+  IAT1=MIN(IAT1,NFLUXYY2)
+  IJT2=IJOUR
+  IMT2=IMOIS
+  IAT2=IAN
+  IAT2=MAX(NFLUXYY1,IAT2)
+  IAT2=MIN(IAT2,NFLUXYY2)
+  IF (IAT1*1000000_JPIM+IMT1*10000+IJT1*100+IHT1 >  &
+  &   IAT2*1000000_JPIM+IMT2*10000+IJT2*100+IHT2) THEN
+      IF (NFLUXYY1 > IAT1 ) THEN
+        IAT1=IAT1-1
+      ELSE
+        IAT1=IAT2
+        IMT1=IMT2
+        IJT1=IJT2
+        IHT1=IHT2
+      ENDIF
+  ENDIF
+ELSEIF(IUMIN(1) >= NFLUXMN2) THEN
+  IHT1 = NFLUXMN2/60_JPIM
+  IHT2 = NFLUXMN1/60_JPIM
+  CALL UPDCAL(IJOUR,IMOIS,IAN,1,IJT2,IMT2,IAT2,ILMOIS,NULOUT)
+  ! If date after is not available in flux inventory, set it to last date available
+  IHT2=MOD(MIN(NFLUXYY2*1000000_JPIM+12_JPIM*10000+31_JPIM*100+22_JPIM, &
+  &                   IAT2*1000000_JPIM+  IMT2*10000+  IJT2*100+IHT2),100_JPIM) 
+  IJT2=MOD(MIN(NFLUXYY2*10000_JPIM+12_JPIM*100+31_JPIM, &
+  &                   IAT2*10000_JPIM+IMT2*100+IJT2),100_JPIM) 
+  IMT2=MOD(MIN(NFLUXYY2*100_JPIM+12_JPIM,IAT2*100_JPIM+IMT2),100_JPIM) 
+  IAT2=MAX(NFLUXYY1,IAT2)
+  IAT2=MIN(IAT2,NFLUXYY2)
+  IJT1=IJOUR
+  IMT1=IMOIS
+  IAT1=IAN
+  IAT1=MAX(NFLUXYY1,IAN)
+  IAT1=MIN(IAT1,NFLUXYY2)
+ENDIF
+
+    
+! temporal indices for last flux field in the forecast  
+IF(IUMIN(2) >= NFLUXMN1 .and. IUMIN(2) < NFLUXMN2) THEN
+   IHFOUND=(IUMIN(2)-NFLUXMN1)/FLUXFREQ
+   IHE1 = (NFLUXMN1 + IHFOUND * FLUXFREQ)/60_JPIM
+   IHE2 = IHE1 + FLUXFREQ/60_JPIM
+   IAE1=MAX(NFLUXYY1,IAE)
+   IAE1=MIN(IAE1,NFLUXYY2)
+   IAE2=IAE1
+   IME1=IME
+   IJE1=IJE
+   IJE2=IJE1
+   IME2=IME1
+ELSEIF(IUMIN(2) < NFLUXMN1) THEN 
+   IHE1 = NFLUXMN2/60_JPIM
+   IHE2 = NFLUXMN1/60_JPIM
+   CALL UPDCAL(IJE,IME,IAE,-1,IJE1,IME1,IAE1,ILMOIS,NULOUT)
+   IAE1=MAX(NFLUXYY1,IAE1) 
+   IAE1=MIN(IAE1,NFLUXYY2)
+   IJE2=IJE
+   IME2=IME
+   IAE2=IAE
+   IAE2=MAX(NFLUXYY1,IAE2)
+   IAE2=MIN(IAE2,NFLUXYY2)
+ELSEIF(IUMIN(2) >= NFLUXMN2) THEN
+   IHE1 = NFLUXMN2/60_JPIM
+   IHE2 = NFLUXMN1/60_JPIM
+   CALL UPDCAL(IJE,IME,IAE,1,IJE2,IME2,IAE2,ILMOIS,NULOUT)
+   IAE2=MAX(NFLUXYY1,IAE2)
+   IAE2=MIN(IAE2,NFLUXYY2)
+   IJE1=IJE
+   IME1=IME
+   IAE1=IAE
+   IAE1=MAX(NFLUXYY1,IAE)
+   IAE1=MIN(IAE1,NFLUXYY2)
+ENDIF
+   
+IMME=IME2
+ICCYYE=IAE2
+IDDE=IJE2
+IHHE=IHE2
+IMNE=IMNE2
+
+
+! keep the real calendar years for the calculation of the weights
+
+IAT1R=IAN
+IAT2R=IAN
+IF(IJT1 >  IJOUR .AND. IMOIS == 1) IAT1R=IAT1R-1
+IF(IJOUR > IJT2 .AND. IMOIS == 12) IAT2R=IAT2R+1
+
+ILASTYYYYMM=IMT2+IAT2*100
+ILASTDDHHMN=IMNT2+IHT2*100+IJT2*10000
+
+WRITE(NULOUT,*) ' UPDCLIE_COMPO_HOURLY_FLUX: NCLIMR_COMPO = ',NCLIMR_COMPO
+WRITE(NULOUT,*) ' UPDCLIE_COMPO_HOURLY_FLUX: processing year,month,day,hour,min : ',IAN,IMOIS,IJOUR,IHOUR,IMIN
+
+   !*
+   !     2. OPEN AND SCAN THE FILE, IF CLIMATE FIELDS REQUIRED
+   !     -----------------------------------------------------
+   
+   !*    2.1 OPEN CLIMATE FILE
+   
+   SCANIF:IF(NCLIMR_COMPO >= 1.AND.LLFIRST) THEN
+   
+     MYPROCIF: IF (MYPROC == 1) THEN
+   
+   ! ONLY PROCESSOR 1 SHOULD OPEN 
+   
+       CLNOMF='ICMCL'//CNMEXP(1:4)//'INIT_COMPO_HOURLY'
+       WRITE(NULOUT,*) ' UPDCLIE_COMPO_HOURLY_FLUX INITIAL DATA TO BE READ FROM FILE ',CLNOMF
+       CALL GRIB_OPEN_FILE(IUNITCOMPO,CLNOMF,'r',IRET)
+       IF(IRET /= GRIB_SUCCESS) THEN
+         WRITE(NULERR,'(A,I2)')'UPDCLIE_COMPO_HOURLY_FLUX: PROBLEM IN GRIB_OPEN_FILE, IRET=',IRET
+         CALL ABOR1('UPDCLIE_COMPO_HOURLY_FLUX: PROBLEM IN GRIB_OPEN_FILE')
+       ENDIF
+   
+   !*    2.2 READ, DECODE HEADERS, CHECK THE FIELDS AND POSITIONS THE FILE
+   
+       SCAN: DO JTIM=1,10000
+         DO JCL=1,NCLIMR_COMPO
+           CALL GRIB_NEW_FROM_FILE(IUNITCOMPO,IGRIB,IRET)
+           IF(IRET == GRIB_END_OF_FILE) THEN
+             ITIM=JTIM-1
+             EXIT SCAN
+           ELSEIF(IRET /= GRIB_SUCCESS) THEN
+             WRITE(NULERR,'(A,I2)')'UPDCLIE_COMPO_HOURLY_FLUX: (1) PROBLEM IN GRIB_NEW_FROM_FILE, IRET=',IRET
+             CALL ABOR1('UPDCLIE_COMPO_HOURLY_FLUX: PROBLEM IN GRIB_NEW_FROM_FILE')
+           ENDIF
+           CALL GRIB_GET(IGRIB,'ifsParam',IPARAM)
+           CALL GRIB_GET(IGRIB,'dataDate',IYYMD)
+           CALL GRIB_GET(IGRIB,'dataTime',IHHMM)
+           WRITE(NULOUT,'(A,I6,A,I8.8,I12,A)')&
+                & 'UPDCLIE_COMPO_HOURLY_FLUX: PARAMETER ',IPARAM, ' FOR DATE ',IYYMD,IHHMM,' FOUND IN CLIMATE FILE'
+           CALL GRIB_GET(IGRIB,'typeOfLevel',CLEVTY)
+           CALL GRIB_GET(IGRIB,'gridType',CLREPRT)
+           CALL GRIB_GET(IGRIB,'N',IDGNH)
+   
+   !      check some parameters
+   
+           IF (TRIM(CLREPRT) /= 'regular_gg' .AND. TRIM(CLREPRT) /= 'reduced_gg') THEN
+             WRITE(NULERR,*) 'UPDCLIE_COMPO_HOURLY_FLUX: UNEXPECTED DATA REPRESENTATION TYPE',CLREPRT
+             CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX:INVALID DATA REPRESENTATION TYPE')
+           ENDIF
+           IF(IDGNH /= NDGNH) THEN
+             WRITE(NULERR,*) 'UPDCLIE_COMPO_HOURLY_FLUX: RESOLUTION OF MODEL ',NDGNH,', OF INITIAL DATA ',IDGNH  
+             CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX : INVALID DATA RESOLUTION')
+           ENDIF
+           IF(TRIM(CLEVTY) /= 'surface' .AND. TRIM(CLEVTY) /= 'depthBelowLandLayer') THEN
+             WRITE(NULERR,*) 'UDPCLIE_COMPO_HOURLY_FLUX:  UNEXPECTED LEVEL TYPE ', CLEVTY
+             CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX : INVALID LEVEL TYPE')
+           ENDIF
+   
+           IF( NHTYP /= 0 )THEN
+             CALL GRIB_GET(IGRIB,'pl',ILOENG)
+             DO JGL=1,NDGLG
+               IF( NLOENG(JGL) /= ILOENG(JGL) )THEN
+                 WRITE(NULERR,*) ' UPDCLIE_COMPO_HOURLY_FLUX :'
+                 WRITE(NULERR,*) ' INCONSISTENT REDUCED GRID'
+                 WRITE(NULERR,*) ' IN MODEL ',(NLOENG(J),J=1,NDGLG)
+                 WRITE(NULERR,*) ' IN FILE  ',(ILOENG(J),J=1,NDGLG)
+                 CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX : INCONSISTENT REDUCED GRID')
+               ENDIF
+             ENDDO
+           ENDIF
+   
+           CALL GRIB_RELEASE(IGRIB)
+   
+   !      record/communicate field index
+   
+           IF( NCLIGC_COMPO(JCL) == IPARAM )THEN
+              IINFO(JTIM,1,JCL)=IYYMD
+              IINFO(JTIM,2,JCL)=IHHMM
+              
+           ELSE
+             WRITE(NULERR,'("UPDCLIE_COMPO_HOURLY_FLUX: SKIPPING OVER FIELD,",&
+              & "GRIB CODE=",I6)') IPARAM  
+             WRITE(NULERR,'("UPDCLIE_COMPO_HOURLY_FLUX: EXPECTED FIELD,",&
+              & "GRIB CODE=",I6)') NCLIGC_COMPO(JCL)
+              CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX : UNEXPECTED FIELD')
+           ENDIF
+         ENDDO
+       ENDDO SCAN
+
+       !-----------------------------------------------------------------------------       
+       ! Check fields come in a consistent order and position file at the
+       !   right place          
+       !-----------------------------------------------------------------------------
+   
+   !--
+       IF (LPERPET) THEN
+         ISECND=IZTE/NINT(RDAY)
+         IZTE=IZTE-ISECND*NINT(RDAY)
+       ENDIF
+      
+        
+       !--
+       ! Locates the first field needed
+
+       DO JCL=1,NCLIMR_COMPO
+          LLFOUND=.FALSE.
+
+
+          IYYMD0 = IMT1*100+10000*IAT1+IJT1
+          IIHMN0 = IMNT1+IHT1*100
+          WRITE(NULOUT,*) 'First field required: IYYMD0 = ',IYYMD0,' IIHMN0 = ',IIHMN0
+          
+          DO J=1,ITIM
+             IF (IYYMD0/100 == IINFO(J,1,JCL)/100) THEN
+                   IF (IYYMD0 == IINFO(J,1,JCL) .AND. IIHMN0 == IINFO(J,2,JCL)) THEN 
+                      IFIRST=J
+                      IADD1=IINFO(J,1,JCL)
+                      IADD2=IINFO(J,2,JCL)
+                      LLFOUND=.TRUE.
+                      EXIT
+                    ENDIF
+             ENDIF
+          ENDDO
+
+          IF (.NOT.LLFOUND) THEN
+             WRITE(NULERR,'(A,I4)')&
+                  & 'UPDCLIE_COMPO_HOURLY_FLUX: FIRST FLUX FIELD NOT FOUND FOR ',&
+                  & NCLIGC_COMPO(JCL)              
+             CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX : FIRST FLUX NOT FOUND')
+          ENDIF
+       ENDDO
+           
+
+       ! Locates the last field needed at the end of the model run
+          
+       IMDE=IDDE+100*IMME           
+       IYYMDE=IMME*100+10000*ICCYYE+IDDE
+       IIHMNE=IMNE+IHHE*100
+
+       DO JCL=1,NCLIMR_COMPO
+          IEND=0_JPIM
+          DO J=1,ITIM
+             IF (IYYMDE/100 == IINFO(J,1,JCL)/100) THEN
+                   IF (IYYMDE == IINFO(J,1,JCL) .AND. IIHMNE == IINFO(J,2,JCL)) THEN
+                     IEND=J
+                     EXIT
+                   ENDIF
+              ENDIF
+           ENDDO
+
+          WRITE(NULOUT,*) 'updclie_compo_hourly_flux:  Last field needed IYYMDE = ',IYYMDE, ' IIHMNE = ',IIHMNE
+           
+          IF (IEND == 0_JPIM) THEN
+               WRITE(NULERR,'(A,I4)')&
+                  & 'UPDCLIE_COMPO_HOURLY_FLUX: SECOND FLUX FIELD NOT FOUND FOR ',&
+                  & NCLIGC_COMPO(JCL)
+              CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX : SECOND FLUX NOT FOUND')                   
+          ENDIF                 
+       ENDDO
+
+   ! Positions the file in the first field needed
+
+       CALL GRIB_CLOSE_FILE(IUNITCOMPO,IRET)
+       IF( IRET /= GRIB_SUCCESS )THEN
+         CALL ABOR1(' UPDCLIE_COMPO_HOURLY_FLUX: ERROR ON GRIB_CLOSE_FILE')
+       ENDIF
+       CALL GRIB_OPEN_FILE(IUNITCOMPO,CLNOMF,'r')
+       !check if needed:       DO JTIM=1,10000*(NCLIMR_COMPO)
+       DO JTIM=1,10000*(NCLIMR_COMPO)
+         CALL GRIB_NEW_FROM_FILE(IUNITCOMPO,IGRIB,IRET)
+         IF(IRET /= GRIB_SUCCESS) THEN
+           WRITE(NULERR,'(A,I2)')'UPDCLIE_COMPO_HOURLY_FLUX: (2) PROBLEM IN GRIB_NEW_FROM_FILE, IRET=',IRET
+           CALL ABOR1('UPDCLIE_COMPO_HOURLY_FLUX: PROBLEM IN GRIB_NEW_FROM_FILE')
+         ENDIF
+         CALL GRIB_GET(IGRIB,'dataDate',IYYMD)
+         CALL GRIB_GET(IGRIB,'dataTime',IHHMM)
+
+         IF (IYYMD == IADD1 .AND. IHHMM == IADD2) THEN
+              WRITE(NULOUT,*) 'updclie_compo_hourly_flux: First field needed found'
+              EXIT
+           ELSE
+              CALL GRIB_RELEASE(IGRIB)
+         ENDIF
+
+       ENDDO
+   
+  
+      ! Pack message
+
+      IDM(1)=IYYMD
+      IDM(2)=IHHMM
+      IDM(3)=IUNITCOMPO
+    
+     ENDIF MYPROCIF
+
+   ! Broadcast
+
+   ITAG=19591214
+   CALL MPL_BROADCAST(IDM,KTAG=ITAG,KROOT=1,CDSTRING='UPDCLIE_COMPO_HOURLY_FLUX')
+
+   IYYMD=IDM(1)
+   IHHMM=IDM(2)
+   NUNITCM=IDM(3)
+     
+   ENDIF SCANIF
+   
+   !*    3. READ THE FILE, IF NEEDED.
+   !     -----------------------------
+   
+   READIF: IF(NCLIMR_COMPO >= 1) THEN
+   
+      !* Decide if reading time
+      
+      IF (LLFIRST) THEN
+
+         FDATEREF=0_JPIB         
+         LLREAD=.TRUE.
+         IFIRST=2
+         
+      ELSE
+
+         FDATEREF=FDATEREFA(1)*10000_JPIB+FDATEREFA(2)         
+         
+         IF (FDATE > FDATEREF) THEN                  
+              LLREAD=.TRUE.
+              IFIRST=1
+          ELSE
+              LLREAD=.FALSE.
+              IFIRST=1
+          ENDIF
+      ENDIF
+
+
+      
+
+   !*    3.1 READ, DECODE AND SELECT THE FIELDS
+
+   IF (LLREAD) THEN
+     FIRST: DO JF=1,IFIRST
+             NPCOMPO_1=3-NPCOMPO_1
+             NPCOMPO_2=3-NPCOMPO_2
+         READ: DO JCL=1,NCLIMR_COMPO         
+            IPARAM=NCLIGC_COMPO(JCL)
+            IF (MYPROC == 1) THEN
+             IF (.NOT. (LLFIRST.AND.JF==1.AND.JCL==1)) THEN
+               CALL GRIB_NEW_FROM_FILE(IUNITCOMPO,IGRIB,IRET)
+               IF(IRET /= GRIB_SUCCESS ) THEN
+                 WRITE(NULERR,'(A,I2)')'UPDCLIE_COMPO_HOURLY_FLUX: (3) PROBLEM IN GRIB_NEW_FROM_FILE, IRET=',IRET
+                 CALL ABOR1('UPDCLIE_COMPO_HOURLY_FLUX: PROBLEM IN GRIB_NEW_FROM_INDEX')
+               ENDIF
+             ENDIF
+             CALL GRIB_SET(IGRIB,'missingValue',19591204.0_JPRB)
+             CALL GSTATS(1703,0)
+             CALL GRIB_GET(IGRIB,'values',ZBUF)
+             CALL GSTATS(1703,1)
+             CALL GRIB_GET(IGRIB,'bitmapPresent',IBITMAP)
+             CALL GRIB_GET(IGRIB,'numberOfValues',ICOUNT)
+             CALL GRIB_GET(IGRIB,'dataDate',IYYMD)
+             CALL GRIB_GET(IGRIB,'dataTime',IHHMM)
+             CALL GRIB_RELEASE(IGRIB)
+   
+             WRITE(NULOUT,'(A,I6,A,I8.8,I4.4,A)')&
+              & 'UPDCLIE_COMPO_HOURLY_FLUX: PARAMETER ',IPARAM, ' FOR DATE ',&
+              & IYYMD, IHHMM,' READ FROM CLIMATE FILE'  
+             
+             FDATEREFA(1)=IYYMD
+             FDATEREFA(2)=IHHMM
+             FDATEREF=FDATEREFA(1)*10000_JPIB+FDATEREFA(2)
+
+           ENDIF !MYPROC
+
+           WRITE(NULOUT,*) JCL,' UPDCLIE_COMPO_FLUX_HOURLY: Last date read YYYYMMDDHHMN :   ',FDATEREF
+           
+           ! DM communications.
+           IF (MYPROC == 1) THEN
+              CALL DISGRID_SEND(YDGEOMETRY,1,ZBUF,JCL,CLIMRCOMPO(:,NPCOMPO_2,JCL))
+           ELSE
+                CALL DISGRID_RECV(YDGEOMETRY,1,1,CLIMRCOMPO(:,NPCOMPO_2,JCL),JCL)
+           ENDIF
+           CALL MPL_BARRIER(CDSTRING='UPDCLIE_COMPO_HOURLY_FLUX')
+
+
+   
+           ! Synchronize FDATEREF components
+           ITAG=19591206
+           CALL MPL_BROADCAST(FDATEREFA,KTAG=ITAG,KROOT=1,CDSTRING='UPDCLIE_COMPO_HOURLY_FLUX')
+
+!*d           ITAG=19591207
+!*d          CALL MPL_BROADCAST(IDATEREFT,KTAG=ITAG,KROOT=1,CDSTRING='UPDCLIE_COMPO_HOURLY_FLUX')           
+
+         ENDDO READ
+     ENDDO FIRST
+   ENDIF !LLFIRST       
+
+   call HOURDIFF(IAT2R,IMT2,IJT2,IHT2,IAN,IMOIS,IJOUR,IHOUR,IDIF,IRET)
+   call HOURDIFF(IAT2R,IMT2,IJT2,IHT2,IAT1R,IMT1,IJT1,IHT1,IDIFD,IRET)
+   IDIF=IDIF*60_JPIM+(IMNT2-IMIN)
+   IDIFD=IDIFD*60_JPIM+(IMNT2-IMNT1)
+
+    IF (IDIFD > 0.0_JPRB) THEN
+        ZPOID1=REAL(IDIF,JPRB)/REAL(IDIFD,JPRB)
+        ZPOID2=1.0_JPRB-ZPOID1
+    ELSE
+        ZPOID1=1.0_JPRB
+        ZPOID2=0.0_JPRB
+    ENDIF
+
+   IF (MYPROC == 1) THEN                             
+      WRITE(NULOUT,*) 'UPDCLIE_COMPO_HOURLY_FLUX: ZPOID1 = ',ZPOID1,' ZPOID2 = ',ZPOID2
+   ENDIF
+    
+     ! fill sdv_VF array ! make openmp 
+     DO IPARMAL=1,NCLIMR_COMPO
+        
+        IYSDMP=NYSDMP_COMPO(IPARMAL)
+          
+          DO JSTGLO=1,NGPTOT,NPROMA
+            IEND=MIN(NPROMA,NGPTOT-JSTGLO+1)
+            IST=1
+            IBL=(JSTGLO-1)/NPROMA+1
+            DO JROF =1,IEND
+              SD_VF(JROF,IYSDMP,IBL)=CLIMRCOMPO(JSTGLO+JROF-1,NPCOMPO_1,IPARMAL)*ZPOID1&
+                   & +CLIMRCOMPO(JSTGLO+JROF-1,NPCOMPO_2,IPARMAL)*ZPOID2
+              
+            ENDDO
+         ENDDO
+
+     ENDDO 
+   
+   ENDIF READIF
+   
+!ENDIF ! Monthly flux input data
+   
+   
+WRITE(NULOUT,*) 'UPDCLIE_COMPO_HOURLY_FLUX finished'
+CALL FLUSH(NULOUT)
+   
+!     ------------------------------------------------------------------
+END ASSOCIATE
+END ASSOCIATE
+IF (LHOOK) CALL DR_HOOK('UPDCLIE_COMPO_HOURLY_FLUX',1,ZHOOK_HANDLE)
+END SUBROUTINE UPDCLIE_COMPO_HOURLY_FLUX
+   
+   

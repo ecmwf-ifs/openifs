@@ -10,10 +10,8 @@
 ! 
 
 #:mute
-#:include "cpg_macros.fypp"
+#:include "cpg_macros.hypp"
 
-
-#:set USE_STACK = False
 
 #:set AS_void            = []
 #:set AS_0_NFLEVG        = [ [ '0', 'YDCPG_OPTS%KFLEVG' ] ]
@@ -146,6 +144,8 @@
 & "CLCL"           : [False, False, AS_void,            None,                 None,               "low cloud cover (diagnostic)                                " ], &
 & "CLCC"           : [False, False, AS_void,            None,                 None,               "convective cloud cover (diagnostic)                         " ], &
 & "CLPH"           : [False, False, AS_void,            None,                 None,               "height (in meters) of the PBL                               " ], &
+& "CLPHMF"         : [False, False, AS_void,            None,                 None,               "height (in meters) of the PBL from buoyancy                 " ], &
+& "VMAXTH"         : [False, False, AS_void,            None,                 None,               "maximum velocity of the BL thermal                          " ], &
 & "VEIN"           : [False, False, AS_void,            None,                 None,               "ventilation index in the PBL                                " ], &
 & "DRNSHF"         : [False, False, AS_void,            None,                 None,               "derivative of the non solar surface with respect to Tsurf   " ], &
 & "CAPE"           : [False, False, AS_void,            None,                 None,               "CAPE                                                        " ], &
@@ -163,10 +163,16 @@
 & "FLASH"          : [False, False, AS_void,            None,                 None,               "Add lightening density (fl/ km2 /s )                        " ], &
 & "VISIHYD"        : [False, False, AS_void,            None,                 None,               "Vsibility due to precipitations(rain, graupel, snow)        " ], &
 & "MXCLWC"         : [False, False, AS_void,            None,                 None,               "Cloud Water Liquid Content at HVISI meters                  " ], &
+& "LOADSNOW"       : [False, False, AS_void,            None,                 None,               "Accreted wet snow mass ( kg / m )                           " ], &
+& "LOADICE"        : [False, False, AS_void,            None,                 None,               "Accreted ice mass      ( kg / m )                           " ], &
+& "DIAMACCR"       : [False, False, AS_void,            None,                 None,               "Diameter of accreted precipitation (m)                      " ], &
+& "PCPWSNOW"       : [False, False, AS_void,            None,                 None,               "Precipitation as wet snow ( mm )                            " ], &
+& "PCPICE"         : [False, False, AS_void,            None,                 None,               "Precipitation as freezing rain ( mm )                       " ], &
 & "TPWCLS"         : [False, False, AS_void,            None,                 None,               "wet-bulb temperature at 2 meters (diagnostic)               " ], &
 & "CUCONVCA"       : [False, False, AS_void,            None,                 None,               "CA array for interaction with the physics                   " ], &
 & "NLCONVCA"       : [False, False, AS_void,            None,                 None,               "CA array for interaction with the physics                   " ], &
 & "SIC"            : [False, False, AS_void,            None,                 None,               "Sea Ice Content                                             " ], &
+& "SNWDE"          : [False, False, AS_void,            None,                 None,               "Snow depth diagnostic                                       " ], &
 & }
 
 #:set vars_mf_phys_opt = { &
@@ -202,31 +208,29 @@
 & "Q"              : [True,  False, AS_1_NFLEVG,        None,                 "LLMF_PHYS"          ], &
 & }
 
-#:set vars_mf_phys_gra = { &
-& "G"              : [True,  False, AS_NGRAD_1_NFLEVG,  None,                 "LLMF_PHYS"          ], &
-& }
-
 #:endmute
 MODULE MF_PHYS_TYPE_MOD
 
 USE PARKIND1, ONLY : JPIM, JPRB
-USE FIELD_MODULE
-USE FIELD_REGISTRY_MOD
-USE PARKIND1, ONLY : JPRB, JPIM, JPIB
+USE FIELD_MODULE, ONLY : FIELD_2RB, FIELD_3RB, FIELD_4RB
+USE FIELD_REGISTRY_MOD, ONLY : FIELD_REGISTRY
+USE FIELD_FACTORY_MODULE, ONLY : FIELD_NEW, FIELD_DELETE
 
 IMPLICIT NONE
 
-$:pcpg_type_definition ("MF_PHYS_OUT_TYPE",  vars_mf_phys_out, use_stack=USE_STACK)
-$:pcpg_type_definition ("MF_PHYS_OPT_TYPE" , vars_mf_phys_opt, use_stack=USE_STACK)
-$:pcpg_type_definition ("MF_PHYS_FOR_TYPE" , vars_mf_phys_for, use_stack=USE_STACK)
-$:pcpg_type_definition ("MF_PHYS_GRA_TYPE" , vars_mf_phys_gra, use_stack=USE_STACK)
-$:pcpg_type_definition ("MF_PHYS_RAD_TYPE" , vars_mf_phys_rad, use_stack=USE_STACK)
+PRIVATE
 
-TYPE MF_PHYS_TYPE
+PUBLIC :: MF_PHYS_OUT_TYPE
+
+$:pcpg_type_definition ("MF_PHYS_OUT_TYPE",  vars_mf_phys_out)
+$:pcpg_type_definition ("MF_PHYS_OPT_TYPE" , vars_mf_phys_opt)
+$:pcpg_type_definition ("MF_PHYS_FOR_TYPE" , vars_mf_phys_for)
+$:pcpg_type_definition ("MF_PHYS_RAD_TYPE" , vars_mf_phys_rad)
+
+TYPE, PUBLIC :: MF_PHYS_TYPE
   TYPE (MF_PHYS_OUT_TYPE) :: OUT
   TYPE (MF_PHYS_OPT_TYPE) :: OPT
   TYPE (MF_PHYS_FOR_TYPE) :: FOR
-  TYPE (MF_PHYS_GRA_TYPE) :: GRA
   TYPE (MF_PHYS_RAD_TYPE) :: RAD
 CONTAINS
   PROCEDURE :: UPDATE_VIEW => MF_PHYS_TYPE_UPDATE_VIEW
@@ -238,15 +242,13 @@ INTEGER(KIND=JPIM), PRIVATE, SAVE, TARGET :: IDUM1 (1), IDUM2 (1, 1), IDUM3 (1,1
 
 CONTAINS
 
-$:pcpg_type_methods ("MF_PHYS_OUT_TYPE", vars_mf_phys_out, use_lbounds=True, use_stack=USE_STACK)
+$:pcpg_type_methods ("MF_PHYS_OUT_TYPE", vars_mf_phys_out, use_lbounds=True)
 
-$:pcpg_type_methods ("MF_PHYS_OPT_TYPE", vars_mf_phys_opt, use_lbounds=True, use_stack=USE_STACK)
+$:pcpg_type_methods ("MF_PHYS_OPT_TYPE", vars_mf_phys_opt, use_lbounds=True)
 
-$:pcpg_type_methods ("MF_PHYS_FOR_TYPE", vars_mf_phys_for, use_lbounds=True, use_stack=USE_STACK)
+$:pcpg_type_methods ("MF_PHYS_FOR_TYPE", vars_mf_phys_for, use_lbounds=True)
 
-$:pcpg_type_methods ("MF_PHYS_GRA_TYPE", vars_mf_phys_gra, use_lbounds=True, use_stack=USE_STACK)
-
-$:pcpg_type_methods ("MF_PHYS_RAD_TYPE", vars_mf_phys_rad, use_lbounds=True, use_stack=USE_STACK)
+$:pcpg_type_methods ("MF_PHYS_RAD_TYPE", vars_mf_phys_rad, use_lbounds=True)
 
 SUBROUTINE MF_PHYS_TYPE_UPDATE_VIEW (SELF, BLOCK_INDEX)
 
@@ -256,7 +258,6 @@ INTEGER(KIND=JPIM), INTENT (IN)   :: BLOCK_INDEX
 CALL SELF%OUT%UPDATE_VIEW (BLOCK_INDEX)
 CALL SELF%OPT%UPDATE_VIEW (BLOCK_INDEX)
 CALL SELF%FOR%UPDATE_VIEW (BLOCK_INDEX)
-CALL SELF%GRA%UPDATE_VIEW (BLOCK_INDEX)
 CALL SELF%RAD%UPDATE_VIEW (BLOCK_INDEX)
 
 END SUBROUTINE MF_PHYS_TYPE_UPDATE_VIEW
@@ -265,11 +266,10 @@ SUBROUTINE MF_PHYS_TYPE_FINAL (SELF)
 
 CLASS (MF_PHYS_TYPE) :: SELF
 
-CALL SELF%OUT%FINAL ()
-CALL SELF%OPT%FINAL ()
-CALL SELF%FOR%FINAL ()
-CALL SELF%GRA%FINAL ()
 CALL SELF%RAD%FINAL ()
+CALL SELF%FOR%FINAL ()
+CALL SELF%OPT%FINAL ()
+CALL SELF%OUT%FINAL ()
 
 END SUBROUTINE MF_PHYS_TYPE_FINAL
 

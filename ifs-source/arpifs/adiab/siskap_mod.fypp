@@ -1,0 +1,249 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def siskap (gp, openmp)
+#:if gp
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SISKAP${suff}$ (YDCST, YDGEOMETRY, YDDYN, YDDYNA, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& PIN, POUT)
+
+!**** *SISKAP${suff}$* - Semi-implicit scheme: compute Sstar_kap X
+
+!     Purpose.
+!     --------
+!           Semi-implicit scheme: compute Sstar_kap X
+!           This routine is called in the linear system of NHQE model
+
+!           Sstar_kap Z_l = Z_l - [ ((Cpd/Rd)-1)/Tstar ] (tau Z)_l
+
+!**   Interface.
+!     ----------
+!        *CALL* *SISKAP${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        * INPUT:
+!          YDGEOMETRY    : structure containing geometry
+!          YDDYN         : structure containing dynamics
+#:if gp
+!          KLON : TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!                 (PIN,POUT)
+!          KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                  AND PROCESSED
+!          KDIA : FIRST COLUMN PROCESSED 
+!          KFDIA: LAST COLUMN PROCESSED      
+#:else
+!          KSPEC :TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!                 (PIN,POUT), AND PROCESSED
+!          KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                 AND PROCESSED
+#:endif
+!
+!
+!          PIN   : INPUT ARRAY                                              (IN)
+!
+!        * OUPUT:
+!          POUT  : OUPUT ARRAY                                              (OUT)
+!
+
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.
+!     ----------
+
+!     Reference.
+!     ----------
+!        ECMWF Research Department documentation of the IFS
+!        Documentation (IDSI)
+
+!     Author.
+!     -------
+!      K. Yessad (METEO-FRANCE/CNRM/GMAP)
+!      Original : march 2017
+
+!     Modifications.
+!     --------------
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE YOMDYN       , ONLY : TDYN
+USE YOMDYNA      , ONLY : TDYNA
+USE YOMCST       , ONLY : TCST
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+TYPE(TDYNA)       ,INTENT(IN)    :: YDDYNA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
+#:endif
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PIN(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: POUT(${dims[0]}$,${dims[1]}$)
+
+!     ------------------------------------------------------------------
+
+
+REAL(KIND=JPRB) :: ZSDIV(${dimp}$,0:KLEV+1)
+REAL(KIND=JPRB) :: ZOUT(${dimp}$,0:KLEV)
+
+
+REAL(KIND=JPRB) :: ZSDIVX(${dimp}$)
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+REAL(KIND=JPRB) :: ZREC
+REAL(KIND=JPRB) :: ZDETAH
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+
+!     ------------------------------------------------------------------
+
+#include "verdisint.intfb.h"
+
+!     ------------------------------------------------------------------
+IF (LHOOK) CALL DR_HOOK('SISKAP${suff}$',0,ZHOOK_HANDLE)
+ASSOCIATE( YDVETA=>YDGEOMETRY%YRVERT_GEOM%YRVETA, YDVFE=>YDGEOMETRY%YRVERT_GEOM%YRVFE, YDCVER=>YDGEOMETRY%YRVERT_GEOM%YRCVER)
+!     ------------------------------------------------------------------
+
+
+! * Compute "Sstar_kap Z = Z+(kappa-1)*S(Z)"
+IF(YDCVER%LVERTFE .AND. .NOT.YDDYNA%LNHQE_SOLVER_QE) THEN
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZDETAH)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO JLEV=1,KLEV
+    ZDETAH=YDVETA%VFE_RDETAH(JLEV)
+#:if gp
+    DO ${indp}$=KIDIA,KFDIA
+#:else
+    DO ${indp}$=1,${dimp}$
+#:endif
+      ZSDIV(${indp}$,JLEV)=PIN(${inds[0]}$,${inds[1]}$)*YDDYN%SIDELP_NH(JLEV)*ZDETAH
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+#:if gp
+  IF (${dimp}$>=1) THEN
+!DEC$ IVDEP
+    ZSDIV(KIDIA:KFDIA,0)=0.0_JPRB
+    ZSDIV(KIDIA:KFDIA,KLEV+1)=0.0_JPRB
+    CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,KIDIA,KFDIA,KLEV,ZSDIV,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+  ENDIF
+#:else
+  IF (${dimp}$>=1) THEN
+!DEC$ IVDEP
+    ZSDIV(1:${dimp}$,0)=0.0_JPRB
+    ZSDIV(1:${dimp}$,KLEV+1)=0.0_JPRB
+    CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,1,${dimp}$,KLEV,ZSDIV,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+  ENDIF
+#:endif
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZREC)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO JLEV=1,KLEV
+#:if gp
+    DO ${indp}$=KIDIA,KFDIA
+#:else
+    DO ${indp}$=1,${dimp}$
+#:endif
+      ZREC=1.0_JPRB/YDDYN%SITLAF_NH(JLEV)
+      POUT(${inds[0]}$,${inds[1]}$)=PIN(${inds[0]}$,${inds[1]}$) &
+        & +(YDCST%RKAPPA-1.0_JPRB)*ZOUT(${indp}$,JLEV-1)*ZREC
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+ELSE
+
+#:if gp
+  ZSDIVX(KIDIA:KFDIA)=0.0_JPRB
+#:else
+  ZSDIVX(:)=0.0_JPRB
+#:endif
+
+  DO ${inds[1]}$=1,${dims[1]}$
+#:if gp
+    DO ${inds[0]}$=KIDIA,KFDIA
+#:else
+    DO ${inds[0]}$=1,${dims[0]}$
+#:endif
+      POUT(${inds[0]}$,${inds[1]}$)=PIN(${inds[0]}$,${inds[1]}$) &
+       & +(YDCST%RKAPPA-1.0_JPRB)*(YDDYN%SIRDEL_NH(JLEV)*YDDYN%SILNPR_NH(JLEV)*ZSDIVX(${indp}$)&
+       & +YDDYN%SIALPH_NH(JLEV)*PIN(${inds[0]}$,${inds[1]}$))
+      ZSDIVX(${indp}$)=ZSDIVX(${indp}$)+PIN(${inds[0]}$,${inds[1]}$)*YDDYN%SIDELP_NH(JLEV)
+    ENDDO
+  ENDDO
+
+ENDIF
+
+!      -----------------------------------------------------------------
+
+END ASSOCIATE
+
+IF (LHOOK) CALL DR_HOOK('SISKAP${suff}$',1,ZHOOK_HANDLE)
+END SUBROUTINE SISKAP${suff}$
+#:enddef
+
+!!======================================================================
+
+MODULE SISKAP_MOD
+CONTAINS
+
+!! siskap_gp.fypp
+$:siskap (gp=True, openmp=False)
+
+!! siskap_sp_openmp.fypp
+$:siskap (gp=False, openmp=True)
+
+!! siskap_gp_openmp.fypp
+$:siskap (gp=True, openmp=True)
+
+END MODULE SISKAP_MOD

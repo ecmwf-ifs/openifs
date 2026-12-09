@@ -1,72 +1,10 @@
-! (C) Copyright 2000- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUDCDF * - Routine to initialize NetCDF output
-
-!     Purpose.
-!     --------
-!           Initialize NetCDF output files:
-
-!                o_efl.nc (energy fluxes)
-!                o_wat.nc (water balance)
-!                o_sus.nc (surface state)
-!                o_sub.nc (subsurface state)
-!                o_eva.nc (evaporation components)
-!                o_cld.nc (cold-season processes)
-!                o_fix.nc (fixed climate fields)
-!                o_lke.nc (lake related fluxes)
-!                o_ocd.nc (ocean mixed layer diagnostic variables)
-!
-!                o_co2.nc (CO2 fluxes)
-!                o_bio.nc (biomass)
-!		 o_veg.nc (vegetation)
-!                o_ext.nc (extra)
-!                o_til.nc (tiled output)
-!                o_vty.nc (output per vegetation type)
-
-!                o_d2m.nc (inst. 2 meters temp, dewpoint, rel. humi)
-
-
-!**   Interface.
-!     ----------
-!        *CALL* *SUDCDF
-
-!     Explicit arguments :
-!     --------------------
-!        none
-
-!     Method.
-!     -------
-
-!     Externals.
-!     ----------
-
-!     Reference.
-!     ----------
-
-!     Author.
-!     -------
-!        Bart vd HURK (KNMI)
-
-!     Modifications.
-!     --------------
-!        Original     : 2000-7-14
-!        E. Dutra  :  Add new output file for lakes data (o_lke.nc)  : 2008-07-04
-!        E. Dutra    :11-2009  snow 2009
-!        S. Boussetta/G.Balsamo May 2010 Add CTESSEL based on:  
-!	             Marita Voogt (KNMI) new tiling (13), vegetation types (7)
-!                            and climatology (dec 2004)
-!                    Sebastien LAFONT (ECMWF) LAI,fract,Z0 are read for all the vegetation type
-!                                 Then the value are computed only 
-!                                 for the dominant low and dominant high
-!        E. Dutra : 12/2013 :new o_d2m.nc output 
-!        E. Dutra : June 2014 - netcf4 
-!        A. Agusti-Panareda: 2020-11-17 Atmospheric CO2 forcing
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUDCDF
 USE PARKIND1  ,ONLY : JPIM     ,JPRB,  JPRD
@@ -488,9 +426,10 @@ IF( MYPROC == 1 ) THEN
 ! * -- CO2 fluxes 
 !******************************************************************
     IF( NPOS == NPOSCO2 )THEN
-      NVARS3D=7
+      NVARS3D=8
       CVARS3D(1:NVARS3D)=(/'Ag          ','Rd          ','An          ',&
-                           'Rsoil_str   ','Reco        ','CO2flux     ','CH4flux     '/)
+                           'Rsoil_str   ','Reco        ','CO2flux     ',&
+                           'CH4flux     ','BVOCflux    '/)
       DO IVAR=1,NVARS3D
         CALL INIT_NCDF_VAR(YD_VARINFO,TRIM(CVARS3D(IVAR)),CCOORD_IN="time lat lon")
         CALL NC_DEF_VAR(NPOS,YD_VARINFO,IDIMID3(1:IDIM3),VARID)
@@ -527,12 +466,13 @@ IF( MYPROC == 1 ) THEN
 ! * -- vegetation variables 2
 !******************************************************************
     IF( NPOS == NPOSVTY )THEN
-      NVARS4D=14
+      NVARS4D=16
       CVARS4D(1:NVARS4D)=(/'vtfr        ','lai         ','biomass     ',&
                            'Bloss       ','Bgain       ','Biomstr     ',&
                            'Biomstr2    ','Ag          ','Rd          ',&
                            'An          ','Rsoil_str   ','Reco        ',&
-                         'CO2flux     ','RnoQ10      '/)
+                           'CO2flux     ','RnoQ10      ','BVOCflux1   ',&
+                           'BVOCflux2   '/)
       DO IVAR=1,NVARS4D
         CALL INIT_NCDF_VAR(YD_VARINFO,TRIM(CVARS4D(IVAR)),CCOORD_IN="time vtype lat lon")
         CALL NC_DEF_VAR(NPOS,YD_VARINFO,IDIMID4VEG(1:IDIM4VEG),VARID)

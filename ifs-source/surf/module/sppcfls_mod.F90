@@ -1,72 +1,10 @@
-
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!     ------------------------------------------------------------------
-
-!**   *SPPCFLS* - COMPUTES THE SURFACE (2 M) TEMPERATURE AND HUMIDITY
-!                   WITH STABILITY FROM GELEYN'S INTERPOLATION
-
-!     J.F. MAHFOUF                E.C.M.W.F.    04/10/95.
-!     Modified   P. Viterbo ECMWF 12/05/2005 Externalize SURF
-!                                   (based on vdfppcfls)
-!                H. Hersbach ECMWF 04/12/2009 10-m neutral wind
-
-!     PURPOSE
-!     -------
-
-!     COMPUTE WIND COMPONENTS, TEMPERATURE AND DEWPOINT TEMPERATURE
-!     AT SCREEN LEVEL HEIGHT
-
-!     INTERFACE
-!     ---------
-
-!     *SPPCFLS* IS CALLED BY *VDFMAIN*
-
-!     INPUT PARAMETERS (INTEGER):
-
-!     *KIDIA*        START POINT
-!     *KFDIA*        END POINT
-!     *KLON*         NUMBER OF GRID POINTS PER PACKET
-
-!     INPUT PARAMETERS (REAL):
-
-!     *PUMLEV*       X-VELOCITY COMPONENT AT T-1, lowest atmospheric level
-!     *PVMLEV*       Y-VELOCITY COMPONENT AT T-1, lowest atmospheric level
-!     *PQMLEV*       SPECIFIC HUMUDITY AT T-1, lowest atmospheric level
-!     *PAPHMS*       Surface PRESSURE AT T-1
-!     *PGEOMLEV*     GEOPOTENTIAL AT T-1, lowest atmospheric level
-!     *PCPTGZLEV*    DRY STATIC ENERGY AT LOWEST MODEL LEVEL
-!     *PCPTS*        DRY STATIC ENERGY AT THE SURFACE
-!     *PQSAM*        SPECIFIC HUMIDITY AT THE SURFACE
-!     *PZ0MM*        AERODYNAMIC ROUGHNESS LENGTH
-!     *PZ0HM*        ROUGHNESS LENGTH FOR TEMPERATURE
-!     *PZ0QM*        ROUGHNESS LENGTH FOR MOISTURE
-!     *PBUOM*        BUOYANCE FLUX AT THE SURFACE
-
-!     OUTPUT PARAMETERS (REAL):
-
-!     *PU10*         U-COMPONENT WIND AT 10 M
-!     *PV10*         V-COMPONENT WIND AT 10 M
-!     *P10NU*        U-COMPONENT NEUTRAL WIND AT 10 M
-!     *P10NV*        V-COMPONENT NEUTRAL WIND AT 10 M
-!     *PT2*          TEMPERATURE AT 2 M
-!     *PD2*          DEW POINT TEMPERATURE AT 2 M
-!     *PQ2*          SPECIFIC HUMIDITY AT 2 M
-
-!     METHOD
-!     ------
-
-!     ANALYTIC INTERPOLATION - GELEYN (1988) TELLUS 40A 347-351
-
-!     ------------------------------------------------------------------
-!     REMARK : THE MAIN JUSTIFICATION OF THIS ROUTINE IS 
-!              FOR USE IN TL AND AD VERSIONS OF IFS
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SPPCFLS_MOD
 CONTAINS
