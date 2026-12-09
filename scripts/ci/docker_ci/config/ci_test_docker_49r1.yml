@@ -83,11 +83,14 @@ force_rebuild : True
 # Skip URL HEAD validation (set True for offline / firewalled builds)
 skip_url_validation : False
 
-# Copy this host cache into the test Docker image and configure its ifs-test
-# run to use it before the file/download sources in ifs-test/storage.yaml.
-# The directory must have the paths listed in storage.yaml, for example 49r1/t21/...
-use_local_inidata_cache : True
-local_inidata_cache_dir : "/Users/daha/ifs-test-inidata-cache"
+# Optional host-side initial-data cache. Off by default so the checked-in
+# preset stays portable. To enable it locally, set use_local_inidata_cache
+# to True and give local_inidata_cache_dir an absolute path to your own
+# cache; it is copied into the TEST image and its ifs-test run is pointed at
+# it (before the file/download sources in ifs-test/storage.yaml). The
+# directory must contain the paths listed in storage.yaml, e.g. 49r1/t21/...
+use_local_inidata_cache : False
+local_inidata_cache_dir : ""
 
 # Remove any existing oifs-ci-control/oifs-ci-test container before starting
 # a new one (default True, so reruns do not need manual docker stop/rm).

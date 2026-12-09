@@ -99,6 +99,15 @@ STATUS_NO_NORMS = "FAILED - No NORMS produced"
 STATUS_NOT_RUN = "SKIPPED - Not run"
 STATUS_REUSED_NORMS = "SKIPPED - Reused cached NORMS"
 
+# In-container location of the optional host initial-data cache, copied in by
+# Dockerfile.ci. Only the test image is told to use it (via the named
+# --test-data-path option, which openifs-test resolves to
+# IFS_TEST_CUSTOM_DATA_SOURCE before the file/download sources).
+INCONTAINER_INIDATA_CACHE = "/home/openifs/ifs-test-inidata-cache"
+# Name of the runner-owned directory staged inside each per-label Docker build
+# context. Dockerfile.ci COPYs it unconditionally, so it must always exist.
+STAGED_INIDATA_CACHE_DIR = "ci_local_inidata_cache"
+
 
 def _fresh_stage_statuses():
     return {"build": STATUS_NOT_RUN, "test": STATUS_NOT_RUN}
@@ -152,6 +161,99 @@ def ensure_base_image(config):
             sys.exit(1)
 
 
+def _inidata_cache_overlaps(cache_dir, staged_cache_dir):
+    """Return True if the source cache and the staged dir are the same or nested.
+
+    Compared on real paths so a symlinked alias of either path is caught.
+    Copying an ancestor into a descendant would recurse, and refreshing a
+    staged dir that contains (or is) the source would delete real host data,
+    so any overlap is refused.
+    """
+    src = os.path.realpath(cache_dir)
+    dst = os.path.realpath(staged_cache_dir)
+    if src == dst:
+        return True
+    return os.path.commonpath([src, dst]) in (src, dst)
+
+
+def stage_local_inidata_cache(config, label, branch_build_dir):
+    """Stage the optional host initial-data cache into the Docker build context.
+
+    Dockerfile.ci always COPYs ``STAGED_INIDATA_CACHE_DIR`` from the build
+    context, so that directory is (re)created on every call even when the
+    cache is disabled or omitted. It is the runner's own reserved staging
+    directory under ``branch_build_dir`` — refreshed before use so data from
+    an earlier run (or a previous cache) can never leak into a later build.
+
+    Only the test image is populated and only when
+    ``use_local_inidata_cache`` is True. The configured
+    ``local_inidata_cache_dir`` is validated (non-blank, existing directory,
+    no overlap with the staging dir) BEFORE the staging dir is refreshed, so a
+    bad path never touches real host data. Returns the staged directory path.
+    """
+    logger = logging.getLogger(__name__)
+    staged_cache_dir = os.path.join(branch_build_dir, STAGED_INIDATA_CACHE_DIR)
+
+    enabled = label == "test" and bool(config.get("use_local_inidata_cache", False))
+    cache_dir = None
+    if enabled:
+        raw = config.get("local_inidata_cache_dir", "")
+        if raw is None or not str(raw).strip():
+            raise ValueError(
+                "local_inidata_cache_dir must be set to the host initial-data "
+                "cache path when use_local_inidata_cache is True"
+            )
+        cache_dir = os.path.abspath(
+            os.path.expanduser(os.path.expandvars(str(raw).strip()))
+        )
+        if not os.path.isdir(cache_dir):
+            raise FileNotFoundError(
+                "local_inidata_cache_dir must name an existing directory when "
+                f"use_local_inidata_cache is True: {cache_dir}"
+            )
+        if _inidata_cache_overlaps(cache_dir, staged_cache_dir):
+            raise ValueError(
+                "local_inidata_cache_dir must not be the runner's staging "
+                f"directory or a parent/child of it: {cache_dir} vs "
+                f"{staged_cache_dir}"
+            )
+
+    # Refresh the runner-owned staging directory. Done last (after validation)
+    # so a misconfigured path is rejected before anything is deleted.
+    if os.path.exists(staged_cache_dir):
+        shutil.rmtree(staged_cache_dir)
+    os.makedirs(staged_cache_dir)
+
+    if not enabled:
+        return staged_cache_dir
+
+    logger.info(f"Staging local initial-data cache {cache_dir} into Docker context")
+    shutil.copytree(cache_dir, staged_cache_dir, dirs_exist_ok=True)
+    return staged_cache_dir
+
+
+def _test_command_config(config, label):
+    """Return the config used to build the openifs-test command strings.
+
+    Only the test image with the local initial-data cache enabled gets an
+    extra ``--test-data-path`` flag (a named openifs-test option that sets
+    ``IFS_TEST_CUSTOM_DATA_SOURCE``); it is appended to the existing
+    ``openifs_test_extra_flags`` without mutating the caller's config. Every
+    other case (reference image, disabled or omitted cache) returns the input
+    config unchanged. The flag lands on the configure/build command only,
+    because ``ci_lib.build_test_commands`` forwards extra flags to ``-cb``
+    alone.
+    """
+    if label != "test" or not config.get("use_local_inidata_cache", False):
+        return config
+    runtime_config = dict(config)
+    extra_flags = str(runtime_config.get("openifs_test_extra_flags", "") or "").strip()
+    runtime_config["openifs_test_extra_flags"] = (
+        f"{extra_flags} --test-data-path={INCONTAINER_INIDATA_CACHE}".strip()
+    )
+    return runtime_config
+
+
 def build_branch_image(config, label, branch, build_dir):
     """Stage the source for ``label`` into a per-label build dir and build the image.
 
@@ -175,6 +277,7 @@ def build_branch_image(config, label, branch, build_dir):
         sys.exit(1)
 
     branch_build_dir = os.path.dirname(clone_dir)
+    stage_local_inidata_cache(config, label, branch_build_dir)
     branch_dockerfile = os.path.join(
         branch_build_dir,
         f"Dockerfile_ci_{config['openifs_version']}_{config['base_docker_image']}",
@@ -239,9 +342,10 @@ def run_openifs_tests(container, config, ci_reports, label):
     logger = logging.getLogger(__name__)
     stage_statuses = _fresh_stage_statuses()
 
+    runtime_config = _test_command_config(config, label)
     src = f"source ~/{config['openifs_version']}/oifs-config.edit_me.sh"
     cb_cmd, t_cmd = ci_lib.build_test_commands(
-        config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
+        runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
     )
 
     try:

@@ -65,6 +65,11 @@ USER openifs
 WORKDIR /home/openifs/${OPENIFS_DIR}
 COPY --chown=openifs:openifs ${OPENIFS_DIR} /home/openifs/${OPENIFS_DIR}
 
+# The CI driver always stages this directory in the build context. When
+# use_local_inidata_cache is enabled for the test image it holds the host's
+# initial-data cache for ifs-test to use; otherwise it is empty.
+COPY --chown=openifs:openifs ci_local_inidata_cache /home/openifs/ifs-test-inidata-cache
+
 # Patch oifs-config.edit_me.sh so OIFS_HOME points at the copied source dir
 # and source it on every shell login (matches the full Dockerfile).
 RUN sed -i 's|export OIFS_HOME="${HOME}/.*"|export OIFS_HOME="${HOME}/'${OPENIFS_DIR}'"|g' oifs-config.edit_me.sh && \
