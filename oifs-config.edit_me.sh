@@ -27,7 +27,7 @@ export OIFS_PLATFORM="local"
 #--- set principal OIFS variables ------------------------------
 
 export OIFS_CYCLE=49r1
-export OIFS_CLIMATE="climate.v022"
+export OIFS_CLIMATE="climate.v021"
 
 #---Base code assumes openifs and openifs-expt are installed
 #---in $HOME. Either these can be changed by the user------------

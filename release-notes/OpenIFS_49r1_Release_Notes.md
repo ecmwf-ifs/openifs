@@ -42,7 +42,7 @@ Cycle 49r1 includes:
 
 These changes can affect results over land compared with OpenIFS 48r1.1.
 
-OpenIFS 49r1 uses **climate.v022**, which includes corrections and updates relative to the climate data originally used operationally with IFS Cycle 49r1, including changes to urban and wetland fields.
+OpenIFS 49r1 uses **climate.v021**, which includes corrections and updates relative to the climate data originally used operationally with IFS Cycle 49r1, including changes to urban and wetland fields.
 
 ### Ocean waves and atmosphere–wave coupling
 
@@ -78,7 +78,7 @@ Users should:
 
 - start from the supplied 49r1 namelists;
 - use the matching 49r1 radiation and static data;
-- use **climate.v022** for the required grid;
+- use **climate.v021** for the required grid;
 - use cycle-matched initial and boundary data; and
 - reapply experiment-specific namelist changes individually.
 
@@ -118,7 +118,7 @@ These should not be treated as mechanical substitutions without checking the int
 
 OpenIFS 49r1 updates the standalone dependency set, including ECMWF libraries such as ecBuild, ecCodes, eckit, fckit, metkit, FDB and MultIO.
 
-The release also uses the separately maintained **ecWAM** library rather than including most wave-model source directly within the IFS source tree.
+With IFS CY49R1, the ECMWF wave model, ecWAM, is now available as open-source software under the Apache License 2.0. In OpenIFS 49r1, ecWAM v1.0 is bundled under ifs-source/contrib/ecwam.
 
 ### Build requirements
 
@@ -139,7 +139,7 @@ Users maintaining developments involving field storage, alternative precision, t
 To migrate an existing experiment:
 
 1. Start from the supplied OpenIFS 49r1 configuration and namelists.
-2. Install the matching radiation and static data and **climate.v022** files for the required grid.
+2. Install the matching radiation and static data and **climate.v021** files for the required grid.
 3. Use cycle-matched initial and boundary data.
 4. Reapply experiment-specific namelist changes rather than copying complete 48r1.1 namelist groups.
 5. Retain `NAMNUDGLH` where required by the supplied 3-D configuration.
