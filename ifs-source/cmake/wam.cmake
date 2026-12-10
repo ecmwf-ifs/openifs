@@ -11,20 +11,16 @@ ecbuild_info("[wam]")
 ##################################################################################################################
 ### Add ecwam project depending on ifs-source configuration
 
-set( ECWAM_PROJECT_NAME ecwam_${prec} )
-ifs_propagate_flags( ${ECWAM_PROJECT_NAME} )
-
-set( ECWAM_${PREC}_ENABLE_SINGLE_PRECISION OFF  )
-if( HAVE_SINGLE_PRECISION )
-  set( ECWAM_${PREC}_ENABLE_SINGLE_PRECISION ON  )
+ecbuild_find_package( ecwam REQUIRED )
+if( ${prec} STREQUAL dp )
+  if( NOT ecwam_HAVE_DOUBLE_PRECISION )
+      ecbuild_critical("libecwam_dp not found.")
+  endif()
+elseif( ${prec} STREQUAL sp )
+  if( NOT ecwam_HAVE_SINGLE_PRECISION )
+      ecbuild_critical("libecwam_sp not found.")
+  endif()
 endif()
-set( ECWAM_${PREC}_OCEANMODEL_LIBRARIES ${NEMOGCMCOUP_LIBRARIES} )
-set( ECWAM_${PREC}_OCEANMODEL_HAVE_SINGLE_PRECISION ${NEMO_${PREC}_HAVE_SINGLE_PRECISION} )
-set( ECWAM_${PREC}_ENABLE_UNWAM ON  )
-set( ECWAM_${PREC}_ENABLE_ECFLOW ON )
-
-add_subdirectory( contrib/ecwam )
-ecbuild_find_package( ${ECWAM_PROJECT_NAME} REQUIRED )
 
 ##################################################################################################################
 ### Files that need to be part of arpifs.${PREC} target
@@ -70,7 +66,7 @@ set( ECWAM_LIBRARIES ecwam_${prec} wam_intfb )
 ##################################################################################################################
 ### Tools that don't need data assimilation, and not yet part of ecwam
 
-if( ${ECWAM_PROJECT_NAME}_HAVE_UNWAM )
+if( ecwam_HAVE_UNWAM )
   list( APPEND WAM_DEFINITIONS WAM_HAVE_UNWAM )
   ecbuild_info("ecwam was compiled with UNWAM support")
 else()
@@ -82,6 +78,7 @@ foreach(program IN ITEMS
     bouint
     preproc
     preset
+    combine_bathy_laked
     create_wam_bathymetry
     create_wam_bathymetry_ETOPO1 )
 
@@ -89,7 +86,7 @@ foreach(program IN ITEMS
       add_custom_target(${program}-create_symlink
         ALL
         COMMAND ${CMAKE_COMMAND} -E
-        create_symlink $<TARGET_FILE_NAME:${ECWAM_PROJECT_NAME}-${program}> ${CMAKE_BINARY_DIR}/bin/${program}
+        create_symlink $<TARGET_FILE_NAME:ecwam-${program}-${prec}> ${CMAKE_BINARY_DIR}/bin/${program}
       )
       install(FILES ${CMAKE_BINARY_DIR}/bin/${program} TYPE BIN)
     endif()

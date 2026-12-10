@@ -6,14 +6,15 @@
 ! granted to it by virtue of its status as an intergovernmental organisation
 ! nor does it submit to any jurisdiction
 
-SUBROUTINE PERTOBS(YDRIP,YDODB,YDGEOMETRY)
+SUBROUTINE PERTOBS(YDODB,YDGEOMETRY,KWINLEN)
 USE GEOMETRY_MOD , ONLY : GEOMETRY
-USE YOMRIP , ONLY : TRIP
+use parkind1 , only:&
+ & jpim
 USE YOMDB
 USE RANDOM_NUMBERS_MIX
 USE DBASE_MOD, ONLY : DBASE
-TYPE(TRIP) ,INTENT(INOUT) :: YDRIP
 CLASS(DBASE), INTENT(INOUT) :: YDODB
 TYPE(GEOMETRY), INTENT(IN) :: YDGEOMETRY
+INTEGER(KIND=JPIM), INTENT(IN) :: KWINLEN
 call abor1("PERTOBS should never be called with this build configuration - EXITING")
 END SUBROUTINE PERTOBS

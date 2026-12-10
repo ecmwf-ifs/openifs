@@ -50,7 +50,7 @@ SUBROUTINE BASCOE_PHO_CHAPMAN( PZKM, PSZA, PCHAPMAN, PH )
 
 ! * LOCAL
     CHARACTER(LEN=*), PARAMETER   :: CL_MY_NAME   = 'BASCOE_PHO_CHAPMAN'
-    REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265/180._JPRB       ! degree to radian
+    REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265_JPRB/180._JPRB       ! degree to radian
     REAL(KIND=JPRB), PARAMETER :: ZR0 = 6371.0d0              ! effective earth radius (km)
     REAL(KIND=JPRB), PARAMETER :: ZHMEAN = 7._JPRB            ! mean scale height (km)
 
@@ -102,7 +102,7 @@ SUBROUTINE BASCOE_PHO_CHAPMAN( PZKM, PSZA, PCHAPMAN, PH )
    &    * ( SQRT(Zsinkhi) * EXP( Zxp*(1._JPRB - Zsinkhi)) - 0.5_JPRB*Zerfcexp )
       Zresult = Zchap_fct
     ENDIF
-    IF( Zchap_fct < 1. ) ierr = 3
+    IF( Zchap_fct < 1._JPRB ) ierr = 3
 
     PCHAPMAN = Zresult
 

@@ -70,9 +70,9 @@ REAL(KIND=JPRB),INTENT(out) :: PAJVAL(2)          ! selected J-values
 REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
 INTEGER(KIND=JPIM) :: JDISS
 
-REAL(KIND=JPRB), PARAMETER :: Zvery_large = 9.E29
+REAL(KIND=JPRB), PARAMETER :: Zvery_large = 9.E29_JPRB
 !REAL(KIND=JPRB), PARAMETER :: cst = (1.E-4/RG)*( RNAVO / (1.E-3* RMD) ) 1.E3 / 2.687E19  ! molec/cm2 -> DU
-REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265/180._JPRB       ! degree to radian
+REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265_JPRB/180._JPRB       ! degree to radian
 
 
 INTEGER(KIND=JPIM) :: izen, jlev,  idx1(1), io3lo, io3hi, idx(4)
@@ -132,7 +132,7 @@ IF (LHOOK) CALL DR_HOOK('N2O_J_INTERP',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
 !  Interpolate o3col_tables as a function of model altitude
 !-----------------------------------------------------------------------
-      IF( ( zjlev_tables(jlev) - PZKM ) >= 1.e-3 ) THEN
+      IF( ( zjlev_tables(jlev) - PZKM ) >= 1.e-3_JPRB ) THEN
          Zdlev = zjlev_tables(jlev) - zjlev_tables(jlev-1)
          Zb1(:) = (o3col_tables(jlev,:)-o3col_tables(jlev-1,:)) / Zdlev
          Zb0(:) = o3col_tables(jlev,:) - zb1(:)*zjlev_tables(jlev)
@@ -218,7 +218,7 @@ CONTAINS
       IMPLICIT NONE
 
       REAL(KIND=JPRB)            :: PHO_CHAPMAN_N2O
-      REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265/180._JPRB       ! degree to radian
+      REAL(KIND=JPRB), PARAMETER :: ZD2R =  3.14159265_JPRB/180._JPRB       ! degree to radian
       REAL(KIND=JPRB), PARAMETER :: ZR0 = 6356.7                ! effective earth radius (km)
 
 ! * INPUTS:

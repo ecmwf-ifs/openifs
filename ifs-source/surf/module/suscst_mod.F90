@@ -1,34 +1,10 @@
-
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**   *SUSCST* IS THE SET-UP ROUTINE FOR COMMON BLOCK *YOS_CST*
-!              This contains the fundamental model constants
-
-!     INTERFACE.
-!     ----------
-!     CALL *SUSCST* FROM *SUSURF*
-
-!     METHOD.
-!     -------
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     ----------
-
-!     Original    P. Viterbo      May 2005
-!        Based on the IFS sucst
-
-!     Modified:  
-!         P. Bechtold 26-03-2012: Add PRCORIO PRPLRG factor for small planet
-!      F. Vana  05-Mar-2015  Support for single precision
+! nor does it submit to any jurisdiction
 
 MODULE SUSCST_MOD
 CONTAINS

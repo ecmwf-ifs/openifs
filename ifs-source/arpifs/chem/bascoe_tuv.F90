@@ -110,10 +110,10 @@ IMPLICIT NONE
 !-----------------------------------------------------------------------
   CHARACTER(LEN=*), PARAMETER    :: CL_MY_NAME   = 'BASCOE_TUV'
   LOGICAL, PARAMETER :: LLSPHERE = .TRUE.                   ! .true. to calc pseudo-spherical
-  REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0 ! pi
-  REAL(KIND=JPRB), PARAMETER :: ZD2R = ZPIR/180.E0          ! degree to radian
-  REAL(KIND=JPRB), PARAMETER :: ZSOLID_ANGLEI = 1./(4. * ZPIR)
-  REAL(KIND=JPRB), PARAMETER :: ZKBOLTZ = 1.38065E-23       ! Boltzmann constant (J/K/molec)
+  REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0_JPRB ! pi
+  REAL(KIND=JPRB), PARAMETER :: ZD2R = ZPIR/180.E0_JPRB          ! degree to radian
+  REAL(KIND=JPRB), PARAMETER :: ZSOLID_ANGLEI = 1._JPRB/(4._JPRB * ZPIR)
+  REAL(KIND=JPRB), PARAMETER :: ZKBOLTZ = 1.38065E-23_JPRB       ! Boltzmann constant (J/K/molec)
 
 !-----------------------------------------------------------------------
 !       ... Local variables
@@ -239,17 +239,17 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_TUV',0,ZHOOK_HANDLE )
             DO ILEV = 0, KLEVTURBO-1
                DO IDENS = 1, nabspec
                   call BASCOE_PHO_CHAPMAN( PZS(ILEV), PSZA, ZCHAPMAN_CORR, 1.E-5_JPRB*P_HDENS(ILEV,IDENS) )
-                  ZMU2(ILEV,IDENS) = 1. / ZCHAPMAN_CORR
+                  ZMU2(ILEV,IDENS) = 1._JPRB / ZCHAPMAN_CORR
                ENDDO
             ENDDO
             DO ILEV = KLEVTURBO, KMXCLY
                call BASCOE_PHO_CHAPMAN( PZS(ILEV), PSZA, ZCHAPMAN_CORR, 1.E-5_JPRB*P_HDENS(ILEV,air) )
-               ZMU2(ILEV,1:NABSPEC) = 1. / ZCHAPMAN_CORR
+               ZMU2(ILEV,1:NABSPEC) = 1._JPRB / ZCHAPMAN_CORR
             ENDDO
          ELSE
             DO ILEV = 0, KMXCLY
                call BASCOE_PHO_CHAPMAN( PZS(ILEV), PSZA, ZCHAPMAN_CORR )
-               ZMU2(ILEV,1:NABSPEC) = 1. / ZCHAPMAN_CORR
+               ZMU2(ILEV,1:NABSPEC) = 1._JPRB / ZCHAPMAN_CORR
             ENDDO
         ENDIF
       ENDIF
@@ -312,7 +312,7 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_TUV',0,ZHOOK_HANDLE )
 !       ... Solve the one-dimensional radiative transfer equation
 !           to obtain mean intensities for each wavelength.
 !---------------------------------------------------------------------
-         ZUAVG(iv,0:KMXCLY) = 0.
+         ZUAVG(iv,0:KMXCLY) = 0._JPRB
 
          IF( iv > iv_srb1 ) THEN
 !---------------------------------------------------------------------
@@ -342,8 +342,8 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_TUV',0,ZHOOK_HANDLE )
 !       ... At SRB and shorter wl: direct absorption and single scattering
 !           delta scaling (ZDELSC) for total optical depth ZTAUTOTAL
 !-----------------------------------------------------------------------
-            ZUAVG(iv,0) = 1.
-            ZDELSC(1:KMXCLY) = (1. - ZSSALB(1:KMXCLY,iv) * ZGG(1:KMXCLY,iv) * ZGG(1:KMXCLY,iv))
+            ZUAVG(iv,0) = 1._JPRB
+            ZDELSC(1:KMXCLY) = (1._JPRB - ZSSALB(1:KMXCLY,iv) * ZGG(1:KMXCLY,iv) * ZGG(1:KMXCLY,iv))
             IF( iv < iv_srb0 .and. ( .not. sw_lya .or. &
      &                             (sw_lya .and. iv /= iv_lya ) ) ) THEN
                ZTAUTOTAL(1:KMXCLY) = ZDELSC(1:KMXCLY) * &
@@ -370,7 +370,7 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_TUV',0,ZHOOK_HANDLE )
          ENDIF
       ENDDO                        ! of wavelength loop
 
-      PDRAT = 0.
+      PDRAT = 0._JPRB
 !-----------------------------------------------------------------------
 !       ... Integrate over wavelength to obtain photodissociation
 !           and heating rates.
@@ -395,12 +395,12 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_TUV',0,ZHOOK_HANDLE )
 
       CALL SOLHEAT_EFFIC( KMXCLY, ZPMB, ZEFSHO2, ZEFSHO3 )
       CALL SOLHEAT_RATES( KMXCLY, PZS, ZCRST, ZUAVG, ZEFSHO2, ZEFSHO3, PWRAT )
-      ZHEATCON(0:KMXCLY) = 1. / ( 4.8097e-23 * P_CP(0:KMXCLY) )
+      ZHEATCON(0:KMXCLY) = 1._JPRB / ( 4.8097e-23_JPRB * P_CP(0:KMXCLY) )
       PWRAT(1,0:KMXCLY) = ZHEATCON * PWRAT(1,0:KMXCLY) * PDENS(0:KMXCLY,O2abs) / PDENS(0:KMXCLY,air)
       PWRAT(2,0:KMXCLY) = ZHEATCON * PWRAT(2,0:KMXCLY) * PDENS(0:KMXCLY,O3abs) / PDENS(0:KMXCLY,air)
 
       DO ILEV=0,KMXCLY
-                  IF (PWRAT(2,ILEV)<0.0) WRITE(*,*) 'in TUV: ',PWRAT(2,ILEV)
+                  IF (PWRAT(2,ILEV)<0.0_JPRB) WRITE(*,*) 'in TUV: ',PWRAT(2,ILEV)
       ENDDO
 
 
@@ -428,16 +428,16 @@ SUBROUTINE TWOSTREAM_PLANE( KMXCLY, PMU2, PALBEDO, PDTAUCIV, PSSALBIV, PGIV, &
 !           To be called separately for each wavelength interval iv
 !           Plane-parallel + Chapman approximation
 !-----------------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM     ,JPRB
+USE PARKIND1  ,ONLY : JPIM     ,JPRB, JPRD
 USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 
       IMPLICIT NONE
 !-----------------------------------------------------------------------
 !       ... PARAMETERS
 !-----------------------------------------------------------------------
-      REAL(KIND=JPRB), PARAMETER :: ZEPS = 1.E-3, ZPRECIS = 1.E-7
-      REAL(KIND=JPRB), PARAMETER :: ZPIFS = 1.
-      REAL(KIND=JPRB), PARAMETER :: ZFDN0 = 0.
+      REAL(KIND=JPRB), PARAMETER :: ZEPS = 1.E-3_JPRB, ZPRECIS = 1.E-7_JPRB
+      REAL(KIND=JPRB), PARAMETER :: ZPIFS = 1._JPRB
+      REAL(KIND=JPRB), PARAMETER :: ZFDN0 = 0._JPRB
 
 !-----------------------------------------------------------------------
 !       ... Dummy args
@@ -472,7 +472,7 @@ USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
       REAL(KIND=JPRB)  :: ZOM, ZTAU, ZF, ZG
       REAL(KIND=JPRB), DIMENSION(KMXCLY) :: ZLAM, ZTAUN, ZBGAM, ZE1, ZE2, ZE3, ZE4, &
      &                          ZCUP, ZCDN, ZCUPTN, ZCDNTN, ZMU1
-      REAL(KIND=JPRB), DIMENSION(2*KMXCLY) :: ZA, ZB, ZD, ZY   ! 2*KMXCLY = nb of rows in the matrix
+      REAL(KIND=JPRD), DIMENSION(2*KMXCLY) :: ZA, ZB, ZD, ZY   ! 2*KMXCLY = nb of rows in the matrix
       REAL(KIND=JPHOOK)  :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
@@ -490,7 +490,7 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
 !           ZDIVISR = prevents division by zero
 !-----------------------------------------------------------------------
       IKNROWS = 2*KMXCLY
-      ZTAUC = 0.
+      ZTAUC = 0._JPRB
       DO JL = 1,KMXCLY
          ZG = PGIV(JL)
          ZTAU = PDTAUCIV(JL)
@@ -498,30 +498,30 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
 !       ... Stay away from 1 by precision.  for g, also stay away from -1
 !-----------------------------------------------------------------------
-         ZTEMPG = MIN( ABS(ZG),1. - ZPRECIS )
+         ZTEMPG = MIN( ABS(ZG),1._JPRB - ZPRECIS )
          ZG = SIGN( ZTEMPG,ZG )
-         ZOM = MIN( ZOM,1. - ZPRECIS )
+         ZOM = MIN( ZOM,1._JPRB - ZPRECIS )
 !-----------------------------------------------------------------------
 !       ... Delta-scaling
 !-----------------------------------------------------------------------
          ZF = ZG*ZG
-         ZG = (ZG - ZF) / (1. - ZF)
-         ZTAUN(JL) = (1. - ZOM*ZF)*ZTAU
-         ZOM = (1. - ZF)*ZOM / (1. - ZOM*ZF)
+         ZG = (ZG - ZF) / (1._JPRB - ZF)
+         ZTAUN(JL) = (1._JPRB - ZOM*ZF)*ZTAU
+         ZOM = (1._JPRB - ZF)*ZOM / (1._JPRB - ZOM*ZF)
 !-----------------------------------------------------------------------
 !       ... The following gamma equations are from pg 16,289, table 1
 !-----------------------------------------------------------------------
 !       ... Eddington approximation
 !-----------------------------------------------------------------------
-         ZGAM1 = .25 * (7. - ZOM*(4. + 3.*ZG))
-         ZGAM2 = -.25 * (1. - ZOM*(4. - 3.*ZG))
-         ZGAM3 = .25 * (2. - 3.*ZG*PMU2(JL))
-         ZGAM4 = 1. - ZGAM3
+         ZGAM1 = .25_JPRB * (7._JPRB - ZOM*(4._JPRB + 3._JPRB*ZG))
+         ZGAM2 = -.25_JPRB * (1._JPRB - ZOM*(4._JPRB - 3._JPRB*ZG))
+         ZGAM3 = .25_JPRB * (2._JPRB - 3._JPRB*ZG*PMU2(JL))
+         ZGAM4 = 1._JPRB - ZGAM3
 !-----------------------------------------------------------------------
 !       ... Hemispheric mean; quadrature
 !           save mu1 for use in converting irradiance to actinic flux
 !-----------------------------------------------------------------------
-         ZMU1(JL) = (1. - ZOM) / (ZGAM1 - ZGAM2)
+         ZMU1(JL) = (1._JPRB - ZOM) / (ZGAM1 - ZGAM2)
 !-----------------------------------------------------------------------
 !       ... lambda = pg 16,290 equation 21
 !           big gamma = pg 16,290 equation 22
@@ -532,8 +532,8 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
 !       ... e1 - e4 = pg 16,292 equation 44
 !-----------------------------------------------------------------------
-         ZE1(JL) = 1. + ZBGAM(JL)*ZEXPON
-         ZE2(JL) = 1. - ZBGAM(JL)*ZEXPON
+         ZE1(JL) = 1._JPRB + ZBGAM(JL)*ZEXPON
+         ZE2(JL) = 1._JPRB - ZBGAM(JL)*ZEXPON
          ZE3(JL) = ZBGAM(JL) + ZEXPON
          ZE4(JL) = ZBGAM(JL) - ZEXPON
 
@@ -546,12 +546,12 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
          ZEXPON0 = EXP( -ZTAUC/PMU2(JL) )
          ZEXPON1 = EXP( -(ZTAUC + ZTAUN(JL))/PMU2(JL) )
-         ZDIVISR = ZLAM(JL)*ZLAM(JL) - 1./(PMU2(JL)*PMU2(JL))
+         ZDIVISR = ZLAM(JL)*ZLAM(JL) - 1._JPRB/(PMU2(JL)*PMU2(JL))
          ZTEMP = MAX( ZEPS,ABS(ZDIVISR) )
          ZDIVISR = SIGN( ZTEMP,ZDIVISR )
 
-         ZUP = ZOM*ZPIFS*((ZGAM1 - 1./PMU2(JL))*ZGAM3 + ZGAM4*ZGAM2)/ZDIVISR
-         ZDN = ZOM*ZPIFS*((ZGAM1 + 1./PMU2(JL))*ZGAM4 + ZGAM2*ZGAM3)/ZDIVISR
+         ZUP = ZOM*ZPIFS*((ZGAM1 - 1._JPRB/PMU2(JL))*ZGAM3 + ZGAM4*ZGAM2)/ZDIVISR
+         ZDN = ZOM*ZPIFS*((ZGAM1 + 1._JPRB/PMU2(JL))*ZGAM4 + ZGAM2*ZGAM3)/ZDIVISR
 
 !-----------------------------------------------------------------------
 !       ... cup and cdn are when tau is equal to zero
@@ -574,7 +574,7 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
 !       ... The following are from pg 16,292  equations 39 - 43.
 !           set up first row of matrix:
 !-----------------------------------------------------------------------
-      ZA(1) = 0.
+      ZA(1) = 0._JPRB
       ZB(1) = ZE1(1)
       ZD(1) = -ZE2(1)
       ZY(1) = ZFDN0 - ZCDN(1)
@@ -610,7 +610,7 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
       ZA(IKNROWS) = ZE1(KMXCLY) - PALBEDO*ZE3(KMXCLY)
       ZB(IKNROWS) = ZE2(KMXCLY) - PALBEDO*ZE4(KMXCLY)
-      ZD(IKNROWS) = 0.
+      ZD(IKNROWS) = 0._JPRB
       ZY(IKNROWS) = ZSSFC - ZCUPTN(KMXCLY) + PALBEDO*ZCDNTN(KMXCLY)
 
 !-----------------------------------------------------------------------
@@ -623,12 +623,12 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_PLANE',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
 !       ... The following equations are from pg 16,291  equations 31 & 32
 !-----------------------------------------------------------------------
-      PFDR(0) = 1.
+      PFDR(0) = 1._JPRB
       PFDN(0) = ZFDN0 / ZMU1(1)
       PFUP(0) =  (ZY(1)*ZE3(1) - ZY(2)*ZE4(1) + ZCUP(1)) / ZMU1(1)
 
       IROW = 1
-      ZTAUG = 0.
+      ZTAUG = 0._JPRB
       DO ILEV = 1,KMXCLY
          ZTAUG = ZTAUG + ZTAUN(ILEV)
          PFDR(ILEV) = EXP( -ZTAUG/PMU2(ILEV) )
@@ -661,9 +661,9 @@ USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 !-----------------------------------------------------------------------
 !       ... PARAMETERS
 !-----------------------------------------------------------------------
-      REAL(KIND=JPRB), PARAMETER :: ZEPS = 1.E-3, ZPRECIS = 1.E-7
-      REAL(KIND=JPRB), PARAMETER :: ZPIFS = 1.
-      REAL(KIND=JPRB), PARAMETER :: ZFDN0 = 0.
+      REAL(KIND=JPRB), PARAMETER :: ZEPS = 1.E-3_JPRB, ZPRECIS = 1.E-7_JPRB
+      REAL(KIND=JPRB), PARAMETER :: ZPIFS = 1._JPRB
+      REAL(KIND=JPRB), PARAMETER :: ZFDN0 = 0._JPRB
       REAL(KIND=JPRB), PARAMETER :: ZLARGEST = HUGE(ZLARGEST)   ! largest number
 
 !-----------------------------------------------------------------------
@@ -698,19 +698,21 @@ USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 !-----------------------------------------------------------------------
       INTEGER(KIND=JPIM) :: ILEV, i, j
       INTEGER(KIND=JPIM) :: IROW, IKNROWS
-      REAL(KIND=JPRB)  :: ZTEMPG
-      REAL(KIND=JPRB)  :: ZSUMTAU
-      REAL(KIND=JPRB)  :: ZSSFC
-      REAL(KIND=JPRB)  :: ZTAUG
-      REAL(KIND=JPRB)  :: ZEXPON, ZEXPON0, ZEXPON1
-      REAL(KIND=JPRB)  :: ZDIVISR, ZUP, ZDN, ZTEMP
-      REAL(KIND=JPRB)  :: ZGAM1, ZGAM2, ZGAM3, ZGAM4
-      REAL(KIND=JPRB)  :: ZOM, ZF, ZG
-      REAL(KIND=JPRB), DIMENSION(KMXCLY) :: ZLAM, ZTAUN, ZBGAM, ZE1, ZE2, ZE3, ZE4, &
+      REAL(KIND=JPRD)  :: ZTEMPG
+      REAL(KIND=JPRD)  :: ZSUMTAU
+      REAL(KIND=JPRD)  :: ZSSFC
+      REAL(KIND=JPRD)  :: ZTAUG
+      REAL(KIND=JPRD)  :: ZEXPON0, ZEXPON1
+      REAL(KIND=JPRD)  :: ZEXPON
+      REAL(KIND=JPRD)  :: ZDIVISR, ZUP, ZDN, ZTEMP
+      REAL(KIND=JPRD)  :: ZGAM1, ZGAM2, ZGAM3, ZGAM4
+      REAL(KIND=JPRD)  :: ZOM, ZF, ZG
+      REAL(KIND=JPRD), DIMENSION(KMXCLY) :: ZLAM, ZTAUN
+      REAL(KIND=JPRD), DIMENSION(KMXCLY) :: ZBGAM, ZE1, ZE2, ZE3, ZE4, &
      &                          ZCUP, ZCDN, ZCUPTN, ZCDNTN, ZMU1
-      REAL(KIND=JPRB), DIMENSION(0:KMXCLY) :: ZTAUSLA, ZTAUC, ZMU3
-      REAL(KIND=JPRB), DIMENSION(2*KMXCLY) :: ZA, ZB, ZD, ZY  ! 2*KMXCLY = nb of rows in the matrix
-      REAL(KIND=JPRB)  :: zero
+      REAL(KIND=JPRD), DIMENSION(0:KMXCLY) :: ZTAUSLA, ZTAUC, ZMU3
+      REAL(KIND=JPRD), DIMENSION(2*KMXCLY) :: ZA, ZB, ZD, ZY  ! 2*KMXCLY = nb of rows in the matrix
+      REAL(KIND=JPRD)  :: zero
       REAL(KIND=JPHOOK)  :: ZHOOK_HANDLE
 
 
@@ -866,7 +868,7 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_SPHERE',0,ZHOOK_HANDLE )
 !       ... The following are from pg 16,292  equations 39 - 43.
 !           set up first row of matrix:
 !-----------------------------------------------------------------------
-      ZA(1) = 0.
+      ZA(1) = 0._JPRB
       ZB(1) = ZE1(1)
       ZD(1) = -ZE2(1)
       ZY(1) = ZFDN0 - ZCDN(1)
@@ -902,7 +904,7 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_SPHERE',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
       ZA(IKNROWS) = ZE1(KMXCLY) - PALBEDO*ZE3(KMXCLY)
       ZB(IKNROWS) = ZE2(KMXCLY) - PALBEDO*ZE4(KMXCLY)
-      ZD(IKNROWS) = 0.
+      ZD(IKNROWS) = 0._JPRB
       ZY(IKNROWS) = ZSSFC - ZCUPTN(KMXCLY) + PALBEDO*ZCDNTN(KMXCLY)
 
 !-----------------------------------------------------------------------
@@ -920,7 +922,7 @@ IF (LHOOK) CALL DR_HOOK('TWOSTREAM_SPHERE',0,ZHOOK_HANDLE )
       PFUP(0) =  (ZY(1)*ZE3(1) - ZY(2)*ZE4(1) + ZCUP(1)) / ZMU1(1)
 
       IROW = 1
-      ZTAUG = 0.
+      ZTAUG = 0._JPRB
       DO ILEV = 1,KMXCLY
          PFDR(ILEV) = EXP( -ZTAUSLA(ILEV) )
          PFDN(ILEV) =  (ZY(IROW)*ZE3(ILEV) + ZY(IROW+1)*ZE4(ILEV) + ZCDNTN(ILEV)) &
@@ -1065,10 +1067,10 @@ USE BASCOE_TUV_MODULE, only : sw_lya
 !------------------------------------------------------------------
       REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
       INTEGER(KIND=JPIM) :: ic
-      REAL(KIND=JPRB), save :: ZB(3) = (/ 0.392161, 0.380645, 0.226447 /)
-      REAL(KIND=JPRB), save :: ZC(3) = (/8.30842e-21, 1.41793e-20, 6.61628e-21/)
-      REAL(KIND=JPRB), save :: ZD(3) = (/3.61207e-21, 5.08214e-21, 1.60035e-21/)
-      REAL(KIND=JPRB), save :: ZE(3) = (/8.54654e-21, 1.50741e-20, 6.63640e-21/)
+      REAL(KIND=JPRB), save :: ZB(3) = (/ 0.392161_JPRB, 0.380645_JPRB, 0.226447_JPRB /)
+      REAL(KIND=JPRB), save :: ZC(3) = (/8.30842e-21_JPRB, 1.41793e-20_JPRB, 6.61628e-21_JPRB/)
+      REAL(KIND=JPRB), save :: ZD(3) = (/3.61207e-21_JPRB, 5.08214e-21_JPRB, 1.60035e-21_JPRB/)
+      REAL(KIND=JPRB), save :: ZE(3) = (/8.54654e-21_JPRB, 1.50741e-20_JPRB, 6.63640e-21_JPRB/)
 
 IF (LHOOK) CALL DR_HOOK('LYA',0,ZHOOK_HANDLE )
 
@@ -1077,8 +1079,8 @@ IF (LHOOK) CALL DR_HOOK('LYA',0,ZHOOK_HANDLE )
 !           Lyman-alpha line
 !           (Chabrillat and Kockarts, submitted to GRL, 1997)
 !------------------------------------------------------------------
-      PRMLYA = 0.
-      PRO2LYA = 0.
+      PRMLYA = 0._JPRB
+      PRO2LYA = 0._JPRB
       IF( sw_lya ) THEN
          DO ic = 1, 3
             PRMLYA(0:KMXCLY) = PRMLYA(0:KMXCLY) + ZB(ic) * EXP( -ZC(ic) * PCOLO2X(0:KMXCLY) )
@@ -1112,9 +1114,9 @@ USE BASCOE_TUV_MODULE, only : MXWVN, iv_lya
 !       ... PARAMETERS
 !-----------------------------------------------------------------------
       REAL(KIND=JPRB), PARAMETER ::  ZC(4) = &
-     &            (/ .92621, .133960, -.076863, .006897 /)
+     &            (/ .92621_JPRB, .133960_JPRB, -.076863_JPRB, .006897_JPRB /)
       REAL(KIND=JPRB), PARAMETER :: ZB(4) = &
-     &            (/ .75349, .0036, .059468, -.022795 /)
+     &            (/ .75349_JPRB, .0036_JPRB, .059468_JPRB, -.022795_JPRB /)
 !-----------------------------------------------------------------------
 !       ... Dummy args
 !-----------------------------------------------------------------------
@@ -1213,7 +1215,7 @@ USE BASCOE_TUV_MODULE, only : MXWVN, nheatspec, ivbegin, ivend, hv, denerg_O2, d
 !       ... Local variables
 !-----------------------------------------------------------------------
       CHARACTER(LEN=*), PARAMETER    :: CL_MY_NAME   = 'SOLHEAT_RATES'
-      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0 ! pi
+      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0_JPRB ! pi
       REAL(KIND=JPRB), PARAMETER :: ZFOURPI = 4. * ZPIR
 
       REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
@@ -1251,10 +1253,10 @@ IF (LHOOK) CALL DR_HOOK('SOLHEAT_RATES',0,ZHOOK_HANDLE )
      &                                    * hv(IWAVE)
       ENDDO
 
-      IF( any( ZXSECT(J_o2_o,0:ILEV60-1,ivbegin(J_o2_o):ivend(J_o2_o)) < 0. )) THEN
+      IF( any( ZXSECT(J_o2_o,0:ILEV60-1,ivbegin(J_o2_o):ivend(J_o2_o)) < 0._JPRB )) THEN
          CALL ABOR1( CL_MY_NAME//': bug found, o2_o(1a)' )
       ENDIF
-      IF( any( ZXSECT(J_o2_o,ILEV60:KMXCLY,ivbegin(J_o2_o):ivend(J_o2_o)) < 0. )) THEN
+      IF( any( ZXSECT(J_o2_o,ILEV60:KMXCLY,ivbegin(J_o2_o):ivend(J_o2_o)) < 0._JPRB )) THEN
          CALL ABOR1( CL_MY_NAME//': bug found, o2_o(1b)' )
       ENDIF
 
@@ -1374,7 +1376,7 @@ USE YOMHOOK   , ONLY : LHOOK,   DR_HOOK, JPHOOK
 !-----------------------------------------------------------------------
 !       ... Local variables
 !-----------------------------------------------------------------------
-      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0
+      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0_JPRB
       REAL(KIND=JPRB), PARAMETER :: ZD2R = ZPIR/180.E0        ! degree to radian
       REAL(KIND=JPRB), PARAMETER :: ZR0  = 6371.0E0          ! Effective earth radius (km)
       REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
@@ -1470,8 +1472,8 @@ USE BASCOE_TUV_MODULE, only : nwvn_srb, ako, bko
 
 IF (LHOOK) CALL DR_HOOK('SRB',0,ZHOOK_HANDLE )
 
-      PRM = 0.
-      PRO2 = 0.
+      PRM = 0._JPRB
+      PRO2 = 0._JPRB
       DO iv = 1,nwvn_srb
          DO ic = 1,11,2
             PRM(:,iv) = PRM(:,iv) &
@@ -1519,7 +1521,7 @@ USE BASCOE_TUV_MODULE, only : MXWVN
 !-----------------------------------------------------------------------
 !       ... PARAMETERS
 !-----------------------------------------------------------------------
-      REAL(KIND=JPRB), PARAMETER  :: ZTMIN = 210.0, ZTMAX = 300.0                      ! T range given by JPL2002
+      REAL(KIND=JPRB), PARAMETER  :: ZTMIN = 210.0_JPRB, ZTMAX = 300.0_JPRB                      ! T range given by JPL2002
       INTEGER(KIND=JPIM), PARAMETER :: IKNCFC = 11
       INTEGER(KIND=JPIM), PARAMETER :: ILAMIN(IKNCFC) = (/ 60,50,45,52,45,60,42,62,44,45,65 /)
       INTEGER(KIND=JPIM), PARAMETER :: ILAMAX(IKNCFC) = (/ 79,76,67,72,61,93,88,88,68,73,91 /)
@@ -1528,31 +1530,31 @@ USE BASCOE_TUV_MODULE, only : MXWVN
      &                    J_hcfc22, J_ha1211, J_ha1301, J_ch3br, J_cfc114,  &
      &                    J_cfc11, J_ch2br2 /)
       REAL(KIND=JPRB), PARAMETER :: ZACFC(IKNCFC,5) = RESHAPE( &
-                             &  SOURCE=(/-37.104170, -5.821802E-1, 9.997399E-3, -4.676527E-5, 6.850102E-8, & ! ccl4
-                                    &    341.085191, -7.273362,    5.498387E-2, -1.827552E-4, 2.238640E-7, & ! ch3ccl3
-                                    &   -299.796165,  5.104685,   -3.363002E-2,  9.580545E-5,-1.013456E-7, & ! ch3cl
-                                    &  -1087.881207, 20.004100,   -1.391989E-1,  4.282793E-4,-4.938351E-7, & ! cfc113
-                                    &   -106.029241,  1.503771,   -8.247614E-3,  1.420607E-5, 0.,          & ! hcfc22
-                                    &   -134.797197,  1.708389,   -9.153990E-3,  2.164407E-5,-1.986293E-8, & ! ha1211
-                                    &     62.563060, -2.006832,    1.659204E-2, -5.646547E-5, 6.745870E-8, & ! ha1301
-                                    &     46.52,     -1.457962,    1.146929E-2, -3.762666E-5, 4.326408E-8, & ! ch3br
-                                    &   -160.495098,  2.480670,   -1.520180E-2,  3.841242E-5,-3.437259E-8, & ! cfc114
-                                    &    -84.611,     7.9551E-1,  -2.055E-3,    -4.4812E-6,   1.5838E-8,   & ! cfc11
-                                    &    -70.217,     1.9403E-1,   2.7262E-3,   -1.6955E-5,   2.500E-8 /), & ! ch2br2
+                             &  SOURCE=(/-37.104170_JPRB, -5.821802E-1_JPRB, 9.997399E-3_JPRB, -4.676527E-5_JPRB, 6.850102E-8_JPRB, & ! ccl4
+                                    &    341.085191_JPRB, -7.273362_JPRB,    5.498387E-2_JPRB, -1.827552E-4_JPRB, 2.238640E-7_JPRB, & ! ch3ccl3
+                                    &   -299.796165_JPRB,  5.104685_JPRB,   -3.363002E-2_JPRB,  9.580545E-5_JPRB,-1.013456E-7_JPRB, & ! ch3cl
+                                    &  -1087.881207_JPRB, 20.004100_JPRB,   -1.391989E-1_JPRB,  4.282793E-4_JPRB,-4.938351E-7_JPRB, & ! cfc113
+                                    &   -106.029241_JPRB,  1.503771_JPRB,   -8.247614E-3_JPRB,  1.420607E-5_JPRB, 0._JPRB,          & ! hcfc22
+                                    &   -134.797197_JPRB,  1.708389_JPRB,   -9.153990E-3_JPRB,  2.164407E-5_JPRB,-1.986293E-8_JPRB, & ! ha1211
+                                    &     62.563060_JPRB, -2.006832_JPRB,    1.659204E-2_JPRB, -5.646547E-5_JPRB, 6.745870E-8_JPRB, & ! ha1301
+                                    &     46.52_JPRB,     -1.457962_JPRB,    1.146929E-2_JPRB, -3.762666E-5_JPRB, 4.326408E-8_JPRB, & ! ch3br
+                                    &   -160.495098_JPRB,  2.480670_JPRB,   -1.520180E-2_JPRB,  3.841242E-5_JPRB,-3.437259E-8_JPRB, & ! cfc114
+                                    &    -84.611_JPRB,     7.9551E-1_JPRB,  -2.055E-3_JPRB,    -4.4812E-6_JPRB,   1.5838E-8_JPRB,   & ! cfc11
+                                    &    -70.217_JPRB,     1.9403E-1_JPRB,   2.7262E-3_JPRB,   -1.6955E-5_JPRB,   2.500E-8_JPRB /), & ! ch2br2
                                     &   SHAPE=(/IKNCFC,5/), ORDER=(/2,1/))
 
       REAL(KIND=JPRB), PARAMETER :: ZBCFC(IKNCFC,5) = RESHAPE( &
-                             &  SOURCE=(/ 1.073919,  -1.627543E-2, 8.814085E-5,-1.981057E-7, 1.502234E-10, & ! ccl4
-                                    &    -1.660090,   3.079969E-2,-2.106719E-4, 6.264984E-7,-6.781342E-10, & ! ch3ccl3
-                                    &    -7.172742,   1.483679E-1,-1.146290E-3, 3.918805E-6,-4.999362E-9,  & ! ch3cl
-                                    &    12.493465,  -2.393714E-1, 1.714214E-3,-5.439298E-6, 6.454833E-9,  & ! cfc113
-                                    &    -1.339882E-1,2.740485E-3,-1.802848E-5, 3.8504E-8,   0.,           & ! hcfc22
-                                    &    3.306975E-1,-5.095714E-3, 2.936073E-5,-7.619773E-8, 7.682522E-11, & ! ha1211
-                                    &   -9.175482E-1, 1.857479E-2,-1.385710E-4, 4.506561E-7,-5.380311E-10, & ! ha1301
-                                    &    9.340858E-1,-1.688734E-2, 1.148689E-4,-3.488086E-7, 3.994462E-10, & ! ch3br
-                                    &   -1.529573,    3.524763E-2,-2.995072E-4, 1.112950E-6,-1.525877E-9,  & ! cfc114
-                                    &   -5.7912,      1.1689E-1,  -8.8069E-4,   2.9335E-6,  -3.6421E-9,    & ! cfc11
-                                    &    2.8993,     -4.3277E-2,   2.3916E-4,  -5.8075E-7,   5.2449E-10 /),& ! ch2br2
+                             &  SOURCE=(/ 1.073919_JPRB,  -1.627543E-2_JPRB, 8.814085E-5_JPRB,-1.981057E-7_JPRB, 1.502234E-10_JPRB, & ! ccl4
+                                    &    -1.660090_JPRB,   3.079969E-2_JPRB,-2.106719E-4_JPRB, 6.264984E-7_JPRB,-6.781342E-10_JPRB, & ! ch3ccl3
+                                    &    -7.172742_JPRB,   1.483679E-1_JPRB,-1.146290E-3_JPRB, 3.918805E-6_JPRB,-4.999362E-9_JPRB,  & ! ch3cl
+                                    &    12.493465_JPRB,  -2.393714E-1_JPRB, 1.714214E-3_JPRB,-5.439298E-6_JPRB, 6.454833E-9_JPRB,  & ! cfc113
+                                    &    -1.339882E-1_JPRB,2.740485E-3_JPRB,-1.802848E-5_JPRB, 3.8504E-8_JPRB,   0._JPRB,           & ! hcfc22
+                                    &    3.306975E-1_JPRB,-5.095714E-3_JPRB, 2.936073E-5_JPRB,-7.619773E-8_JPRB, 7.682522E-11_JPRB, & ! ha1211
+                                    &   -9.175482E-1_JPRB, 1.857479E-2_JPRB,-1.385710E-4_JPRB, 4.506561E-7_JPRB,-5.380311E-10_JPRB, & ! ha1301
+                                    &    9.340858E-1_JPRB,-1.688734E-2_JPRB, 1.148689E-4_JPRB,-3.488086E-7_JPRB, 3.994462E-10_JPRB, & ! ch3br
+                                    &   -1.529573_JPRB,    3.524763E-2_JPRB,-2.995072E-4_JPRB, 1.112950E-6_JPRB,-1.525877E-9_JPRB,  & ! cfc114
+                                    &   -5.7912_JPRB,      1.1689E-1_JPRB,  -8.8069E-4_JPRB,   2.9335E-6_JPRB,  -3.6421E-9_JPRB,    & ! cfc11
+                                    &    2.8993_JPRB,     -4.3277E-2_JPRB,   2.3916E-4_JPRB,  -5.8075E-7_JPRB,   5.2449E-10_JPRB /),& ! ch2br2
                                     &  SHAPE=(/IKNCFC,5/), ORDER=(/2,1/))
 !---------------------------------------------------------------------------
 !       ... Local variables
@@ -1565,7 +1567,7 @@ USE BASCOE_TUV_MODULE, only : MXWVN
 !       ... other PARAMETERS
 !-----------------------------------------------------------------------
       REAL(KIND=JPRB), DIMENSION(MXWVN), PARAMETER :: &
-               &      zlambd = (/ ( 1.e3/(8.021 - 5.054e-2*FLOAT(iv)), iv = 1,MXWVN ) /)
+               &      zlambd = (/ ( 1.e3_JPRB/(8.021_JPRB - 5.054e-2_JPRB*FLOAT(iv)), iv = 1,MXWVN ) /)
 
 #include "abor1.intfb.h"
 
@@ -1633,16 +1635,16 @@ USE BASCOE_TUV_MODULE, only : MXWVN, wlmid, tb_o3, tc_o3, crs200co2, crs370co2, 
       REAL(KIND=JPRB) :: ZASUM, ZBSUM, ZSIGMA
       REAL(KIND=JPRB), DIMENSION(0:KMXCLY) :: ZLOG_Y0, ZLOG_Y1, ZTDIFF, ZWORK
 
-      REAL(KIND=JPRB), PARAMETER :: ZA_N2O(0:4) = (/ 68.21023, -4.071805, 4.301146E-02, &
-     &                                              -1.777846E-04, 2.520672E-07 /)
-      REAL(KIND=JPRB), PARAMETER :: ZB_N2O(0:3) = (/ 123.4014, -2.116255, 1.111572E-02, &
-     &                                              -1.881058E-05 /)
+      REAL(KIND=JPRB), PARAMETER :: ZA_N2O(0:4) = (/ 68.21023_JPRB, -4.071805_JPRB, 4.301146E-02_JPRB, &
+     &                                              -1.777846E-04_JPRB, 2.520672E-07_JPRB /)
+      REAL(KIND=JPRB), PARAMETER :: ZB_N2O(0:3) = (/ 123.4014_JPRB, -2.116255_JPRB, 1.111572E-02_JPRB, &
+     &                                              -1.881058E-05_JPRB /)
       REAL(KIND=JPRB), PARAMETER :: Z_AH2O2(0:7) = &
-     &                      (/ 6.4761E+04, -9.2170972E+02, 4.535649, &
-     &                          -4.4589016E-03, -4.035101E-05, 1.6878206E-07, &
-     &                          -2.652014E-10, 1.5534675E-13 /)
-      REAL(KIND=JPRB), PARAMETER :: Z_BH2O2(0:4) = (/ 6.8123E+03, -5.1351E+01, 1.1522E-01, &
-     &                              -3.0493E-05, -1.0924E-07 /)
+     &                      (/ 6.4761E+04_JPRB, -9.2170972E+02_JPRB, 4.535649_JPRB, &
+     &                          -4.4589016E-03_JPRB, -4.035101E-05_JPRB, 1.6878206E-07_JPRB, &
+     &                          -2.652014E-10_JPRB, 1.5534675E-13_JPRB /)
+      REAL(KIND=JPRB), PARAMETER :: Z_BH2O2(0:4) = (/ 6.8123E+03_JPRB, -5.1351E+01_JPRB, 1.1522E-01_JPRB, &
+     &                              -3.0493E-05_JPRB, -1.0924E-07_JPRB /)
 
 IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 
@@ -1658,10 +1660,10 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
 !       ... correct o3 absorption cross-sections
 !-----------------------------------------------------------------------
-      ZTDIFF = PTEMPER - 230.
+      ZTDIFF = PTEMPER - 230._JPRB
       DO iv = ivbegin(J_o3_o),ivend(J_o3_o)
         PCRST(J_o3_o,:,iv) = CRS(J_o3_o,iv) &
-     &                 + 1.e-20 * ZTDIFF * (tb_o3(iv) + tc_o3(iv)*ZTDIFF)
+     &                 + 1.e-20_JPRB * ZTDIFF * (tb_o3(iv) + tc_o3(iv)*ZTDIFF)
         PCRST(J_o3_O1D,:,iv) = PCRST(J_o3_o,:,iv)
       ENDDO
 
@@ -1671,19 +1673,19 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !  Lewis & Carver, J Quant Spectros Radiat Transfer, vol30, p297, 1983
 !-----------------------------------------------------------------------
       DO iv = ivbegin(J_co2),ivend(J_co2)
-        WHERE( PTEMPER(:) <= 200. )
+        WHERE( PTEMPER(:) <= 200._JPRB )
            PCRST(J_co2,:,iv) = crs200co2(iv)
         END WHERE
-        WHERE( PTEMPER(:) >= 370. )
+        WHERE( PTEMPER(:) >= 370._JPRB )
            PCRST(J_co2,:,iv) = crs370co2(iv)
         END WHERE
         WHERE( (PTEMPER(:) < 300.) .and. (PTEMPER(:) > 200.) )
            PCRST(J_co2,:,iv) = crs200co2(iv) &
-     &          + 1.e-2 * (PTEMPER(:)-200.) *(CRS(J_co2,iv)-crs200co2(iv))
+     &          + 1.e-2_JPRB * (PTEMPER(:)-200._JPRB) *(CRS(J_co2,iv)-crs200co2(iv))
         END WHERE
         WHERE( (PTEMPER(:) < 370.) .and. (PTEMPER(:) >= 300.) )
            PCRST(J_co2,:,iv) = crs370co2(iv) &
-     &            - (PTEMPER(:)-370.) *(CRS(J_co2,iv)-crs370co2(iv)) / 70.
+     &            - (PTEMPER(:)-370._JPRB) *(CRS(J_co2,iv)-crs370co2(iv)) / 70._JPRB
         END WHERE
       ENDDO
 
@@ -1691,7 +1693,7 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !       ... Calculate n2o absorption cross-sections including T dependence
 !       Ref : JPL94,table 16, p.125 : Selwyn & al., 1977,GRL,vol.4,p.427
 !-----------------------------------------------------------------------
-      PCRST(J_n2o,:,:) = 0.
+      PCRST(J_n2o,:,:) = 0._JPRB
       DO iv = ivbegin(J_n2o),ivend(J_n2o)
         ZSIGMA = ZA_N2O(4)
         DO IN = 3,0,-1
@@ -1702,7 +1704,7 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
            ZBSUM = ZB_N2O(IN) + wlmid(iv)*ZBSUM
         ENDDO
         ZBSUM = EXP( ZBSUM )
-        PCRST(J_n2o,:,iv) = EXP( ZSIGMA + (PTEMPER - 300.) * ZBSUM )
+        PCRST(J_n2o,:,iv) = EXP( ZSIGMA + (PTEMPER - 300._JPRB) * ZBSUM )
       ENDDO
 
 !-----------------------------------------------------------------------
@@ -1710,39 +1712,39 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !           See crs97.dat for references
 !-----------------------------------------------------------------------
       DO iv = ivbegin(J_no2),ivend(J_no2)
-         PCRST(J_no2,:,iv) = CRS(J_no2,iv) + ta_no2(iv)*(PTEMPER - 273.15)
+         PCRST(J_no2,:,iv) = CRS(J_no2,iv) + ta_no2(iv)*(PTEMPER - 273.15_JPRB)
       ENDDO
 
       DO iv = ivbegin(J_hno3),ivend(J_hno3)
-        PCRST(J_hno3,:,iv) = CRS(J_hno3,iv) * EXP( 1.e-3 * tb_hno3(iv) * (PTEMPER - 298.) )
+        PCRST(J_hno3,:,iv) = CRS(J_hno3,iv) * EXP( 1.e-3_JPRB * tb_hno3(iv) * (PTEMPER - 298._JPRB) )
       ENDDO
 
       DO iv = ivbegin(J_cfc12),ivend(J_cfc12)
         PCRST(J_cfc12,:,iv) = CRS(J_cfc12,iv) &
-     &                      * EXP( 4.1e-4*(wlmid(iv) - 184.9)*(PTEMPER - 298.) )
+     &                      * EXP( 4.1e-4_JPRB*(wlmid(iv) - 184.9_JPRB)*(PTEMPER - 298._JPRB) )
       ENDDO
 
-      ZWORK = MAX( 220., PTEMPER )
+      ZWORK = MAX( 220._JPRB, PTEMPER )
       ZWORK = MIN( ZWORK, 298._JPRB )
       ZTDIFF = ZWORK - 296._JPRB
       DO iv = ivbegin(J_clono2_clo),ivend(J_clono2_clo)
         PCRST(J_clono2_clo,:,iv) = CRS(J_clono2_clo,iv) &
-     &                       * (1. + ZTDIFF*(ta1_clono2(iv) &
+     &                       * (1._JPRB + ZTDIFF*(ta1_clono2(iv) &
      &                             + ta2_clono2(iv)*ZTDIFF))
          PCRST(J_clono2_cl,:,iv) = PCRST(J_clono2_clo,:,iv)
       ENDDO
 
 !  JPL-06, New formula depending on GAMMA and no more on TA and TB
 !          see JPL-06 (eval 15), pp 4-43
-      ZWORK = MAX( 223.15, PTEMPER )
+      ZWORK = MAX( 223.15_JPRB, PTEMPER )
       ZWORK = MIN( ZWORK, 293.15_JPRB )
       ZWORK = ZWORK - 298._JPRB
       DO iv = ivbegin(J_ch2o_hco),ivend(J_ch2o_hco)
-         PCRST(J_ch2o_hco,:,iv) = CRS(J_ch2o_hco,iv) + gamma_ch2o(iv)*ZWORK*1e-24
+         PCRST(J_ch2o_hco,:,iv) = CRS(J_ch2o_hco,iv) + gamma_ch2o(iv)*ZWORK*1e-24_JPRB
          PCRST(J_ch2o_co,:,iv) = PCRST(J_ch2o_hco,:,iv)
       ENDDO
 
-      ZWORK = MAX( 250., PTEMPER )
+      ZWORK = MAX( 250._JPRB, PTEMPER )
       ZWORK = MIN( ZWORK, 298._JPRB )
 !      DO iv = ivbegin(J_pan),ivend(J_pan)
 !         PCRST(J_pan,:,iv) = CRS(J_pan,iv) &
@@ -1757,7 +1759,7 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
          PCRST(J_n2o5,:,iv) = CRS(J_n2o5,iv)
          IF( wlmid(iv) >= 281. .and. wlmid(iv) <= 380._JPRB )  THEN
            PCRST(J_n2o5,:,iv) = &
-     &        1.e-20 * EXP( 2.735_JPRB + ((4728.5_JPRB-17.127_JPRB*wlmid(iv))/PTEMPER) )
+     &        1.e-20_JPRB * EXP( 2.735_JPRB + ((4728.5_JPRB-17.127_JPRB*wlmid(iv))/PTEMPER) )
          ENDIF
       ENDDO
 
@@ -1766,7 +1768,7 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !           including T dependence between 259.7 and 352.5 nm
 !           See JPL-2011, Table 4B-6, p.259
 !-----------------------------------------------------------------------
-      ZWORK = 1. / (1. + EXP( -1265./PTEMPER ))
+      ZWORK = 1._JPRB / (1._JPRB + EXP( -1265._JPRB/PTEMPER ))
       DO iv = ivbegin(J_h2o2_oh),ivend(J_h2o2_oh)
         PCRST(J_h2o2_oh,:,iv) = CRS(J_h2o2_oh,iv)
         IF( wlmid(iv) >= 259.7_JPRB .and. wlmid(iv) <= 352.5_JPRB ) THEN
@@ -1778,7 +1780,7 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
             DO IN = 3,0,-1
                ZBSUM = Z_BH2O2(IN) + wlmid(iv)*ZBSUM
             ENDDO
-            PCRST(J_h2o2_oh,:,iv) = (ZWORK*ZASUM + (1.-ZWORK)*ZBSUM) * 1.e-21_JPRB
+            PCRST(J_h2o2_oh,:,iv) = (ZWORK*ZASUM + (1._JPRB-ZWORK)*ZBSUM) * 1.e-21_JPRB
          ENDIF
          PCRST(J_h2o2_ho2,:,iv) = PCRST(J_h2o2_oh,:,iv)
       ENDDO
@@ -1809,11 +1811,11 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !       ... CHBr3 crs are T-dep, range important for atm is wl > 290 nm,
 !           JPL2002 gives formula below (p. 4-70) :
 !-----------------------------------------------------------------------
-      ZWORK = MAX( 210., PTEMPER )
-      ZWORK = MIN( ZWORK, 300. )
+      ZWORK = MAX( 210._JPRB, PTEMPER )
+      ZWORK = MIN( ZWORK, 300._JPRB )
       DO iv = ivbegin(J_chbr3),ivend(J_chbr3)
          PCRST(J_chbr3,:,iv) = CRS(J_chbr3,iv)
-         IF( wlmid(iv) >= 290. .and. wlmid(iv) <= 362. )  THEN
+         IF( wlmid(iv) >= 290._JPRB .and. wlmid(iv) <= 362._JPRB )  THEN
             PCRST(J_chbr3,:,iv) = &
      &       EXP(  (0.06183_JPRB-0.000241_JPRB*wlmid(iv))*(273._JPRB-ZWORK) &
      &                -(2.376_JPRB+0.14757_JPRB*wlmid(iv))   )
@@ -1826,7 +1828,7 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
       ZWORK = TANH(402.7_JPRB/PTEMPER)
       DO iv = ivbegin(J_cl2),ivend(J_cl2)
-         PCRST(J_cl2,:,iv) = 1e-20 * sqrt(ZWORK) *  &
+         PCRST(J_cl2,:,iv) = 1e-20_JPRB * sqrt(ZWORK) *  &
      &    ( 27.3_JPRB* exp(-99.0_JPRB*ZWORK*(log(329.5_JPRB/wlmid(iv)))**2) + &
      &      0.932_JPRB* exp(-91.5_JPRB*ZWORK*(log(406.5_JPRB/wlmid(iv)))**2) )
       ENDDO
@@ -1835,7 +1837,7 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !       ... ClO crs are T-Dep
 !           JPL2006, pp 4-93
 !-----------------------------------------------------------------------
-      ZWORK = MAX( 240., PTEMPER )
+      ZWORK = MAX( 240._JPRB, PTEMPER )
       ZWORK = MIN( ZWORK, 298._JPRB )
       DO iv = ivbegin(J_clo),ivend(J_clo)
 !         PCRST(J_clo,:,iv) = PCRST(J_clo,:,iv) / (1+0.0036*(ZWORK-298))
@@ -1848,11 +1850,11 @@ IF (LHOOK) CALL DR_HOOK('CRS_TDEP',0,ZHOOK_HANDLE )
 !       ... Calculate OCS absorption cross-sections from values 
 !  at 225K (in var crs) and 295K
 !-----------------------------------------------------------------------
-      ZWORK = MAX( 225., PTEMPER )
-      ZWORK = MIN( ZWORK, 295. )
+      ZWORK = MAX( 225._JPRB, PTEMPER )
+      ZWORK = MIN( ZWORK, 295._JPRB )
       DO iv = ivbegin(J_ocs),ivend(J_ocs)
            PCRST(J_ocs,:,iv) = crs295ocs(iv) &
-     &          - (ZWORK(:)-295.) *(CRS(J_ocs,iv)-crs295ocs(iv)) / 70.
+     &          - (ZWORK(:)-295._JPRB) *(CRS(J_ocs,iv)-crs295ocs(iv)) / 70._JPRB
       ENDDO
 
 
@@ -1889,12 +1891,12 @@ IMPLICIT NONE
       INTEGER(KIND=JPIM), parameter :: INS_O2 = 6           ! number of sub-intervals for O2
       INTEGER(KIND=JPIM), parameter :: INSS_NO = 2          ! number of sub-sub-intervals for NO
       REAL(KIND=JPRB), parameter, dimension(INS_O2) ::           &
-     &      ZCS2_5_0 = (/  1.117E-23, 2.447E-23, 7.188E-23,      &
-     &                     3.042E-22, 1.748E-21, 1.112E-20 /),   &
-     &      ZCS2_9_0 = (/  1.350E-22, 2.991E-22, 7.334E-22,      &
-     &                     3.074E-21, 1.689E-20, 1.658E-19 /),   &
-     &      ZCS2_10_0 = (/ 2.968E-22, 5.831E-22, 2.053E-21,      &
-     &                     8.192E-21, 4.802E-20, 2.655E-19 /)
+     &      ZCS2_5_0 = (/  1.117E-23_JPRB, 2.447E-23_JPRB, 7.188E-23_JPRB,      &
+     &                     3.042E-22_JPRB, 1.748E-21_JPRB, 1.112E-20_JPRB /),   &
+     &      ZCS2_9_0 = (/  1.350E-22_JPRB, 2.991E-22_JPRB, 7.334E-22_JPRB,      &
+     &                     3.074E-21_JPRB, 1.689E-20_JPRB, 1.658E-19_JPRB /),   &
+     &      ZCS2_10_0 = (/ 2.968E-22_JPRB, 5.831E-22_JPRB, 2.053E-21_JPRB,      &
+     &                     8.192E-21_JPRB, 4.802E-20_JPRB, 2.655E-19_JPRB /)
 
       !-----------------------------------------------------------------------
       ! Uses:
@@ -1909,28 +1911,28 @@ IMPLICIT NONE
       !-----------------------------------------------------------------------
       REAL(KIND=JPRB), parameter, dimension(INS_O2,INSS_NO)  ::                               &
      &      ZWTNO_5_0 = RESHAPE(                                                             &
-     &          SOURCE=(/   0.00E+00, 5.12E-02, 1.36E-01, 1.65E-01, 1.41E-01, 4.50E-02,     &
-     &                      0.00E+00, 5.68E-03, 1.83E-02, 1.52E-02, 1.57E-02, 5.00E-03 /),  &
+     &          SOURCE=(/   0.00E+00_JPRB, 5.12E-02_JPRB, 1.36E-01_JPRB, 1.65E-01_JPRB, 1.41E-01_JPRB, 4.50E-02_JPRB,     &
+     &                      0.00E+00_JPRB, 5.68E-03_JPRB, 1.83E-02_JPRB, 1.52E-02_JPRB, 1.57E-02_JPRB, 5.00E-03_JPRB /),  &
      &          SHAPE=(/INS_O2,INSS_NO/)),                                                    &
      &      ZCSNO_5_0 = RESHAPE(                                                             &
-     &          SOURCE=(/   0.00E+00, 1.32E-18, 6.35E-19, 7.09E-19, 2.18E-19, 4.67E-19,     &
-     &                      0.00E+00, 4.41E-17, 4.45E-17, 4.50E-17, 2.94E-17, 4.35E-17 /),  &
+     &          SOURCE=(/   0.00E+00_JPRB, 1.32E-18_JPRB, 6.35E-19_JPRB, 7.09E-19_JPRB, 2.18E-19_JPRB, 4.67E-19_JPRB,     &
+     &                      0.00E+00_JPRB, 4.41E-17_JPRB, 4.45E-17_JPRB, 4.50E-17_JPRB, 2.94E-17_JPRB, 4.35E-17_JPRB /),  &
      &          SHAPE=(/INS_O2,INSS_NO/)),                                                    &
      &      ZWTNO_9_0 = RESHAPE(                                                             &
-     &          SOURCE=(/   0.00E+00, 0.00E+00, 1.93E-03, 9.73E-02, 9.75E-02, 3.48E-02,     &
-     &                      0.00E+00, 0.00E+00, 2.14E-04, 1.08E-02, 1.08E-02, 3.86E-03 /),  &
+     &          SOURCE=(/   0.00E+00_JPRB, 0.00E+00_JPRB, 1.93E-03_JPRB, 9.73E-02_JPRB, 9.75E-02_JPRB, 3.48E-02_JPRB,     &
+     &                      0.00E+00_JPRB, 0.00E+00_JPRB, 2.14E-04_JPRB, 1.08E-02_JPRB, 1.08E-02_JPRB, 3.86E-03_JPRB /),  &
      &          SHAPE=(/INS_O2,INSS_NO/)),                                                    &
      &      ZCSNO_9_0 = RESHAPE(                                                             &
-     &          SOURCE=(/   0.00E+00, 0.00E+00, 3.05E-21, 5.76E-19, 2.29E-18, 2.21E-18,     &
-     &                      0.00E+00, 0.00E+00, 3.20E-21, 5.71E-17, 9.09E-17, 6.00E-17 /),  &
+     &          SOURCE=(/   0.00E+00_JPRB, 0.00E+00_JPRB, 3.05E-21_JPRB, 5.76E-19_JPRB, 2.29E-18_JPRB, 2.21E-18_JPRB,     &
+     &                      0.00E+00_JPRB, 0.00E+00_JPRB, 3.20E-21_JPRB, 5.71E-17_JPRB, 9.09E-17_JPRB, 6.00E-17_JPRB /),  &
      &          SHAPE=(/INS_O2,INSS_NO/)),                                                    &
      &      ZWTNO_10_0 = RESHAPE(                                                            &
-     &          SOURCE=(/   4.50E-02, 1.80E-01, 2.25E-01, 2.25E-01, 1.80E-01, 4.50E-02,     &
-     &                      5.00E-03, 2.00E-02, 2.50E-02, 2.50E-02, 2.00E-02, 5.00E-03 /),  &
+     &          SOURCE=(/   4.50E-02_JPRB, 1.80E-01_JPRB, 2.25E-01_JPRB, 2.25E-01_JPRB, 1.80E-01_JPRB, 4.50E-02_JPRB,     &
+     &                      5.00E-03_JPRB, 2.00E-02_JPRB, 2.50E-02_JPRB, 2.50E-02_JPRB, 2.00E-02_JPRB, 5.00E-03_JPRB /),  &
      &          SHAPE=(/INS_O2,INSS_NO/)),                                                    &
      &      ZCSNO_10_0 = RESHAPE(                                                            &
-     &          SOURCE=(/   1.80E-18, 1.50E-18, 5.01E-19, 7.20E-20, 6.72E-20, 1.49E-21,     &
-     &                      1.40E-16, 1.52E-16, 7.00E-17, 2.83E-17, 2.73E-17, 6.57E-18 /),  &
+     &          SOURCE=(/   1.80E-18_JPRB, 1.50E-18_JPRB, 5.01E-19_JPRB, 7.20E-20_JPRB, 6.72E-20_JPRB, 1.49E-21_JPRB,     &
+     &                      1.40E-16_JPRB, 1.52E-16_JPRB, 7.00E-17_JPRB, 2.83E-17_JPRB, 2.73E-17_JPRB, 6.57E-18_JPRB /),  &
      &          SHAPE=(/INS_O2,INSS_NO/))
 
 !-----------------------------------------------------------------------
@@ -1972,7 +1974,7 @@ END SUBROUTINE J_NO_PARAMJGR93
     !   ... Parameters
     !-----------------------------------------------------------------------
       REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
-      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0
+      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0_JPRB
       REAL(KIND=JPRB), PARAMETER :: ZSOLID_ANGLE = 4._JPRB * ZPIR
       INTEGER(KIND=JPIM), PARAMETER :: INS_O2 = 6           ! number of sub-intervals for O2
       INTEGER(KIND=JPIM), PARAMETER :: INSS_NO = 2          ! number of sub-sub-intervals for NO
@@ -2051,8 +2053,8 @@ USE BASCOE_TUV_MODULE, only : MXWVN, iv_lya, iv_srb0, iv_srb1, nwvn_srb, &
 !-----------------------------------------------------------------------
 !       ... PARAMETERs
 !-----------------------------------------------------------------------
-      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0
-      REAL(KIND=JPRB), PARAMETER :: ZFOURPI = 4. * ZPIR
+      REAL(KIND=JPRB), PARAMETER :: ZPIR = 3.1415926535897931E0_JPRB
+      REAL(KIND=JPRB), PARAMETER :: ZFOURPI = 4._JPRB * ZPIR
 
 !-----------------------------------------------------------------------
 !       ... Dummy args
@@ -2415,7 +2417,7 @@ SUBROUTINE TRIDLA( KN, PSUB, PDIAG, PSUP, PX )
 !                        e. isaacson and h. keller
 !                        (john wiley and sons, 1966) pp. 55-58.
 !-------------------------------------------------------------------
-USE PARKIND1  , ONLY : JPIM     ,JPRB
+USE PARKIND1  , ONLY : JPIM     ,JPRB, JPRD
 USE YOMHOOK   , ONLY : LHOOK,   DR_HOOK, JPHOOK
 
       IMPLICIT NONE
@@ -2424,8 +2426,8 @@ USE YOMHOOK   , ONLY : LHOOK,   DR_HOOK, JPHOOK
 !       ... Dummy args
 !-------------------------------------------------------------------
       INTEGER(KIND=JPIM), INTENT(IN) ::  KN
-      REAL(KIND=JPRB), INTENT(IN)  ::  PSUB(KN)
-      REAL(KIND=JPRB), DIMENSION(KN), INTENT(INOUT) ::  PDIAG, PSUP, PX
+      REAL(KIND=JPRD), INTENT(IN)  ::  PSUB(KN)
+      REAL(KIND=JPRD), DIMENSION(KN), INTENT(INOUT) ::  PDIAG, PSUP, PX
 
 !-------------------------------------------------------------------
 !       ... Local variables
@@ -2439,10 +2441,10 @@ IF (LHOOK) CALL DR_HOOK('TRIDLA',0,ZHOOK_HANDLE )
 !----------------------------------------------------------------------
 !       ... Perform the lu-decomposition
 !----------------------------------------------------------------------
-      PDIAG(1) = 1. / PDIAG(1)
+      PDIAG(1) = 1._JPRB / PDIAG(1)
       PSUP(1) = PSUP(1)*PDIAG(1)
       DO I = 2,INM1
-         PDIAG(I) = 1. / (PDIAG(I) - PSUB(I)*PSUP(I-1))
+         PDIAG(I) = 1._JPRB / (PDIAG(I) - PSUB(I)*PSUP(I-1))
          PSUP(I) = PSUP(I)*PDIAG(I)
       ENDDO
 !----------------------------------------------------------------------

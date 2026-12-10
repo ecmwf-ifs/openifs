@@ -335,7 +335,7 @@ DO JKK=KLEV,JKT1,-1 ! Big external loop for level testing:
 
       DO JL=KIDIA,KFDIA
         IF (LLGO_ON(JL)) THEN
-          ZRHO  = PAPH(JL,JKK+1)/(RD*(PTEN(JL,JKK)*(1.+RETV*PQEN(JL,JKK))))
+          ZRHO  = PAPH(JL,JKK+1)/(RD*(PTEN(JL,JKK)*(1._JPRB+RETV*PQEN(JL,JKK))))
           ILAB(JL,JKK)= 1
           ZTEXC=0.2_JPRB
           ZQEXC=1.E-4_JPRB
@@ -515,7 +515,7 @@ DO JKK=KLEV,JKT1,-1 ! Big external loop for level testing:
           ZALFAW=FOEALFA(ZTU(JL,IK))
           ZFACW=R5LES/((ZTU(JL,IK)-R4LES)**2)
           ZFACI=R5IES/((ZTU(JL,IK)-R4IES)**2)
-          ZFAC=ZALFAW*ZFACW+(1.-ZALFAW)*ZFACI
+          ZFAC=ZALFAW*ZFACW+(1._JPRB-ZALFAW)*ZFACI
           ZCOR=1.0_JPRB/(1.0_JPRB-RETV*ZESDP)
           ZDQSDT=ZFAC*ZCOR*ZQSU
           ZDTDP=RD*ZTU(JL,IK)/(RCPD*PAPH(JL,IK))

@@ -81,6 +81,8 @@ SUBROUTINE SUNDDH(YDGEOMETRY,YDMODEL,LDONLY_SWITCHES)
 !                              for water related quantities
 !     E. Bazile, Feb., 2021 : Add Tsurf, fcs, fcll in free style over sea
 !     D. Nemec (Jul 2021): added graupel 
+!     T. Becker  08-Mar-2022 Add vert.-int. vars for energy diag, VITHE, VIPIE, VIPILE, VIKE
+
 !------------------------------------------------------------------------------
 
 USE TYPE_MODEL   , ONLY : MODEL
@@ -625,7 +627,7 @@ IF (LECMWF) THEN
 !      number of free-style variables
 ! GHG fields included in DDH if present (if NGHG/=0)
 
-  NDHVFS = 37 + NGHG + NACTAERO
+  NDHVFS = 41 + NGHG + NACTAERO
 
 ELSE
 
@@ -990,7 +992,7 @@ IF ( LSDDH ) THEN
   IF ( LHDDOP ) THEN
     WRITE (NULOUT,*) ' CARACTERISTIQUES DES DOMAINES LIMITES '
     WRITE (NULOUT,*) ' ------------------------------------- '
-    DO JBOX = 1, JPDHNOX
+    DO JBOX = 1, MIN(200,MIN(NDHNOM,JPDHNOX))
       WRITE (NULOUT,5001) (BDEDDH(JJ,JBOX),JJ=1,10)
       5001 FORMAT ( T5,10(F8.2,1X) )
     ENDDO

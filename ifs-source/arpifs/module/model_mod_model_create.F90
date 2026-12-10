@@ -52,6 +52,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 #include "chem_init.intfb.h"
 #include "chem_init_tlad.intfb.h"
 #include "su0phy.intfb.h"
+#include "su0phy_surf.intfb.h"
 #include "suallo.intfb.h"
 !!#include "sucfu.intfb.h"
 #include "sudimf1.intfb.h"
@@ -141,6 +142,10 @@ CALL SUFA
 !*    Initialize number of fields dimensions (part 2)
 WRITE(NULOUT,*) '------ Set up number of fields dimensions, part 1  ------',CLINE
 CALL SUDIMF1(SELF)
+
+!*    Initialize the surface global parameters
+WRITE(NULOUT,*) '------ Set up TESURF variables ------',CLINE
+CALL SU0PHY_SURF(SELF)
 
 !*    Set up unified_treatment grid-point fields, from su0yoma:284
 WRITE(NULOUT,*) '---- Set up unified_treatment grid-point fields -',CLINE
@@ -283,7 +288,7 @@ OPEN(NULNAM,FILE='fort.4',ACTION='READ',IOSTAT=IOS)
 IF(SELF%LINEAR_MODEL) THEN
   WRITE(NULOUT,*) '---- Mode for linear model -----------',CLINE
   IF(SELF%YRML_PHY_SLIN%YRPHNC%LENCLD2.OR.SELF%YRML_PHY_SLIN%YRPHNC%LEPCLD2) &
-   &  CALL DEACT_CLOUD_GFL(YDGEOMETRY%YRDIMV,YDGEOMETRY%YRCVER,SELF)
+   &  CALL DEACT_CLOUD_GFL(YDGEOMETRY%YRDIMV,YDGEOMETRY%YRVERT_GEOM%YRCVER,SELF)
   SELF%YRML_PHY_SLIN%YREPHLI%LPHYLIN = .TRUE.
   WRITE(NULOUT,*) 'NSW = ',SELF%YRML_PHY_RAD%YRERAD%NSW,SELF%YRML_PHY_SLIN%YRPHNC%LERADSW2
   IF(SELF%YRML_PHY_SLIN%YRPHNC%LERADSW2 .AND. SELF%YRML_PHY_RAD%YRERAD%NSW > 2) THEN
@@ -304,4 +309,4 @@ IF (LHOOK) CALL DR_HOOK('MODEL_MOD:MODEL_CREATE',1,ZHOOK_HANDLE)
 
 END SUBROUTINE MODEL_CREATE
 
-END SUBMODULE
+END SUBMODULE MODEL_MOD_MODEL_CREATE

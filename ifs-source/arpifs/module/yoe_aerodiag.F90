@@ -24,7 +24,7 @@ SAVE
 INTEGER(KIND=JPIM), PARAMETER :: NPAERODIAG = 8    ! per-aerosol-bin diagnostics (flux,od,mass)
 INTEGER(KIND=JPIM), PARAMETER :: NPAERAOT = 3      ! per-layer aerosol optical thicknesses
 INTEGER(KIND=JPIM), PARAMETER :: NPAERLISI_VAR = 6 ! lidar simulator variables
-INTEGER(KIND=JPIM), PARAMETER :: NPAERLISI_WVL = 3 ! lidar simulator wavelengths
+INTEGER(KIND=JPIM), PARAMETER :: NPAERLISI_WVL = 7 ! lidar simulator wavelengths
 INTEGER(KIND=JPIM), PARAMETER :: NPAERLISI = NPAERLISI_VAR * NPAERLISI_WVL
 
 ! General per-aerosol-bin diagnostics
@@ -51,8 +51,8 @@ INTEGER(KIND=JPIM), PARAMETER :: JPAERAOT_ANTHRO  = 3 ! Anthropogenic AOT (OM+BC
 ! Lidar simulator: variables
 INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_EXT    = 1 ! Extinction coefficient
 INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_SSA    = 2 ! Single-scattering albedo
-INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_BSTOA  = 3 ! Backscatter from TOA (satellite lidar)
-INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_BSGND  = 4 ! Backscatter from ground-based lidar
+INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_BSTOA  = 3 ! Attenuated backscatter from TOA (satellite lidar)
+INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_BSGND  = 4 ! Attenuated backscatter from ground-based lidar
 INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_MOLBSC = 5 ! Unattenuated molecular backscattering coefficient
 INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_AERBSC = 6 ! Unattenuated aerosol backscattering coefficient
 !INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_EXTD  = 7 ! Dust-only extinction coefficient
@@ -61,12 +61,16 @@ INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_AERBSC = 6 ! Unattenuated aerosol bac
 INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_355  = 1 ! 355 nm
 INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_532  = 2 ! 532 nm
 INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_1064 = 3 ! 1064 nm
+INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_910  = 4 ! 910 nm
+INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_340  = 5 ! 340 nm
+INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_440  = 6 ! 440 nm
+INTEGER(KIND=JPIM), PARAMETER :: JPAERLISI_800  = 7 ! 800 nm
 
 
 ! -----------------------------------------------------------------------------
 ! And the structures for controlling per-wavelength aerosol optical diagnostics
 
-INTEGER(KIND=JPIM), PARAMETER :: NPAERO_WVL_DIAG = 20 ! Maximum number of aerosol optical diagnostic wavelengths
+INTEGER(KIND=JPIM), PARAMETER :: NPAERO_WVL_DIAG = 21      ! Maximum number of aerosol optical diagnostic wavelengths
 INTEGER(KIND=JPIM), PARAMETER :: NPAERO_WVL_DIAG_TYPES = 5 ! Number of optical diagnostic types
 
 TYPE TYPE_AERO_WVL_DIAG

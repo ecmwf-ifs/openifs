@@ -8,7 +8,7 @@
 
 SUBROUTINE TURBULENCE_LAYER(YDSURF, YDMODEL, &
  ! Input quantities
-  & KDIM, PAUX, STATE, TENDENCY, PRAD, PPERT, LDDIAG, &
+  & KDIM, PAUX, STATE, TENDENCY, TENDENCY_DYN, PRAD, PPERT, LDDIAG, &
  ! Input/Output quantities
   & AUXL, GEMSL, PSURF, SURFL, FLUX, PDIAG, PERTL, LLKEYS, PDDHS,  &
  ! Output tendencies
@@ -75,6 +75,7 @@ SUBROUTINE TURBULENCE_LAYER(YDSURF, YDMODEL, &
 !      P. Bechtold, E. Bazile, I. Sandu 13/01/2020 GFL for ARPEGE-TKE scheme
 !      M. Leutbecher Oct 2020 SPP abstraction
 !      F. Vana       (Jan 2023): new seq. physics order
+!      I. Bastak Duran (Oct 2024): TKE scheme extension
 !-----------------------------------------------------------------------
 
 USE TYPE_MODEL         , ONLY : MODEL
@@ -86,7 +87,7 @@ USE YOMPHYDER    , ONLY : DIMENSION_TYPE, STATE_TYPE, AUX_TYPE, &
    &                      FLUX_TYPE, GEMS_LOCAL_TYPE, AUX_DIAG_TYPE,PERTURB_LOCAL_TYPE, &
    &                      KEYS_LOCAL_TYPE, DDH_SURF_TYPE, AUX_RAD_TYPE, PERTURB_TYPE
 USE YOECLDP      , ONLY : NCLDQI, NCLDQL
-USE YOMCTESSELDIM, ONLY : IKVTYPES,IKDHVCO2S,IKDHFCO2S,IKDHVVEGS,IKDHFVEGS
+USE YOMCTESSELDIM, ONLY : IKVTYPES,IKDHVCO2S,IKDHFCO2S,IKDHVVEGS,IKDHFVEGS,IKDHVBVOCS
 USE YOMCST       , ONLY : RCPD, RD, RG
 
 !-----------------------------------------------------------------------
@@ -99,6 +100,7 @@ TYPE (DIMENSION_TYPE)          , INTENT (IN)   :: KDIM
 TYPE (AUX_TYPE), TARGET        , INTENT (IN)   :: PAUX
 TYPE (STATE_TYPE)              , INTENT (IN)   :: STATE
 TYPE (STATE_TYPE)              , INTENT (IN)   :: TENDENCY
+TYPE (STATE_TYPE)              , INTENT (IN)   :: TENDENCY_DYN
 TYPE (AUX_RAD_TYPE)            , INTENT (IN)   :: PRAD
 TYPE (PERTURB_TYPE)            , INTENT (IN)   :: PPERT
 LOGICAL                        , INTENT (IN)   :: LDDIAG
@@ -122,6 +124,7 @@ REAL(KIND=JPRB) :: ZAN(KDIM%KLON)                                    !CTESSEL
 REAL(KIND=JPRB) :: ZRD(KDIM%KLON)                                    !CTESSEL
 REAL(KIND=JPRB) :: ZRSOIL_STR(KDIM%KLON)                             !CTESSEL
 REAL(KIND=JPRB) :: ZDHCO2S(KDIM%KLON,IKVTYPES,IKDHVCO2S+IKDHFCO2S)   !CTESSEL
+REAL(KIND=JPRB) :: ZDHBVOCS(KDIM%KLON,IKVTYPES,IKDHVBVOCS)           !CTESSEL
 REAL(KIND=JPRB) :: ZGP2DSPP(KDIM%KLON, YDMODEL%YRML_GCONF%YRSPP_CONFIG%SM%NRFTOTAL) !SPP pattern
 REAL(KIND=JPRB) :: ZSTRDU(KDIM%KLON,0:KDIM%KLEV),ZSTRDV(KDIM%KLON,0:KDIM%KLEV)
 REAL(KIND=JPRB) :: ZI10FG(KDIM%KLON)
@@ -175,18 +178,21 @@ DO JRF=1, YDSPP_CONFIG%SM%NRFTOTAL
 ENDDO
 
 ! Set the appropriate pressure
-ZPRES =>PAUX%PAPRS
-ZPRESF=>PAUX%PAPRSF
+ZPRES =>PAUX%PRS1
+ZPRESF=>PAUX%PRSF1
 
 !*         1.     UNROLL THE DERIVED STRUCTURES AND CALL VDFMAINS
 
   CALL VDFOUTER (YDMODEL, CLCONF,&
     & KDIM%KIDIA  , KDIM%KFDIA  , KDIM%KLON   , KDIM%KLEV   , KDIM%KLEVS  , KDIM%KTILES , IKVTYPES, IDIAG, &
-    & GEMSL%ITRAC  , GEMSL%ICHEM, GEMSL%IAERO, KDIM%KLEVSN , KDIM%KLEVI  , KDIM%KDHVTLS, KDIM%KDHFTLS, KDIM%KDHVTSS, KDIM%KDHFTSS, &
+    & GEMSL%ITRAC  , GEMSL%ICHEM, GEMSL%IAERO, KDIM%KLEVSN , KDIM%KLEVI  , KDIM%KDHVTLS, KDIM%KDHFTLS, &
+    & KDIM%KDHVTSS, KDIM%KDHFTSS, &
     & KDIM%KDHVTTS, KDIM%KDHFTTS, KDIM%KDHVTIS, KDIM%KDHFTIS, &
-    & IKDHVCO2S,IKDHFCO2S,IKDHVVEGS,IKDHFVEGS, &
+    & IKDHVCO2S,IKDHFCO2S,IKDHVBVOCS,IKDHVVEGS,IKDHFVEGS, &
+    & PDIAG%ITYPE, PDIAG%ICBOT , PDIAG%ICTOP,&
     & TSPHY  ,LLKEYS%LLLAND, PSURF%ITVL   , PSURF%ICO2TYP, PSURF%ITVH  , PSURF%PCVL  , PSURF%PCVH   , PSURF%PCUR, &
-    & PSURF%PLAIL  , PSURF%PLAIH  , PSURF%PSD_VF(:,YSD_VF%YFWET%MP) , PSURF%PSP_SG(:,:,YSP_SG%YF%MP9), &
+    & PSURF%PLAIL  , PSURF%PLAIH  , PSURF%PLAILP  , PSURF%PLAIHP  , PSURF%PAVGPAR,PSURF%PSD_VF(:,YSD_VF%YISOP_EP%MP), &
+    & PSURF%PSD_VF(:,YSD_VF%YFWET%MP) , PSURF%PSP_SG(:,:,YSP_SG%YF%MP9), &
     & PSURF%PSP_SG(:,:,YSP_SG%YR%MP9), PAUX%PMU0 , SURFL%ZHSDFOR, &
     !  & ZR0VT  , &
     & state%u     , state%v     , state%T     , state%q     , state%tke ,&
@@ -197,6 +203,7 @@ ZPRESF=>PAUX%PAPRSF
     & PSURF%PSP_SG(:,:,YSP_SG%YT%MP9)  , PSURF%PSP_SB(:,:,YSP_SB%YTL%MP9) , &
     & PSURF%PSP_SL(:,YSP_SL%YLICD%MP9) , PSURF%PSP_SL(:,YSP_SL%YLICT%MP9) , &
     & PSURF%PSP_SL(:,YSP_SL%YLMLT%MP9) , &
+    & PSURF%PSD_VF(:,YSD_VF%YCIL%MP), &
     & PSURF%PSD_VF(:,YSD_VF%YSST%MP)   , PSURF%ISOTY  , SURFL%ZFRTI  , SURFL%ZALBTI , &
     & PSURF%PSD_VD(:,YSD_VD%YALB%MP), SURFL%ZALBD  , &
     & PAUX%PGELAM, &
@@ -209,18 +216,19 @@ ZPRESF=>PAUX%PAPRSF
     & PSURF%PSD_WS(:,YSD_WS%YUSTOKES%MP),PSURF%PSD_WS(:,YSD_WS%YVSTOKES%MP), &
     & AUXL%ZTSKRAD, GEMSL%ZCFLX , GEMSL%ZDDVLC,  GEMSL%ZAERDDP, AUXL%ZSOTEU , AUXL%ZSOTEV , AUXL%ZSOBETA, &
     & SURFL%ZTHKICE, SURFL%ZSNTICE, ZGP2DSPP, &
-    & LNEMOSICOUP, &
+    & LNEMOSICOUP, LLKEYS%LLSICE, &
+    & PSURF%PSD_S2, PSURF%PSD_S3, &
     ! OUTPUT
     & GEMSL%ZAZ0M  , GEMSL%ZAZ0H  , &
     & PDIAG%PVDIS  , PDIAG%PVDISG, PERTL%ZDISSGW, FLUX%PFTLHEV, FLUX%PFTLHSB, FLUX%PFWSB  , &
     & PSURF%PSD_VD(:,YSD_VD%Y10U%MP)  , PSURF%PSD_VD(:,YSD_VD%Y10V%MP )  , PSURF%PSD_VD(:,YSD_VD%Y2T%MP)  , &
     & PSURF%PSD_VD(:,YSD_VD%Y2D%MP)  , PSURF%PSD_VD(:,YSD_VD%Y2SH%MP) , PDIAG%ZINV  , &
-    & PSURF%PSD_VD(:,YSD_VD%YBLH%MP) , PDIAG%ZEIS, &
+    & PSURF%PSD_VD(:,YSD_VD%YBLH%MP) , PDIAG%ZEIS, PDIAG%ZMFUB_SC, &
     & PSURF%PSD_VD(:,YSD_VD%Y10NU%MP) , PSURF%PSD_VD(:,YSD_VD%Y10NV%MP) , PSURF%PSD_VD(:,YSD_VD%YZUST%MP) , &
     & SURFL%ZFRSOTI, SURFL%ZEVAPSNW , ZEVAPMU , ZEXDIAG, ZI10FG  , PSURF%PSD_VD(:,YSD_VD%Y10FGCV%MP), PDIAG%IPBLTYPE, &
     ! Input tendencies
     & tendency%T, tendency%q, tendency%cld(:,:,NCLDQL), tendency%cld(:,:,NCLDQI), &
-    & tendency%a, tendency%u, tendency%v, tendency%tke, &
+    & tendency%a, tendency%u, tendency%v, tendency%tke, tendency_dyn%tke, &
     ! OUTPUT TENDENDCIES
     & tendency_loc%T, tendency_loc%q, tendency_loc%cld(:,:,NCLDQL), tendency_loc%cld(:,:,NCLDQI), &
     & tendency_loc%a, tendency_loc%u, tendency_loc%v, tendency_loc%tke,&
@@ -235,9 +243,10 @@ ZPRESF=>PAUX%PAPRSF
     & ZSTRDU , ZSTRDV , PDIAG%PKH_VDF, PDIAG%PKM_VDF, PDIAG%ZRI, &
     & ZAN    , PSURF%PSD_VD(:,YSD_VD%YIGPP%MP)    , ZRD    , ZRSOIL_STR    , &
     & PSURF%PSD_VD(:,YSD_VD%YIREC%MP), PSURF%PSD_VD(:,YSD_VD%YINEE%MP), PSURF%PSD_VD(:,YSD_VD%YICH4%MP), GEMSL%ZCFLXO, & 
+    & GEMSL%ZBVOCFLUX, &
     ! DDH OUTPUTS
     & PDDHS%PDHTLS , PDDHS%PDHTSS , PDDHS%PDHTTS , PDDHS%PDHTIS, &
-    & ZDHCO2S, SURFL%ZDHVEGS, &
+    & ZDHCO2S, ZDHBVOCS, SURFL%ZDHVEGS, &
     ! BFAS ADJUSTMENT COEFFICIENTS FOR CTESSEL CO2 VEGETATION FLUXES
     & PCGPP=PSURF%PSD_VF(:,YSD_VF%YCGPP%MP),PCREC=PSURF%PSD_VF(:,YSD_VF%YCREC%MP))
 
@@ -246,9 +255,13 @@ DO JL=KDIM%KIDIA,KDIM%KFDIA
   LLKEYS%LLSHCV(JL) = .TRUE.
 ENDDO
 
-PDIAG%PI10FG(KDIM%KIDIA:KDIM%KFDIA)=ZI10FG(KDIM%KIDIA:KDIM%KFDIA) 
-FLUX%PSTRDU(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)=ZSTRDU(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)
-FLUX%PSTRDV(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)=ZSTRDV(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)
+! Increment surface drag fluxes
+FLUX%PSTRDU(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)=FLUX%PSTRDU(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV) &
+ &   +ZSTRDU(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)
+FLUX%PSTRDV(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)=FLUX%PSTRDV(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV) &
+ &   +ZSTRDV(KDIM%KIDIA:KDIM%KFDIA,0:KDIM%KLEV)
+! Increment diagnostic wind gust
+PDIAG%PI10FG(KDIM%KIDIA:KDIM%KFDIA)=PDIAG%PI10FG(KDIM%KIDIA:KDIM%KFDIA)+ZI10FG(KDIM%KIDIA:KDIM%KFDIA)
 
 !   Diagnostics using local arrays
 IF(LBUD23) THEN
@@ -260,13 +273,13 @@ IF(LBUD23) THEN
     PSURF%PSD_XA(JL,9,25) = PDIAG%IPBLTYPE(JL)
     SELECT CASE (PDIAG%IPBLTYPE(JL))
     CASE (0)
-    PSURF%PSD_XA(JL,10,25) = PSURF%PSD_XA(JL,10,25) + 1.0
+    PSURF%PSD_XA(JL,10,25) = PSURF%PSD_XA(JL,10,25) + 1.0_JPRB
     CASE (1)
-    PSURF%PSD_XA(JL,11,25) = PSURF%PSD_XA(JL,11,25) + 1.0
+    PSURF%PSD_XA(JL,11,25) = PSURF%PSD_XA(JL,11,25) + 1.0_JPRB
     CASE (2)
-    PSURF%PSD_XA(JL,12,25) = PSURF%PSD_XA(JL,12,25) + 1.0
+    PSURF%PSD_XA(JL,12,25) = PSURF%PSD_XA(JL,12,25) + 1.0_JPRB
     CASE (3)
-    PSURF%PSD_XA(JL,13,25) = PSURF%PSD_XA(JL,13,25) + 1.0
+    PSURF%PSD_XA(JL,13,25) = PSURF%PSD_XA(JL,13,25) + 1.0_JPRB
     END SELECT
   ENDDO
 ENDIF
@@ -324,6 +337,125 @@ ENDIF
 
 ! Release memory
 DEALLOCATE (ZEXDIAG)
+
+!*  Diagnostics -----------------------------
+
+! -----------------------------------------------
+! Following code has been moved from CLOUDSC 
+! -----------------------------------------------
+
+!* Budget diagnostics (formaly in cloud scheme)
+IF (LDDIAG) THEN
+  DO JK=1,KDIM%KLEV
+
+    ! set pointer in extra variables array
+    IF (LBUD23) THEN
+      IS = 26  ! Take account of LBUD23 array diagnostics if turned on
+    ELSE
+      IS = 0
+    ENDIF
+
+    !-----------------------------------------------------------------
+    ! Vertical integral of all cloud process terms in one 3D field 
+    ! Requires certain number of levels.
+    ! At some point need to move this to individual 2D diagnostic fields
+    !-----------------------------------------------------------------
+    IF (LCLDBUD_VERTINT) THEN
+
+      DO JL=KDIM%KIDIA,KDIM%KFDIA
+
+        ! Layer depth (m)
+        ZTP1    = state%T(JL,JK)+TSPHY*TENDENCY%T(JL,JK)  ! not necessarily consistent with cloud
+        ZRHO    = PAUX%PRSF1(JL,JK)/(RD*ZTP1)   ! p/RT air density (pressure consistent with cloud)
+        ZDZ     = (PAUX%PRS1(JL,JK)-PAUX%PRS1(JL,JK-1))/(ZRHO*RG)    ! Layer depth (m)
+
+        IK = 0
+        PSURF%PSD_XA(JL,IK+11,1) = PSURF%PSD_XA(JL,IK+11,1) + tendency_loc%a(JL,JK)*ZDZ
+        IK = 14
+        PSURF%PSD_XA(JL,IK+24,1) = PSURF%PSD_XA(JL,IK+24,1) + tendency_loc%cld(JL,JK,NCLDQL)*ZDZ
+        IK = 39
+        PSURF%PSD_XA(JL,IK+17,1) = PSURF%PSD_XA(JL,IK+17,1) + tendency_loc%cld(JL,JK,NCLDQI)*ZDZ
+      ENDDO
+      IS = IS + 1
+      IF (IS > KDIM%KFLDX) CALL ABOR1('TURBULENCE_LAYER ERROR: Not enough PEXTRA variables for cloud vertical integral budget.')
+    ENDIF
+
+    !-----------------------------------------------------------------
+    ! Cloud fraction budget 
+    !-----------------------------------------------------------------
+    IF (LCLDBUDC) THEN
+      DO JL=KDIM%KIDIA,KDIM%KFDIA
+        PSURF%PSD_XA(JL,JK,IS+11) = PSURF%PSD_XA(JL,JK,IS+11) + tendency_loc%a(JL,JK)   ! Vertical diffusion
+      ENDDO
+      IS = IS + 12
+      IF (IS > KDIM%KFLDX) CALL ABOR1('TURBULENCE_LAYER ERROR: Not enough PEXTRA variables for cloud fraction budget.')
+    ENDIF
+
+    !-----------------------------------------------------------------
+    ! Cloud liquid condensate budget 
+    !-----------------------------------------------------------------
+    IF (LCLDBUDL) THEN
+      DO JL=KDIM%KIDIA,KDIM%KFDIA
+        PSURF%PSD_XA(JL,JK,IS+20) = PSURF%PSD_XA(JL,JK,IS+20) + tendency_loc%cld(JL,JK,NCLDQL)  ! +- Vertical diffusion
+      ENDDO
+      IS = IS + 22
+      IF (IS > KDIM%KFLDX) CALL ABOR1('TURBULENCE_LAYER ERROR: Not enough PEXTRA variables for cloud liquid budget.')
+    ENDIF
+
+    !-----------------------------------------------------------------
+    ! Cloud ice condensate budget 
+    !-----------------------------------------------------------------
+    IF (LCLDBUDI) THEN
+      DO JL=KDIM%KIDIA,KDIM%KFDIA
+        PSURF%PSD_XA(JL,JK,IS+17) = PSURF%PSD_XA(JL,JK,IS+17) + tendency_loc%cld(JL,JK,NCLDQI) ! Vertical diffusion
+      ENDDO
+      IS = IS + 20
+      IF (IS > KDIM%KFLDX) CALL ABOR1('TURBULENCE_LAYER ERROR: Not enough PEXTRA variables for cloud ice budget.')
+    ENDIF
+
+  ENDDO
+ENDIF ! LDDIAG
+
+!--------
+! Fluxes:
+!--------
+! NOTE the convention is different here, i.e. fluxes are from 0:KLEV
+
+ZQTMST  = 1.0_JPRB/TSPHY
+ZRG_R   = 1.0_JPRB/RG
+!DIR$ IVDEP
+DO JL=KDIM%KIDIA,KDIM%KFDIA
+  ZFSQLF(JL,0)  = 0.0_JPRB
+  ZFSQIF(JL,0)  = 0.0_JPRB
+  FLUX%PFSQLTUR(JL,0)= 0.0_JPRB
+  FLUX%PFSQITUR(JL,0)= 0.0_JPRB
+ENDDO
+
+DO JK=1,KDIM%KLEV
+!DIR$ IVDEP
+  DO JL=KDIM%KIDIA,KDIM%KFDIA
+
+    ZGDPH_R = -ZRG_R*(PAUX%PRS1(JL,JK)-PAUX%PRS1(JL,JK-1))*ZQTMST ! pressure consistent with cloud
+
+    ZFSQLF(JL,JK)  = ZFSQLF(JL,JK-1)
+    ZFSQIF(JL,JK)  = ZFSQIF(JL,JK-1)
+    FLUX%PFSQLTUR(JL,JK) = FLUX%PFSQLTUR(JL,JK-1)
+    FLUX%PFSQITUR(JL,JK) = FLUX%PFSQITUR(JL,JK-1)
+
+    ! Liquid , LS scheme minus detrainment
+    ZFSQLF(JL,JK)  =ZFSQLF(JL,JK)  +tendency_loc%cld(JL,JK,NCLDQL)*TSPHY*ZGDPH_R
+    ! Add to the previously computed flux in cloud scheme
+    FLUX%PFCSQL(JL,JK)  =FLUX%PFCSQL(JL,JK)  +ZFSQLF(JL,JK) 
+    ! liquid, vertical diffusion
+    FLUX%PFSQLTUR(JL,JK)=FLUX%PFSQLTUR(JL,JK)+tendency_loc%cld(JL,JK,NCLDQL)*TSPHY*ZGDPH_R
+    ! Ice , LS scheme minus detrainment
+    ZFSQIF(JL,JK)  =ZFSQIF(JL,JK)  +tendency_loc%cld(JL,JK,NCLDQI)*TSPHY*ZGDPH_R
+    ! Add to the previously computed flux in cloud scheme
+    FLUX%PFCSQN(JL,JK)  =FLUX%PFCSQN(JL,JK)  +ZFSQIF(JL,JK)
+    ! ice, vertical diffusion
+    FLUX%PFSQITUR(JL,JK)=FLUX%PFSQITUR(JL,JK)+tendency_loc%cld(JL,JK,NCLDQI)*TSPHY*ZGDPH_R
+  ENDDO
+ENDDO
 
 !     ------------------------------------------------------------------
 END ASSOCIATE

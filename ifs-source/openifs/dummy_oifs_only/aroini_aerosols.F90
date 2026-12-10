@@ -1,0 +1,30 @@
+! (C) Copyright 2011- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+
+SUBROUTINE AROINI_AEROSOLS(KULOUT,OAEIFN,OAECCN2CLDR,OAERDRDEP,&
+ & OAERSSEM, &
+ & PSSMINLO,PSSMINUP,PSSMAX,PSSHEIGHT,PSSFACVV,PSSFACSS,&
+ & PPANMIN,PCCNMIN,PCLDROPMIN,PIFNMINSIZE)
+USE PARKIND1  ,ONLY : JPIM     ,JPRB
+INTEGER(KIND=JPIM), INTENT(IN) :: KULOUT
+LOGICAL, INTENT(IN) :: OAEIFN
+LOGICAL, INTENT(IN) :: OAECCN2CLDR
+LOGICAL, INTENT(IN) :: OAERDRDEP
+LOGICAL, INTENT(IN) :: OAERSSEM
+REAL(KIND=JPRB), INTENT(IN) :: PSSMINLO
+REAL(KIND=JPRB), INTENT(IN) :: PSSMINUP
+REAL(KIND=JPRB), INTENT(IN) :: PSSMAX
+REAL(KIND=JPRB), INTENT(IN) :: PSSHEIGHT
+REAL(KIND=JPRB), INTENT(IN) :: PSSFACVV
+REAL(KIND=JPRB), INTENT(IN) :: PSSFACSS
+REAL(KIND=JPRB), INTENT(IN) :: PPANMIN
+REAL(KIND=JPRB), INTENT(IN) :: PCCNMIN
+REAL(KIND=JPRB), INTENT(IN) :: PCLDROPMIN
+REAL(KIND=JPRB), INTENT(IN) :: PIFNMINSIZE
+call abor1("AROINI_AEROSOLS should never be called with this build configuration - EXITING")
+END SUBROUTINE AROINI_AEROSOLS

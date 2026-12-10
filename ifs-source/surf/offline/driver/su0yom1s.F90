@@ -1,54 +1,10 @@
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SU0YOM1S*  - INITIALIZE LEVEL 0 COMMONS
-
-!     PURPOSE.
-!     --------
-!           INITIALIZE LEVEL 0 COMMONS (CONSTANT ALONG ALL THE JOB).
-
-!**   INTERFACE.
-!     ----------
-!        *CALL* *SU0YOM1S*
-
-!        EXPLICIT ARGUMENTS
-!        --------------------
-!        NONE
-
-!        IMPLICIT ARGUMENTS
-!        --------------------
-!        NONE
-
-!     METHOD.
-!     -------
-!        SEE DOCUMENTATION
-
-!     EXTERNALS.
-!     ----------
-!      SUCST   - INITIALIZE CONSTANTS
-!      SU1S    - INITIALIZE LOGICAL SWITCHES
-!      SULUN1S - INITIALIZE LOGICAL UNITS
-!      SURIP   - INITIALIZE MODEL TIME
-!      SUPHEC  - INITIALIZE PHYSICS
-
-!     REFERENCE.
-!     ----------
-!        ECMWF Research Department documentation of the 1D-surface model
-
-!     AUTHOR.
-!     -------
-!        Jean Francois Mahfouf and Pedro Viterbo  *ECMWF*
-
-!     MODIFICATIONS.
-!     --------------
-!        ORIGINAL   : 95-03-01
-!        BART VD HURK (KNMI): ADJUSTED FOR MULTI-COLUMN MODE
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SU0YOM1S
 USE PARKIND1    ,ONLY : JPIM     ,JPRB,    JPRD

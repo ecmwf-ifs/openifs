@@ -1,0 +1,275 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def si_cccor (gp, openmp)
+#:if gp
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SI_CCCOR${suff}$ (YDCST, YDGEOMETRY, YDDYN, YDDYNA, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& PIN, POU, POU2)
+
+!**** *SI_CCCOR${suff}$* - Semi-implicit scheme in the NH model.
+!                  Does a multiplication by C**2 * COR when the constraint
+!                  C1 is not matched.
+!                  Optionally, does a multiplication by (g**2/(N**2 C**2)) Lv* A2
+!                  for the case when the constraint C2 is not matched.
+
+!     Purpose.
+!     --------
+!       This routine is called in the SI scheme (NH model)
+
+!       Action 1/
+!        It computes C**2 * COR where:
+!         C = sqrt( R_dry Trsi Cp_dry/Cv_dry )
+!         C**2 is the acoustic phase speed
+!        and:
+!         COR = (Cv_dry/(R_d**2 Trsi)) Gamma Tau
+!               - (Cv_dry/(R_dry*Cp_dry)) Gamma
+!               - (Cv_dry/(R_dry*Trsi)) Tau
+!               + (Cv_dry/Cv_dry) Nu
+!        This is equivalent to write:
+!         C**2 * COR = (Cp_dry/R_dry) Gamma Tau - Trsi Gamma
+!          - Cp_dry Tau + (R_d*Trsi) Nu
+!        It does a multiplication by C**2 * COR.
+
+!       Action 2/ (when argument POU2 is present)
+!        It computes (g**2/(N**2 C**2)) Lv* A2 where:
+!         A2 = S*G* - (Cp_dry/Cv_dry) S* - (Cp_dry/Cv_dry) G*
+!         S* is (Cp_dry/ (R_dry Trsi)) Tau
+!         G* is (1/R_dry) Gamma
+!         g is the acceleration of gravity
+!         N**2 = g**2/(Cp_dry Trsi) is the Brunt-Vaisala frequency
+
+!       Remarks:
+!        COR=0 in the continuous equations and in the discretisations
+!         matching the constraint C1 (ex: NDLNPR=1 in finite differences).
+!        (g**2/(N**2 C**2)) Lv* A2 = Id in the continuous case.
+
+!**   Interface.
+!     ----------
+!        *CALL* *SI_CCCOR${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        YDCST         : structure containing model constants
+!        YDGEOMETRY    : structure containing geometry
+!        YDDYN         : structure containing dynamics
+!
+#:if gp
+!        KLON : TOTAL NUMBER OF COLUMNS IN THE THREE PARAMETER ARRAYS 
+!               (PIN,POU,POU2)
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                AND PROCESSED
+!        KDIA : FIRST COLUMN PROCESSED 
+!        KFDIA: LAST COLUMN PROCESSED      
+#:else
+!        KSPEC :TOTAL NUMBER OF COLUMNS IN THE THREE PARAMETER ARRAYS 
+!               (PIN,POU,POU2), AND PROCESSED
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+#:endif
+!
+!
+!         PIN      :  known input vector.                           (input)
+!         POU      :  unknown output vector linked to COR.          (output)
+!         POU2     :  unknown output vector linked to Laplacian.    (opt output)
+
+!        Implicit arguments :
+!        --------------------
+!        none.
+
+!     Method.
+!     -------
+!        See documentation about semi-implicite scheme
+
+!     Externals.
+!     ----------
+!        None.
+
+!     Reference.
+!     ----------
+!        ECMWF Research Department documentation of the IFS
+!        ARPEGE documentation about semi-implicit scheme
+
+!     Author.
+!     -------
+!        K. YESSAD (CNRM/GMAP)
+
+!     Modifications.
+!     --------------
+!      P Smolikova and J Vivoda (Oct 2013): add POU2
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+USE YOMDYNA      , ONLY : TDYNA
+USE SIGAM_MOD    , ONLY : SIGAM${suff}$ 
+USE SITNU_MOD    , ONLY : SITNU${suff}$
+USE SISEVE_MOD   , ONLY : SISEVE${suff}$
+
+!      ----------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+TYPE(TDYNA)       ,INTENT(IN)    :: YDDYNA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
+#:endif
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PIN(${dims[0]}$,${dims[1]}$) 
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: POU(${dims[0]}$,${dims[1]}$) 
+REAL(KIND=JPRB),OPTIONAL,INTENT(OUT)  :: POU2(${dims[0]}$,${dims[1]}$) 
+
+!      ----------------------------------------------------------------
+
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+
+REAL(KIND=JPRB) :: ZGAM(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB) :: ZTAU(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB) :: ZGAMTAU(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB) :: ZTAUGAM(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB) :: ZAUX(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB) :: ZNU(${dimp}$)
+REAL(KIND=JPRB) :: ZSP(${dimp}$), ZFAC
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!      ----------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('SI_CCCOR${suff}$',0,ZHOOK_HANDLE)
+ASSOCIATE(RD=>YDCST%RD, RCPD=>YDCST%RCPD,RCVD=>YDCST%RCVD, &
+ & SITR=>YDDYN%SITR)
+!      ----------------------------------------------------------------
+
+!*       1.    COMPUTE C2*COR AND DO MULTIPLICATION
+!              ------------------------------------
+
+! * Computes ZTAU = Cp_dry * Tau * PIN and ZNU = Nu * PIN
+CALL SITNU${suff}$(YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&PIN,ZTAU,ZNU)
+ZTAU(:,:)=ZTAU(:,:)*RCPD
+
+! * Computes ZGAM = Gamma * PIN
+ZSP(1:${dimp}$)=0.0_JPRB
+CALL SIGAM${suff}$(YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&ZGAM,PIN,ZSP)
+
+! * Computes ZGAMTAU = Cp_dry * Gamma * (Tau * PIN) = Gamma * ZTAU
+ZSP(:)=0.0_JPRB
+CALL SIGAM${suff}$(YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&ZGAMTAU,ZTAU,ZSP)
+
+ZFAC = 1.0_JPRB + YDGEOMETRY%YRVERT_GEOM%YRCVER%RFAC1
+
+! * Computes POU:
+DO JLEV=1,KLEV
+#:if gp
+  DO ${indp}$=KIDIA,KFDIA
+#:else
+  DO ${indp}$=1,${dimp}$
+#:endif
+    POU(${inds[0]}$,${inds[1]}$)=ZGAMTAU(${inds[0]}$,${inds[1]}$)/RD * ZFAC &
+     & -SITR*ZGAM(${inds[0]}$,${inds[1]}$)-ZTAU(${inds[0]}$,${inds[1]}$)*ZFAC+RD*SITR*ZNU(${indp}$)
+  ENDDO
+ENDDO
+
+!      ----------------------------------------------------------------
+
+!*       2.    COMPUTE POU2
+!              ------------
+
+IF (PRESENT(POU2)) THEN
+
+  ! * Computes ZTAUGAM = Tau * ZGAM
+  ZSP(:)=0.0_JPRB
+  CALL SITNU${suff}$(YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&ZGAM,ZTAUGAM,ZSP)
+
+  ! * Computes (g**2/(N**2 C**2)) A2 * PIN:
+  DO JLEV=1,KLEV
+#:if gp
+    DO ${indp}$=KIDIA,KFDIA
+#:else
+    DO ${indp}$=1,${dimp}$
+#:endif
+      ZAUX(${inds[0]}$,${inds[1]}$)=((RCVD/RD)*ZTAUGAM(${inds[0]}$,${inds[1]}$) &
+       & -ZTAU(${inds[0]}$,${inds[1]}$)-SITR*ZGAM(${inds[0]}$,${inds[1]}$))*RCPD/(RD*RD*SITR)
+    ENDDO
+  ENDDO
+
+  ! * Apply the tridiagonal operator Lv* to get POU2
+  CALL SISEVE${suff}$(YDCST,YDGEOMETRY,YDDYN,YDDYNA,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&ZAUX,POU2)
+
+ENDIF
+
+!       ----------------------------------------------------------------
+
+END ASSOCIATE
+
+IF (LHOOK) CALL DR_HOOK('SI_CCCOR${suff}$',1,ZHOOK_HANDLE)
+
+END SUBROUTINE SI_CCCOR${suff}$
+#:enddef
+
+!!===============================================================================
+
+MODULE SI_CCCOR_MOD
+CONTAINS
+
+!! si_cccor_gp.fypp
+$:si_cccor (gp=True, openmp=False)
+
+!! si_cccor_sp_openmp.fypp
+$:si_cccor (gp=False, openmp=True)
+
+!! si_cccor_gp_openmp.fypp
+$:si_cccor (gp=True, openmp=True)
+
+END MODULE SI_CCCOR_MOD

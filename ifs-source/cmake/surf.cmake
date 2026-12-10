@@ -43,6 +43,7 @@ ecbuild_add_library(TARGET cmflood.${PREC}
 
 if( NOT TARGET cmfMASTER )
 ecbuild_add_executable(TARGET cmfMASTER
+  DEFINITIONS ${IFS_DEFINITIONS}
   SOURCES surf/offline/cmfld1s.F90
   LIBS cmflood.${PREC} ${NETCDF_LIBRARIES}
   LINKER_LANGUAGE Fortran)
@@ -65,7 +66,7 @@ ecbuild_add_executable(TARGET osmMASTER
     ${CMAKE_Fortran_MODULE_DIRECTORY}
     surf/offline/function
     surf/offline/namelist
-  LIBS surf_offline_intfb surf.${PREC} ${IFSAUX_LIBRARIES} NetCDF::NetCDF_Fortran)
+  LIBS surf_offline_intfb surf.${PREC} ${IFSAUX_LIBRARIES} NetCDF::NetCDF_Fortran LINKER_LANGUAGE Fortran)
 endif()
 
 # Restore the default Fortran module directory
@@ -94,7 +95,7 @@ foreach(program IN ITEMS
   ecbuild_add_executable(TARGET ${program}
     SOURCES surf/offline/util/${program}.F90
     OBJECTS surf_offline_util_objs
-    LIBS NetCDF::NetCDF_Fortran ${ECCODES_LIBRARIES})
+    LIBS NetCDF::NetCDF_Fortran ${ECCODES_LIBRARIES} LINKER_LANGUAGE Fortran)
 
 endforeach()
 endif()

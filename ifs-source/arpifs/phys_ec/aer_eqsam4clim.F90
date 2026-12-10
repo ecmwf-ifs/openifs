@@ -452,17 +452,17 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
    DO IJ=1,mcati
       eqxp (IJ)    =xYPa(IJ)
       eqXPi=eqXPi+eqxp(IJ)*eqxpz(IJ)
-   END DO ! mcati
+   ENDDO ! mcati
    ! ANIONS [MOL/M^3(air)]
    DO IJ=1,manio
       eqxm (IJ)    =xYMa(IJ)
       eqXMi=eqXMi+eqxm(IJ)*eqxmz(IJ)
-   END DO ! manio
+   ENDDO ! manio
    IF(eqXPi+eqXMi < TINYX) THEN
       lEQskip=.TRUE.
       IF (LHOOK) CALL DR_HOOK('AER_EQSAM4CLIM',1,ZHOOK_HANDLE) ! CAMS2_35
       RETURN
-   END IF
+   ENDIF
 !______________________________________
 ! DOMAINS
       IWATeq=2 ! SOLID+LIQUID AEROSOL
@@ -477,7 +477,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
          IF(eqxp(mcipo) >= eqxm(maisu)*0.5_JPRB) Is=eqphs
          IF(eqxp(mciso) >= eqxm(maisu)*0.5_JPRB) Is=eqshs
          IF(eqRH >= eqxy(jRHD,Is)) X2=1.95_JPRB
-      END IF
+      ENDIF
       X2 =            X2*eqxm(maisu)
       X3 = eqxpz (mciam)*eqxp(mciam)
       IDeq = 0 ! SULFATE POOR
@@ -500,11 +500,11 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
          IDeq = 2 ! SULFATE NEUTRAL
       ELSE IF(eqXPi-X3 >= TSO4) THEN
          IDeq = 1 ! SULFATE POOR / MINERAL CATION RICH
-      END IF
+      ENDIF
       IF(IDeq <= 2) THEN
          eqxm(maisu)=eqxm(maisu)+eqxm(maihs)
          eqxm(maihs)=ZERO
-      END IF
+      ENDIF
 !______________________________________
 ! LOCAL INITIALIZATION
    Mw=eqxy(jMs,eqh2o)
@@ -534,11 +534,11 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
    DO IJ=1,mcati
       eqyp(IJ,1) = ZERO
       eqyp(IJ,2) = ZERO
-   END DO
+   ENDDO
    DO IJ=1,manio
       eqym(IJ,1) = ZERO
       eqym(IJ,2) = ZERO
-   END DO
+   ENDDO
    DO IS=0,jSOL
       eqxyA(Is)=ONE
       eqxyB(Is)=ZERO
@@ -553,7 +553,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
       eqys(Is,jAP)=ZERO
       eqys(Is,jDP)=ZERO
       eqys(Is,jGP)=ZERO
-   END DO
+   ENDDO
    eqPH     = -999._JPRB
    eqPHaer  = -999._JPRB
    eqPHcloud= -999._JPRB
@@ -566,23 +566,23 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
           ieqsalt( 7)=eqmno ; ieqsalt( 8)=eqpno ; ieqsalt( 9)=eqsno
           ieqsalt(10)=eqano ; ieqsalt(11)=eqccl ; ieqsalt(12)=eqmcl
           ieqsalt(13)=eqpcl ; ieqsalt(14)=eqscl ; ieqsalt(15)=eqacl
-      END IF
+      ENDIF
       IF(IDeq == 3) THEN
           ieqsalt( 1)=eqcsu ; ieqsalt( 2)=eqmsu
           ieqsalt( 3)=eqpsu ; ieqsalt( 4)=eqphs
           ieqsalt( 5)=eqssu ; ieqsalt( 6)=eqshs
           ieqsalt( 7)=eqasu ; ieqsalt( 8)=eqahs
-      END IF
+      ENDIF
       IF(IDeq == 4) THEN
           ieqsalt( 1)=eqcsu ; ieqsalt( 2)=eqmsu
           ieqsalt( 3)=eqphs ; ieqsalt( 4)=eqshs
           ieqsalt( 5)=eqahs ; ieqsalt( 6)=eqhsa
           ieqsalt( 7)=eqalc
-      END IF
+      ENDIF
       IF(IDeq == 5) THEN
           ieqsalt( 1)=eqhsa
           ieqsalt( 2)=eqalc
-      END IF
+      ENDIF
 !______________________________________
 ! SOLUTE MOLALITY
    DO IJ=1,jSOL
@@ -613,7 +613,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
          eqxyC   (Is) = ((eqxyKe(Is)/eqRH-eqxyA(Is))/MW/eqxyZ(Is))**(ONE/eqxyZ(Is))
          IF(eqxyB(Is) < eqxyC(Is)) eqxyMol(Is) = eqxyC(Is)-eqxyB(Is)
          eqxyXS(Is) = ONE/(ONE/(eqxy(jMs,Is)*eqxyMol(Is))+ONE)
-      END DO
+      ENDDO
 !______________________________________
 ! RELATIVE HUMIDITY OF DELIQUESCENCE
    DO IJ=1,jSOL
@@ -626,8 +626,8 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
             eqxyRHD (Is)=MAX(ZERO,MIN(eqxyRHD(Is),0.999_JPRB))
          ELSE
             eqxyRHD (Is)=eqRH
-         END IF
-   END DO
+         ENDIF
+   ENDDO
 !______________________________________
 ! EQUILIBRIUM
    DO IJ=1,jSOL
@@ -645,8 +645,8 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
             eqNs=eqNs+eqys(Is,jAP)
          ELSE
             eqxyRHD(Is) = ONE
-         END IF
-   END DO
+         ENDIF
+   ENDDO
 !______________________________________
    IF(lrhdm) THEN
       DO IJ=1,jSOL
@@ -660,9 +660,9 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
             eqWs  =MAX(0.1_JPRB,MIN(ONE,ONE/(ONE/(eqMolm*eqMs)+ONE)))
             YY    =ONE/MAX(ZERO,(0.25_JPRB*log(eqWs)+ONE))
             eqRHDM=ONE/(ONE+Mw*YY*(eqMolm)**YY)
-         END IF
-      END DO
-   END IF
+         ENDIF
+      ENDDO
+   ENDIF
 !______________________________________
 ! GAS/AEROSOL PARTITIONING OF SEMI-VOLATILES
    IF(lvola) THEN
@@ -687,7 +687,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
                X3   = 1.086E-16_JPRB ! [ppb^2]
                X3   = X3*EXP(-71.00_JPRB*(T0T-ONE)+2.400_JPRB*COEF)
                KEQ  = X3/(eqR*eqTT)/(eqR*eqTT) ! [(mol^2/m^3(air))^2]
-            END IF
+            ENDIF
             IF(Is == eqano) THEN
                ! NH4NO3(S) <==> NH3(G) + HNO3(G)
                ! ISORROPIA2
@@ -700,7 +700,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
                !X3   = 2.985e-17_JPRB ! [ppb^2]
                !X3   = X3*EXP(-75.11_JPRB*(T0T-ONE)+13.460_JPRB*COEF)
                KEQ   = X3/(eqR*eqTT)/(eqR*eqTT) ! [(mol^2/m^3(air))^2]
-            END IF
+            ENDIF
             COEF=X2
             IF(lmixs.AND.TSO4>eqXPi) THEN
 !           IF(lmixs.AND.TSO4>TINYX) THEN
@@ -711,13 +711,13 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
                IF(eqRH>=XRHDMIN) THEN
                   COEF=X2*YY
                   XZ=XZ*(ONE-COEF)
-               END IF
-            END IF
+               ENDIF
+            ENDIF
             IF(eqRH<XRHDMIN) THEN
                COEF=ONE
             ELSE
                IF(Is==eqacl) KEQ=KEQ*6.0_JPRB
-            END IF
+            ENDIF
             KEQ=KEQ*COEF
             X1=eqxp(Ip)+eqxm(Im) ! [mol/m3(air)]
             X2=SQRT(X1*X1+4._JPRB*KEQ)
@@ -726,9 +726,9 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
             eqxp(Ip)=eqxp(Ip)+X3
             eqxm(Im)=eqxm(Im)+X3
             eqys(Is,jAP)=MAX(0._JPRB,eqys(Is,jAP)-X3)
-         END IF
-   END DO
-   END IF
+         ENDIF
+   ENDDO
+   ENDIF
 !______________________________________
 ! LIQUID/SOLID PARTITIONING
    DO IJ=1,jSOL
@@ -744,15 +744,15 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
                XRHDMAX=XRHDMIN*YZ**0.25_JPRB+XRHDMAX*(ONE-YZ**0.25_JPRB)
             ELSE
                XRHDMIN=XRHDMAX
-            END IF
+            ENDIF
             IF(eqRH < XRHDMAX) THEN
                IF(eqRH> XRHDMIN   .AND.   XRHDMIN<XRHDMAX) &
                XRHDIFF=(XRHDMAX-eqRH)/(XRHDMAX-XRHDMIN)
                eqys(Is,jDP) = MAX(0._JPRB,eqys(Is,jDP) + eqys(Is,jAP)*XRHDIFF)
                eqys(Is,jAP) = MAX(0._JPRB,eqys(Is,jAP) * (ONE-XRHDIFF))
-            END IF
-         END IF
-   END DO
+            ENDIF
+         ENDIF
+   ENDDO
 !______________________________________
 ! AEROSOL WATER (AW) [KG/M^3(AIR)]
    DO IJ=1,jSOL
@@ -760,17 +760,17 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
          IF(.NOT.leqsolute(Is)) CYCLE
          IF(eqxyMol(Is) > REALZERO) &
          eqWH2O = eqWH2O + eqys(Is,jAP)/eqxyMol(Is)
-   END DO
+   ENDDO
 !______________________________________
 ! Remaining H+/OH- [MOL]
    DO IJ=1,mcati
          eqXPi=eqXPi+eqxp(IJ)*eqxpz(IJ)
 !        WRITE(*,*) 'eqXPi= ',IJ,eqXPi,eqxp(IJ)
-   END DO
+   ENDDO
    DO IJ=1,manio
          eqXMi=eqXMi+eqxm(IJ)*eqxmz(IJ)
 !        WRITE(*,*) 'eqXMi= ',IJ,eqXMi,eqxm(IJ)
-   END DO
+   ENDDO
 !______________________________________
 ! RESIDUAL GASES
    DO IJ=1,jGAS
@@ -798,9 +798,9 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
                eqyg(4)  = XZ
                eqxm(maisu) = ZERO
                eqxm(maihs) = ZERO
-            END IF
-         END IF
-   END DO
+            ENDIF
+         ENDIF
+   ENDDO
 !______________________________________
 !  add previous AW to current time step
    tWH2O=aqWH2O & ! pre-existing AW
@@ -825,7 +825,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
             eqHPLUS = YY*1.E-6_JPRB
          ELSE
             eqHPLUS = XZ*1.E-6_JPRB
-         END IF
+         ENDIF
 !______________________________________
          eqPH  = -LOG10(eqHPLUS/tWH2O)    ! total aerosol pH
          lWH2O = (aqWH2O+eqWH2O)
@@ -853,7 +853,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
 !          eqyg(3) = eqyg(3) - XZ
 !          eqxp(1) = eqxp(1) + XZ
 ! !        WRITE(*,*) 'NH3= ',KEQ,XZ,eqyg(3),eqXPi,X3
-!         END IF
+!         ENDIF
 !______________________________________
     ENDIF
 !______________________________________
@@ -862,12 +862,12 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
         eqyp (IJ,1)=eqyp(IJ,1)+eqxp(IJ)
         eqaPM=eqaPM+eqxp(IJ)
         eqPMt=eqPMt+eqxp(IJ)*eqxpm(IJ)
-   END DO
+   ENDDO
    DO IJ=1,manio
         eqym (IJ,1)=eqym(IJ,1)+eqxm(IJ)
         eqaPM=eqaPM+eqxm(IJ)
         eqPMt=eqPMt+eqxm(IJ)*eqxmm(IJ)
-   END DO
+   ENDDO
    DO IJ=1,mcati
          eqym(maisu,1) = eqym(maisu,1) + eqys(ieqsu(IJ),jAP)*eqxy(jZa,ieqsu(IJ))/eqxmz(ieqsolute(ieqsu(IJ),jSM))
          eqym(maisu,2) = eqym(maisu,2) + eqys(ieqsu(IJ),jDP)*eqxy(jZa,ieqsu(IJ))/eqxmz(ieqsolute(ieqsu(IJ),jSM))
@@ -877,7 +877,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
          eqym(maino,2) = eqym(maino,2) + eqys(ieqno(IJ),jDP)*eqxy(jZa,ieqno(IJ))/eqxmz(ieqsolute(ieqno(IJ),jSM))
          eqym(maicl,1) = eqym(maicl,1) + eqys(ieqcl(IJ),jAP)*eqxy(jZa,ieqcl(IJ))/eqxmz(ieqsolute(ieqcl(IJ),jSM))
          eqym(maicl,2) = eqym(maicl,2) + eqys(ieqcl(IJ),jDP)*eqxy(jZa,ieqcl(IJ))/eqxmz(ieqsolute(ieqcl(IJ),jSM))
-   END DO
+   ENDDO
    DO IJ=1,manio
          eqyp(mciam,1) = eqyp(mciam,1) + eqys(ieqams(IJ),jAP)*eqxy(jZa,ieqams(IJ))/eqxpz(ieqsolute(ieqams(IJ),jSP))
          eqyp(mciam,2) = eqyp(mciam,2) + eqys(ieqams(IJ),jDP)*eqxy(jZa,ieqams(IJ))/eqxpz(ieqsolute(ieqams(IJ),jSP))
@@ -889,7 +889,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
          eqyp(mcica,2) = eqyp(mcica,2) + eqys(ieqcas(IJ),jDP)*eqxy(jZa,ieqcas(IJ))/eqxpz(ieqsolute(ieqcas(IJ),jSP))
          eqyp(mcimg,1) = eqyp(mcimg,1) + eqys(ieqmgs(IJ),jAP)*eqxy(jZa,ieqmgs(IJ))/eqxpz(ieqsolute(ieqmgs(IJ),jSP))
          eqyp(mcimg,2) = eqyp(mcimg,2) + eqys(ieqmgs(IJ),jDP)*eqxy(jZa,ieqmgs(IJ))/eqxpz(ieqsolute(ieqmgs(IJ),jSP))
-   END DO
+   ENDDO
    ! CAM2_35: Coarse mode nitrate (SR, 12/2021)
    xNO3_2NA=eqys(eqsno,jDP)*eqxy(jZa,eqsno)/eqxpz(ieqsolute(eqsno,jSP))+ &
           & eqys(eqsno,jAP)*eqxy(jZa,eqsno)/eqxpz(ieqsolute(eqsno,jSP))
@@ -908,7 +908,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
          eqPMs=eqPMs+eqys(Is,jDP)*eqxy(jMs,Is)
          eqVOL=eqVOL+eqys(Is,jAP)*eqxy(jMs,Is)/eqxy(jDs,Is)
          eqVOL=eqVOL+eqys(Is,jDP)*eqxy(jMs,Is)/eqxy(jDs,Is)
-   END DO
+   ENDDO
       ! TOTAL PM      [KG/M^3(AIR)]
       eqPMt=eqPMt+eqPMs
       ! TOTAL VOLUME  [M^3/M^3(AIR)]
@@ -940,7 +940,7 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
         eqHPLUS = 10._JPRB**(-eqPH)
       ELSE
         eqHPLUS=ZERO
-      END IF
+      ENDIF
       ! DENSITY [G/CM^3]
       eqRHO=eqRHO*1.e-3_JPRB
       eqVOL=eqPMt/eqRHO
@@ -957,14 +957,14 @@ eqxy(jRHDc,0:jSOL)=(/  ZERO, &
    DO IJ=1,mcati
        xYPa(IJ)=eqyp(IJ,1)
        xYPs(IJ)=eqyp(IJ,2)
-   END DO
+   ENDDO
    DO IJ=1,manio
        xYMa(IJ)=eqym(IJ,1)
        xYMs(IJ)=eqym(IJ,2)
-   END DO
+   ENDDO
    DO IJ=1,jGAS
       xYG(IJ)=eqyg(IJ)
-   END DO
+   ENDDO
 !- CAMS2_35 ->
    xAERPH    = MIN(MAX(eqPHaer,0._JPRB),8._JPRB)
    xCLOUDPH  = MIN(MAX(eqPHcloud,0._JPRB),8._JPRB)

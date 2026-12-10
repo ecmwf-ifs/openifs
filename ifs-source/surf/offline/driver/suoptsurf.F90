@@ -1,53 +1,10 @@
-! (C) Copyright 2021- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUOPTSURF*   - Initialize common YOEOPTSURF optimised parameters in land surface model
-
-!     Purpose.
-!     --------
-!           Initialize YOEOPTSURF, the common that includes the
-!           optimized parameters in land surface model 
-
-!**   Interface.
-!     ----------
-!        *CALL* *SUOPTSURF(KULOUT) from SU0YOM1S
-
-!        Explicit arguments :
-!        --------------------
-!        KULOUT : Logical unit for the output
-
-!        Implicit arguments :
-!        --------------------
-!        COMMON YOEOPTSURF
-
-!     Method.
-!     -------
-!        See documentation
-
-!     Externals.
-!     ----------
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation of the IFS
-
-!        or
-
-!        Documentation ARPEGE (depending on which physics will be used)
-
-!     Author.
-!     -------
-!        A. Agusti-Panareda                    *ECMWF*   02/06/2021
-!
-
-!     Modifications.
-!     --------------
-!
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUOPTSURF(KULOUT)
 
@@ -316,7 +273,7 @@ RG0(3,:)=0.00533_JPRB ! Evergreen needle leaf [default prior value, no FLUXNET d
 RG0(4,:)=0.00625_JPRB   ! Decidious needle leaf trees C3 
 RG0(5,:)=0.007696_JPRB  ! Decidious broadleaf C3 
 !old RG0(6,:)= 0.004375_JPRB ! Evergreen broadleaf C3 (using all FLUXNET sites, most of them outside tropics)
-RG0(6,:)=0.007838189 ! Evergreen broadleaf C3 (only using FLUXNET sites from tropics)
+RG0(6,:)=0.007838189_JPRB ! Evergreen broadleaf C3 (only using FLUXNET sites from tropics)
 RG0(7,1)=0.00699_JPRB ! Mixed Crops (C3 CROPS) 
 RG0(8,:)=0.00625_JPRB  ! Desert (undefined)
 RG0(9,:)=0.008125_JPRB     ! Tundra (C3 GRASS) 

@@ -1,79 +1,10 @@
-
-! (C) Copyright 1993- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!     ------------------------------------------------------------------
-
-!**   *SPPCFL* - COMPUTES THE SURFACE (2 M) TEMPERATURE AND HUMIDITY
-!                WITH STABILITY AS FUNCTION OF OBUKHOV-L
-
-!     P. VITERBO         E.C.M.W.F.    08/10/93. (MODIFIED FROM VDFT2M)
-!     Modified   P. Viterbo ECMWF 12/05/2005 Externalize SURF
-!                                   (based on vdfppcfl)
-!                H. Hersbach ECMWF 04/12/2009 Add 10m neutral wind and friction velocity
-!     N.Semane+P.Bechtold 04-10-2012 Add PRPLRG factor for small planet
-!     F. Vana  05-Mar-2015  Support for single precision
-!     A. van Niekerk 05/2023 Remove limiter for 10m wind
-
-!     PURPOSE
-!     -------
-
-!     COMPUTE WIND COMPONENTS, TEMPERATURE AND DEWPOINT TEMPERATURE
-!     AT SCREEN LEVEL HEIGHT
-
-!     INTERFACE
-!     ---------
-
-!     *SPPCFL* IS CALLED BY *SURFPP*
-
-!     INPUT PARAMETERS (INTEGER):
-
-!     *KIDIA*        START POINT
-!     *KFDIA*        END POINT
-!     *KLON*         NUMBER OF GRID POINTS PER PACKET
-
-!     INPUT PARAMETERS (REAL):
-
-!     *PUMLEV*       U-COMPONENT WIND AT T-1, lowest atmospheric level
-!     *PVMLEV*       V-COMPONENT WIND AT T-1, lowest atmospheric level
-!     *PQMLEV*       SPECIFIC HUMIDITY AT T-1, lowest atmospheric level
-!     *PAPHMS*       surface pressure
-!     *PGEOMLEV*     GEOPOTENTIAL AT T-1, lowest atmospheric level
-!     *PCPTS*        DRY STATIC ENRGY AT SURFACE
-!     *PCPTGZLEV*    DRY STATIC ENERGY    AT T-1, lowest atmospheric level
-!     *PZ0MM*        AERODYNAMIC ROUGHNESS LENGTH
-!     *PZ0MSM*       AERODYNAMIC ROUGHNESS LENGTH FOR SCALARS
-!     *PZ0HM*        ROUGHNESS LENGTH FOR TEMPERATURE
-!     *PZ0QM*        ROUGHNESS LENGTH FOR MOISTURE
-!     *PZDL*         ZNLEV+Z0M DEVIDED BY OBUKHOV LENGTH
-!     *PZDL_WIND*    ZNLEV+Z0M DEVIDED BY OBUKHOV LENGTH (for wind calculation)
-!     *PQSA*         APPARENT SURFACE HUMIDITY
-!     *PBLEND*       HEIGHT FROM WHICH WIND SPEED IS INTERPOLATED TO 10 M
-!     *PFBLEND*      WIND SPEED AT HEIGHT PBLEND
-!     *PUCURR*       U COMPONENT OF OCEAN SURFACE CURRENT
-!     *PVCURR*       V COMPONENT OF OCEAN SURFACE CURRENT
-
-!     OUTPUT PARAMETERS (REAL):
-
-!     *PU10*         U-COMPONENT WIND AT 10 M
-!     *PV10*         V-COMPONENT WIND AT 10 M
-!     *P10NU*        U-COMPONENT NEUTRAL WIND AT 10 M
-!     *P10NV*        V-COMPONENT NEUTRAL WIND AT 10 M
-!     *PUST*         FRICTION VELOCITY
-!     *PT2*          TEMPERATURE AT 2 M
-!     *PD2*          DEW POINT TEMPERATURE AT 2 M
-!     *PQ2*          SPECIFIC HUMIDITY AT 2 M
-
-!     METHOD
-!     ------
-
-!     UNIVERSAL FUNCTIONS ARE USED TO INTERPOLATE BETWEEN SURF. AND NLEV
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SPPCFL_MOD
 CONTAINS

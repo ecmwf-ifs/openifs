@@ -1,0 +1,289 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def sidd (gp, openmp)
+#:if gp
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SIDD${suff}$ (YDCST,YDGEOMETRY, YDDYN, YDDYNA, ${dims[0]}$, ${dims[1]}$, &
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&PDH, PDV, PRNH, PT, PSP)
+
+!**** * SIDD${suff}$*    - Provide 3D divergence increment in semi-implicit
+!                          scheme for the case of nonhydrostatic dynamics
+
+!     Purpose.
+!     --------
+!           Operators gamma, h, L.
+
+!**   Interface.
+!     ----------
+!        *CALL* *SIDD${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        YDCST         : structure containing model constants
+!        YDGEOMETRY    : structure containing geometry
+!        YDDYN         : structure containing dynamics from YOMDYN
+!        YDDYNA        : structure containing dynamics from YOMDYNA
+#:if gp
+!        KLON : TOTAL NUMBER OF COLUMNS IN THE FIVE PARAMETER ARRAYS 
+!               (PDH,PDV,PRNH,PT,PSP)
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                AND PROCESSED
+!        KDIA : FIRST COLUMN PROCESSED 
+!        KFDIA: LAST COLUMN PROCESSED      
+#:else
+!        KSPEC :TOTAL NUMBER OF COLUMNS IN THE FIVE PARAMETER ARRAYS 
+!               (PDH,PDV,PRNH,PT,PSP), AND PROCESSED
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+#:endif
+!
+!
+!        PDH   : HORIZONTAL DIVERGENCE                       - output
+!        PDV   : VERTICAL DIVERGENCE VARIABLE                - output
+!        PRNH  : NONHYDROSTATIC PRESSURE DEPARTURE VARIABLE  - input
+!        PT    : TEMPERATURE                                 - input
+!        PSP   : SURFACE PRESSURE                            - input
+
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.
+!     ----------
+
+!     Reference.
+!     ----------
+!        Arpege/Aladin Documentation
+
+!     Author.
+!     -------
+!      Radmila Bubnova  *GMAP/COMPAS - stage MRE*
+!      Original : 93-03-24
+
+!     Modifications.
+!     --------------
+!      K. Yessad (Sep 2008): update comments + cleanings.
+!      K. Yessad (June 2017): Vertical-dependent SITRA.
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+USE YOMDYNA      , ONLY : TDYNA
+USE SIGAM_MOD    , ONLY : SIGAM${suff}$
+USE SISEVE_MOD   , ONLY : SISEVE${suff}$
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+TYPE(TDYNA)       ,INTENT(IN)    :: YDDYNA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV 
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
+#:endif
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDH(${dims[0]}$,${dims[1]}$) 
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDV(${dims[0]}$,${dims[1]}$) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PRNH(${dims[0]}$,${dims[1]}$) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PT(${dims[0]}$,${dims[1]}$) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSP(${dimp}$) 
+
+!     ------------------------------------------------------------------
+
+REAL(KIND=JPRB) :: ZW3D(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB) :: ZW2D(${dimp}$)
+REAL(KIND=JPRB) :: ZIN(${dims[0]}$,${dims[1]}$)
+
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+
+REAL(KIND=JPRB) :: ZDIM
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+IF (LHOOK) CALL DR_HOOK('SIDD${suff}$',0,ZHOOK_HANDLE)
+!     ------------------------------------------------------------------
+
+!*       1.    SIGAM ON PT AND PSP: AS IN HYDROSTATIC.
+!              ---------------------------------------
+
+CALL SIGAM${suff}$(YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&PDH,PT,PSP)
+
+!     ------------------------------------------------------------------
+
+!*       2.    SIGAM ON PRNH, GAMMA APPLIED ONLY, FINISH PDH.
+!              ----------------------------------------------
+
+#:if openmp
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(${indp}$)
+#:endif
+#:if gp
+DO ${indp}$ = KIDIA,KFDIA
+#:else
+DO ${indp}$ = 1,${dimp}$
+#:endif
+  ZW2D(${indp}$) = 0.0_JPRB
+ENDDO
+#:if openmp
+!$OMP END PARALLEL DO
+#:endif
+
+IF (YDDYNA%LNHHY) THEN
+
+#:if openmp
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(JLEV,${indp}$)
+#:endif
+  DO JLEV = 1,KLEV
+#:if gp
+    DO ${indp}$ = KIDIA,KFDIA
+#:else
+    DO ${indp}$ = 1,${dimp}$
+#:endif
+      ZIN(${inds[0]}$,${inds[1]}$) = YDDYN%RNHHY_EPS_LI(JLEV)*PRNH(${inds[0]}$,${inds[1]}$)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END PARALLEL DO
+#:endif
+
+  CALL SIGAM${suff}$(YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&ZW3D,ZIN,ZW2D)
+
+#:if openmp
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(JLEV,${indp}$)
+#:endif
+  DO JLEV = 1,KLEV
+#:if gp
+    DO ${indp}$ = KIDIA,KFDIA
+#:else
+    DO ${indp}$ = 1,${dimp}$
+#:endif
+      PDH(${inds[0]}$,${inds[1]}$) = PDH(${inds[0]}$,${inds[1]}$) &
+       & - YDDYN%SITR*ZW3D(${inds[0]}$,${inds[1]}$) &
+       & + YDDYN%RNHHY_BETA_LI(JLEV)*YDCST%RD*YDDYN%SITR*PRNH(${inds[0]}$,${inds[1]}$)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END PARALLEL DO
+#:endif
+
+ELSE
+
+  CALL SIGAM${suff}$(YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&ZW3D,PRNH,ZW2D)
+
+#:if openmp
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(JLEV,${indp}$)
+#:endif
+  DO JLEV = 1,KLEV
+#:if gp
+    DO ${indp}$ = KIDIA,KFDIA
+#:else
+    DO ${indp}$ = 1,${dimp}$
+#:endif
+      PDH(${inds[0]}$,${inds[1]}$) = PDH(${inds[0]}$,${inds[1]}$) &
+       & - YDDYN%SITR*ZW3D(${inds[0]}$,${inds[1]}$) &
+       & + YDCST%RD*YDDYN%SITR*PRNH(${inds[0]}$,${inds[1]}$)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END PARALLEL DO
+#:endif
+
+ENDIF
+
+!     ------------------------------------------------------------------
+
+!*       3.    SISEVE ON PRNH, FINISH PDV.
+!              --------------------------
+
+CALL SISEVE${suff}$(YDCST,YDGEOMETRY,YDDYN,YDDYNA,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&PRNH,ZW3D)
+
+ZDIM = YDCST%RG*YDCST%RG/(YDCST%RD*YDDYN%SITR)
+#:if openmp
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(JLEV,${indp}$)
+#:endif
+DO JLEV = 1, KLEV
+#:if gp
+  DO ${indp}$ = KIDIA,KFDIA
+#:else
+  DO ${indp}$ = 1, ${dimp}$
+#:endif
+    PDV(${inds[0]}$,${inds[1]}$) = ZDIM*ZW3D(${inds[0]}$,${inds[1]}$)
+  ENDDO
+ENDDO
+#:if openmp
+!$OMP END PARALLEL DO
+#:endif
+
+!     ------------------------------------------------------------------
+IF (LHOOK) CALL DR_HOOK('SIDD${suff}$',1,ZHOOK_HANDLE)
+
+END SUBROUTINE SIDD${suff}$
+#:enddef
+
+
+!!=====================================================================
+
+MODULE SIDD_MOD
+CONTAINS
+
+!! sidd_gp.fypp
+$:sidd (gp=True, openmp=False)
+
+!! sidd_sp_openmp.fypp
+$:sidd (gp=False, openmp=True)
+
+!! sidd_gp_openmp.fypp
+$:sidd (gp=True, openmp=True)
+
+END MODULE SIDD_MOD

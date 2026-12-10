@@ -1,0 +1,574 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def sinhqe_seve (gp, openmp)
+#:if gp
+#:set bnds = [["KIDIA","KFDIA","1"],["KLEV","1","-1"]]
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set bnds = [["KLEV","1","-1"],["1","KSPEC","1"]]
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SINHQE_SEVE${suff}$ (YDCST, YDGEOMETRY, YDDYN, YDDYNA, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& PV1, PV2, LD_LSTAR, LD_SKAPI)
+
+!**** *SINHQE_SEVE${suff}$* - SEcond VErtical derivative operator in Semi - Implicit for NHQE model
+
+!     Purpose.
+!     --------
+!           Operator L_star or L_star_star to compute vertical Laplacian in NHQE non-hydrostatic
+!           dynamics: formulation for semi - implicit
+
+!           The discretisation of the vertical Laplacian must remain
+!           consistent with the discretisation of the equivalent quantity
+!           in the non linear part (pieces of codes spread in GNHQE_PREH,
+!           GNHQE_TNDLAGADIAB_GW and GNHQE_TNDLAGADIAB_SVD).
+
+!           This discretisation may differ from the NHEE one (in particuliar at levels 1, 2 and KLEV),
+!           this is why the code is in a separate routine.
+
+!           This vertical Laplacian is applied to a quantity "X" (in PV1)
+!           which matches the following conditions:
+!           X_top = 0
+!           X_surf = X(l=nflevg)
+!           (see for example the calculation of the top and bottom
+!           pressure departure variable in GNHQE_PREH).
+
+!**   Interface.
+!     ----------
+!        *CALL* *SINHQE_SEVE${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        YDCST         : structure containing model constants
+!        YDGEOMETRY    : structure containing geometry
+!        YDDYN         : structure containing dynamics from YOMDYN
+!        YDDYNA        : structure containing dynamics from YOMDYNA
+!
+#:if gp
+!        KLON : TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!               (PV1,PV2)
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                AND PROCESSED
+!        KDIA : FIRST COLUMN PROCESSED 
+!        KFDIA: LAST COLUMN PROCESSED      
+#:else
+!        KSPEC :TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!               (PV1,PV2), AND PROCESSED
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+#:endif
+!
+!
+!        PV1   : INPUT VARIABLE                                           (IN)
+!        PV2   : DERIVED VARIABLE BY VERTICAL LAPLACIAN                   (OUT)
+!        LD_LSTAR : T: operator L_star                                    (OPT IN)
+!                   F: operator L_star_star
+!        LD_SKAPI : T: operator Skap**-1 .L_star_star                      (OPT IN)
+!                   F: operator L_star_star
+
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.
+!     ----------
+
+!     Reference.
+!     ----------
+!        Arpege/Aladin documentation
+
+!     Author.
+!     -------
+!      Radmila Bubnova GMAP/COMPAS, stage MRE
+!      Original : 93-03-21
+
+!     Modifications.
+!     --------------
+!      P. Smolikova and J. Vivoda (Oct 2013): new options for VFE-NH
+!      K. Yessad (Dec 2016): Prune obsolete options.
+!      K. Yessad (June 2017): Vertical-dependent SITRA; introduce NHQE model.
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+USE YOMDYNA      , ONLY : TDYNA
+USE SISKAPI_MOD  , ONLY : SISKAPI${suff}$
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+TYPE(TDYNA)       ,INTENT(IN)    :: YDDYNA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV  
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$ 
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
+#:endif
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PV1(${dims[0]}$,${dims[1]}$) 
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PV2(${dims[0]}$,${dims[1]}$) 
+LOGICAL,OPTIONAL  ,INTENT(IN)    :: LD_LSTAR
+LOGICAL,OPTIONAL  ,INTENT(IN)    :: LD_SKAPI
+
+!     ------------------------------------------------------------------
+
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+
+REAL(KIND=JPRB) :: ZV2(${dims[0]}$,${dims[1]}$)
+
+REAL(KIND=JPRB) :: ZIN(${dimp}$,KLEV)
+REAL(KIND=JPRB) :: ZVDERW(${dimp}$,0:KLEV)
+REAL(KIND=JPRB) :: ZVDERU(${dimp}$,KLEV)
+REAL(KIND=JPRB) :: ZVDERV(${dimp}$,KLEV)
+REAL(KIND=JPRB) :: ZVLAPL(${dimp}$,KLEV)
+REAL(KIND=JPRB) :: ZKAP_B
+
+LOGICAL         :: LL_LSTAR, LL_SKAPI
+
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('SINHQE_SEVE${suff}$',0,ZHOOK_HANDLE)
+ASSOCIATE(YDVAB=>YDGEOMETRY%YRVERT_GEOM%YRVAB,YDVETA=>YDGEOMETRY%YRVERT_GEOM%YRVETA)
+ASSOCIATE(RD=>YDCST%RD, RG=>YDCST%RG, RCPD=>YDCST%RCPD, &
+ & SITR=>YDDYN%SITR, SITRAM=>YDDYN%SITRAM, SITLAH_NH=>YDDYN%SITLAH_NH, &
+ & SIDELP_NH=>YDDYN%SIDELP_NH, SIRDEL_NH=>YDDYN%SIRDEL_NH, &
+ & SITLAF_NH=>YDDYN%SITLAF_NH, SILNPR_NH=>YDDYN%SILNPR_NH, &
+ & SIGFL=>YDDYN%SIGFL, SIGFM=>YDDYN%SIGFM, SITFL=>YDDYN%SITFL, &
+ & SITFM=>YDDYN%SITFM, SIWF2H=>YDDYN%SIWF2H, SIWH2F=>YDDYN%SIWH2F, &
+ & SIZA=>YDDYN%SIZA, SIZC=>YDDYN%SIZC, RGWFRIC=>YDDYN%RGWFRIC)
+
+!     ------------------------------------------------------------------
+
+!*       1.    VFD AND VFE QE VERTICAL LAPLACIAN 
+!              ----------------------------------------------
+
+ZKAP_B=1.0_JPRB
+IF (YDDYNA%LNHQE_SOLVER_QE) ZKAP_B= RD/RCPD
+
+
+!              ----------------------------------------------
+
+IF (YDDYN%LREFINE_SILAPL) THEN
+
+!* Transform ZV1 into appropriate matrix form :
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZIN(${indp}$,JLEV)=PV1(${inds[0]}$,${inds[1]}$) !*PSPD = [(p/pi)**kap -1]/kap
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV-1
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif   
+        ZVDERW(${indp}$,JLEV) = (&
+         &  (SITLAF_NH(JLEV+1)+(1.0_JPRB-ZKAP_B)*(&
+         & SITLAH_NH(JLEV)-SITLAF_NH(JLEV+1)))*ZIN(${indp}$,JLEV+1)&
+         & -(SITLAF_NH(JLEV)+(1.0_JPRB-ZKAP_B)*(&
+         & SITLAH_NH(JLEV)-SITLAF_NH(JLEV)))*ZIN(${indp}$,JLEV))&
+         & /(SITLAF_NH(JLEV+1)-SITLAF_NH(JLEV))
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+      ZVDERW(${indp}$,0   ) = ZKAP_B*ZIN(${indp}$,1)    
+      ZVDERW(${indp}$,KLEV) = ZKAP_B*ZIN(${indp}$,KLEV)
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+      ZVDERU(${indp}$,JLEV) = (&
+       &  SIGFL(JLEV)*(SIWH2F(JLEV,2)*ZVDERW(${indp}$,JLEV)&
+       & + SIWH2F(JLEV,1)*ZVDERW(${indp}$,JLEV-1))&
+       & - YDCST%RD*SITR*SITFL(JLEV)*ZIN(${indp}$,JLEV) )/YDCST%RG
+      ZVDERV(${indp}$,JLEV) = (&
+       &  SIGFM(JLEV)*(SIWH2F(JLEV,2)*ZVDERW(${indp}$,JLEV)&
+       & + SIWH2F(JLEV,1)*ZVDERW(${indp}$,JLEV-1))&
+       & - YDCST%RD*SITR*SITFM(JLEV)*ZIN(${indp}$,JLEV) )/YDCST%RG
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO JLEV=2,KLEV-1
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+      ZVLAPL(${indp}$,JLEV) = (SITRAM(JLEV)/SITR)*(YDCST%RD/YDCST%RG)*SITR*(&
+       & SITFL(JLEV)*ZVDERU(${indp}$,JLEV)+SITFM(JLEV)*ZVDERV(${indp}$,JLEV))&
+       & + (RGWFRIC(JLEV)*ZVDERW(${indp}$,JLEV)-RGWFRIC(JLEV-1)*ZVDERW(${indp}$,JLEV-1)&
+       & + ( (SIGFL(JLEV+1)*ZVDERU(${indp}$,JLEV+1)&
+       & +SIWF2H(JLEV)*(SIGFL(JLEV)*ZVDERU(${indp}$,JLEV)&
+       & -SIGFL(JLEV+1)*ZVDERU(${indp}$,JLEV+1)))&
+       & + (SIGFM(JLEV+1)*ZVDERV(${indp}$,JLEV+1)&
+       & +SIWF2H(JLEV)*(SIGFM(JLEV)*ZVDERV(${indp}$,JLEV)&
+       & -SIGFM(JLEV+1)*ZVDERV(${indp}$,JLEV+1)))&
+       & - (SIGFL(JLEV)*ZVDERU(${indp}$,JLEV)&
+       & +SIWF2H(JLEV-1)*(SIGFL(JLEV-1)*ZVDERU(${indp}$,JLEV-1)&
+       & -SIGFL(JLEV)*ZVDERU(${indp}$,JLEV)))&
+       & - (SIGFM(JLEV)*ZVDERV(${indp}$,JLEV)&
+       & +SIWF2H(JLEV-1)*(SIGFM(JLEV-1)*ZVDERV(${indp}$,JLEV-1)&
+       & -SIGFM(JLEV)*ZVDERV(${indp}$,JLEV))))/YDCST%RG)&
+       & /(SILNPR_NH(JLEV)/YDVETA%VDETA_RATIO(JLEV))
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+    ZVLAPL(${indp}$,1) = (SITRAM(1)/SITR)*(YDCST%RD/YDCST%RG)*SITR*(&
+     & SITFL(1)*ZVDERU(${indp}$,1)+SITFM(1)*ZVDERV(${indp}$,1) )&
+     & + (RGWFRIC(1)*ZVDERW(${indp}$,1)-RGWFRIC(0)*ZVDERW(${indp}$,0)&
+     & + (  (SIGFL(2)*ZVDERU(${indp}$,2)&
+     & +SIWF2H(1)*(SIGFL(2)*ZVDERU(${indp}$,1)-SIGFL(2)*ZVDERU(${indp}$,2)))&
+     & + (SIGFM(2)*ZVDERV(${indp}$,2)&
+     & +SIWF2H(1)*(SIGFM(1)*ZVDERV(${indp}$,1)-SIGFM(2)*ZVDERV(${indp}$,2)))&
+     & -SIGFL(1)*ZVDERU(${indp}$,1)-SIGFM(1)*ZVDERV(${indp}$,1))/YDCST%RG)&
+     & /(SILNPR_NH(1)/YDVETA%VDETA_RATIO(1))
+    ZVLAPL(${indp}$,KLEV) = (SITRAM(KLEV)/SITR)*(YDCST%RD/YDCST%RG)*SITR*(&
+     & SITFL(KLEV)*ZVDERU(${indp}$,KLEV)&
+     & + SITFM(KLEV)*ZVDERV(${indp}$,KLEV) )&
+     & + ( -RGWFRIC(KLEV-1)*ZVDERW(${indp}$,KLEV-1)&
+     & + ( -(SIGFL(KLEV)*ZVDERU(${indp}$,KLEV)&
+     & +SIWF2H(KLEV-1)*(SIGFL(KLEV-1)*ZVDERU(${indp}$,KLEV-1)&
+     & - SIGFL(KLEV)*ZVDERU(${indp}$,KLEV)))&
+     & - (SIGFM(KLEV)*ZVDERV(${indp}$,KLEV)&
+     & +SIWF2H(KLEV-1)*(SIGFM(KLEV-1)*ZVDERV(${indp}$,KLEV-1)&
+     & -SIGFM(KLEV)*ZVDERV(${indp}$,KLEV))))/YDCST%RG)&
+     & /(SILNPR_NH(KLEV)/YDVETA%VDETA_RATIO(KLEV))
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+ELSE !.NOT. LREFINE_SILAPL...............................................
+
+  IF (YDDYN%LGWFRIC) THEN
+
+!* Transform ZV1 into appropriate matrix form :
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZIN(${indp}$,JLEV)=PV1(${inds[0]}$,${inds[1]}$) !*PSPD = [(p/pi)**kap -1]/kap
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV-1
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZVDERW(${indp}$,JLEV) = (&
+         &  (SITLAF_NH(JLEV+1)+(1.0_JPRB-ZKAP_B)*(&
+         & SITLAH_NH(JLEV)-SITLAF_NH(JLEV+1)))*ZIN(${indp}$,JLEV+1)&
+         & -(SITLAF_NH(JLEV)+(1.0_JPRB-ZKAP_B)*(&
+         & SITLAH_NH(JLEV)-SITLAF_NH(JLEV)))*ZIN(${indp}$,JLEV))&
+         & /(SITLAF_NH(JLEV+1)-SITLAF_NH(JLEV))
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+      ZVDERW(${indp}$,0   ) = ZKAP_B*ZIN(${indp}$,1)    
+      ZVDERW(${indp}$,KLEV) = ZKAP_B*ZIN(${indp}$,KLEV)
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV-1
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZVLAPL(${indp}$,JLEV) = (RGWFRIC(JLEV)*ZVDERW(${indp}$,JLEV) &
+         & -RGWFRIC(JLEV-1)*ZVDERW(${indp}$,JLEV-1) )&
+         & /(SILNPR_NH(JLEV)/YDVETA%VDETA_RATIO(JLEV))
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+      ZVLAPL(${indp}$,KLEV) = ( -RGWFRIC(KLEV-1)*ZVDERW(${indp}$,KLEV-1) )&
+       & /(SILNPR_NH(KLEV)/YDVETA%VDETA_RATIO(KLEV))
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+  ELSE       
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=2,KLEV-1
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZVLAPL(${indp}$,JLEV) = SIZC(JLEV)*(ZIN(${indp}$,JLEV+1)-ZIN(${indp}$,JLEV)) &
+           & + SIZA(JLEV)*(ZIN(${indp}$,JLEV-1)-ZIN(${indp}$,JLEV))
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+#:if openmp
+!$OMP PARALLEL PRIVATE(${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+      ZVLAPL(${indp}$,1) = -SIZA(1)*ZIN(${indp}$,1)+SIZC(1)*(ZIN(${indp}$,2)-ZIN(${indp}$,1))
+      ZVLAPL(${indp}$,KLEV) =  SIZA(KLEV)*(ZIN(${indp}$,KLEV-1)-ZIN(${indp}$,KLEV))  &
+       & -SIZA(KLEV)*((SITLAF_NH(KLEV)/SITLAF_NH(KLEV-1))-1.0_JPRB)*( & 
+       & (ZKAP_B*SITLAF_NH(KLEV-1)/(ZKAP_B*SITLAF_NH(KLEV-1) &
+       & +(1.0_JPRB-ZKAP_B)*SITLAH_NH(KLEV-1))))*ZIN(${indp}$,KLEV)
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+  ENDIF ! LGWFRIC
+ENDIF  ! LREFINE_SILAPL
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+  DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+      ZV2(${inds[0]}$,${inds[1]}$)=ZVLAPL(${indp}$,JLEV)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+
+!     ------------------------------------------------------------------
+
+!*       2.    MULTIPLY BY SITR/SITRAM
+!              ----------------------
+
+
+IF(PRESENT(LD_SKAPI)) THEN
+  LL_SKAPI=LD_SKAPI
+ELSE
+  LL_SKAPI=.FALSE.
+ENDIF
+
+IF(PRESENT(LD_LSTAR)) THEN
+  LL_LSTAR=LD_LSTAR
+ELSE
+  LL_LSTAR=.FALSE.
+ENDIF
+
+IF (.NOT.LL_SKAPI) THEN
+  IF (.NOT.LL_LSTAR) THEN
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV
+
+      DO ${indp}$=1,${dimp}$
+        PV2(${inds[0]}$,${inds[1]}$)=(SITR/SITRAM(JLEV))*ZV2(${inds[0]}$,${inds[1]}$)
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+  ENDIF
+ELSE
+  IF (.NOT.LL_LSTAR) THEN
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV
+
+      DO ${indp}$=1,${dimp}$
+        ZV2(${inds[0]}$,${inds[1]}$)=(SITR/SITRAM(JLEV))*ZV2(${inds[0]}$,${inds[1]}$)
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+  ENDIF
+  CALL SISKAPI${suff}$(YDCST, YDGEOMETRY, YDDYN, YDDYNA, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& ZV2, PV2)
+ENDIF
+
+
+!     ------------------------------------------------------------------
+
+END ASSOCIATE
+END ASSOCIATE
+IF (LHOOK) CALL DR_HOOK('SINHQE_SEVE${suff}$',1,ZHOOK_HANDLE)
+
+END SUBROUTINE SINHQE_SEVE${suff}$
+#:enddef
+
+!!======================================================================
+
+MODULE SINHQE_SEVE_MOD
+CONTAINS
+
+!! sinhqe_seve_gp.fypp
+$:sinhqe_seve (gp=True, openmp=False)
+
+!! sinhqe_seve_sp_openmp.fypp
+$:sinhqe_seve (gp=False, openmp=True)
+
+!! sinhqe_seve_gp_openmp.fypp
+$:sinhqe_seve (gp=True, openmp=True)
+
+END MODULE SINHQE_SEVE_MOD

@@ -66,7 +66,7 @@ C
       ENDIF
 C
       RETURN
-      END
+      END SUBROUTINE OPONE
 
 
 

@@ -48,6 +48,7 @@ SUBROUTINE SUTRANS(YDGEOMETRY)
 !        R. El Khatib  24-Jul-2012 Improved support for mixed multi-resolution
 !        T.Wilhelmsson 16-Aug-2013 Move resolution independent setup to SUTRANS0
 !        G.Mozdzynski  3-Feb-2015  Move setup of FLT from SUTRANS0
+!        R. El Khatib  08-Jun-2023 LALL_FFTW for better flexibility
 !     ------------------------------------------------------------------
 
 USE GEOMETRY_MOD , ONLY : GEOMETRY
@@ -55,7 +56,7 @@ USE PARKIND1 , ONLY : JPIM, JPRB, JPRD
 USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMLUN   , ONLY : NULOUT, NULNAM
 USE YOMMP0   , ONLY : LSPLIT
-USE YOMTRANS , ONLY : LUSEFLT, LUSERPNM, LKEEPRPNM, LALLOPERM, LFFTW
+USE YOMTRANS , ONLY : LUSEFLT, LUSERPNM, LKEEPRPNM, LALLOPERM, LFFTW, LALL_FFTW
 
 !      -----------------------------------------------------------------
 
@@ -63,7 +64,8 @@ IMPLICIT NONE
 
 !      -----------------------------------------------------------------
 
-TYPE(GEOMETRY), INTENT(INOUT) :: YDGEOMETRY
+TYPE(GEOMETRY),TARGET, INTENT(INOUT) :: YDGEOMETRY
+LOGICAL,POINTER :: LGRIDONLY
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !      -----------------------------------------------------------------
@@ -85,20 +87,28 @@ LUSERPNM = .NOT.LUSEFLT
 LKEEPRPNM = .NOT.LUSEFLT
 
 LFFTW = .FALSE.
+#ifdef __NEC__
+LALL_FFTW = .TRUE.
+#else
+LALL_FFTW = .FALSE.
+#endif
+
+YDGEOMETRY%LGRIDONLY = .FALSE.
+LGRIDONLY=>YDGEOMETRY%LGRIDONLY
 
 CALL POSNAM(NULNAM,'NAMTRANS')
 READ(NULNAM,NAMTRANS)
 
 WRITE(NULOUT,*) ' LUSEFLT=',LUSEFLT
 WRITE(NULOUT,*) ' LUSERPNM=',LUSERPNM,' LKEEPRPNM=',LKEEPRPNM
-WRITE(NULOUT,*) ' LFFTW=',LFFTW
+WRITE(NULOUT,*) ' LFFTW=',LFFTW,' LGRIDONLY=',LGRIDONLY, ' LALL_FFTW=',LALL_FFTW
 
 !*     1.  Setup
 
 CALL SETUP_TRANS(KSMAX=NSMAX,KDGL=NDGLG,KLOEN=NLOENG(1:NDGLG),&
  & LDSPLIT=LSPLIT,&
  & KRESOL=NRESOL,LDUSEFLT=LUSEFLT,LDUSERPNM=LUSERPNM,&
- & LDKEEPRPNM=LKEEPRPNM,LDUSEFFTW=LFFTW)
+ & LDKEEPRPNM=LKEEPRPNM,LDUSEFFTW=LFFTW,LDGRIDONLY=LGRIDONLY,LD_ALL_FFTW=LALL_FFTW)
 
 !      -----------------------------------------------------------------
 

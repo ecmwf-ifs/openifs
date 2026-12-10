@@ -105,7 +105,7 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',0,ZHOOK_HANDLE )
 !  Take log of values IF necessary
 !-----------------------------------------------------------------------
       IF( LL_LOG_INTERP ) THEN
-         IF ( ANY( ZY(1:KN) <= 0. ) ) THEN
+         IF ( ANY( ZY(1:KN) <= 0._JPRB ) ) THEN
             WRITE(NULERR,*) ' INTERP: Error: some input data is neg/null,'
             WRITE(NULERR,*) '   but log interpolation was specified.'
            IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',1,ZHOOK_HANDLE )
@@ -143,8 +143,8 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',0,ZHOOK_HANDLE )
          DO JI= 2, KN-1
             ZSIG = ( ZX(JI) - ZX(JI-1) ) / ( ZX(JI+1) - ZX(JI-1) )
             ZP = ZSIG * ZY2(JI-1) + 2._JPRB
-            ZY2(JI) = ( ZSIG - 1. ) / ZP
-            ZU(JI) = ( 6. * ( (ZY(JI+1)-ZY(JI)) / (ZX(JI+1)-ZX(JI)) &
+            ZY2(JI) = ( ZSIG - 1._JPRB ) / ZP
+            ZU(JI) = ( 6._JPRB * ( (ZY(JI+1)-ZY(JI)) / (ZX(JI+1)-ZX(JI)) &
      &                    - (ZY(JI)-ZY(JI-1)) / (ZX(JI)-ZX(JI-1)) ) &
      &                  / (ZX(JI+1)-ZX(JI-1)) - ZSIG * ZU(JI-1) ) &
      &           / ZP
@@ -183,7 +183,7 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',0,ZHOOK_HANDLE )
          ZB = ( ZX_OUT1(JI) - ZX(JKLO) ) / ZH
          PY_OUT(JI) = ZA*ZY(JKLO) + ZB*ZY(JKHI)
          IF( LL_INTERP_SPLINE ) PY_OUT(JI) = PY_OUT(JI) &
-     &            + ( (ZA*ZA*ZA-ZA)*ZY2(JKLO) + (ZB*ZB*ZB-ZB)*ZY2(JKHI) )*ZH*ZH / 6.
+     &            + ( (ZA*ZA*ZA-ZA)*ZY2(JKLO) + (ZB*ZB*ZB-ZB)*ZY2(JKHI) )*ZH*ZH / 6._JPRB
       ENDDO
 
 !-----------------------------------------------------------------------
@@ -194,7 +194,7 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',0,ZHOOK_HANDLE )
          PY_OUT(IHI+1:KN_OUT) = PY_OUT(IHI) &
      &               + ZA * (ZX_OUT1(IHI+1:KN_OUT) - ZX_OUT1(IHI))
          IF( .not. LL_LOG_INTERP ) THEN
-            IF( PY_OUT(IHI) > 0. ) THEN
+            IF( PY_OUT(IHI) > 0._JPRB ) THEN
                PY_OUT(IHI+1:KN_OUT) = MAX( PY_OUT(IHI+1:KN_OUT), 0._JPRB )
              ELSE
                PY_OUT(IHI+1:KN_OUT) = MIN( PY_OUT(IHI+1:KN_OUT), 0._JPRB )
@@ -206,7 +206,7 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',0,ZHOOK_HANDLE )
          PY_OUT(1:ILO-1) = PY_OUT(ILO) &
      &               + ZA * (ZX_OUT1(1:ILO-1) - ZX_OUT1(ILO))
          IF( .not. LL_LOG_INTERP ) THEN
-            IF( PY_OUT(ILO) > 0. ) THEN
+            IF( PY_OUT(ILO) > 0._JPRB ) THEN
                PY_OUT(1:ILO-1) = MAX( PY_OUT(1:ILO-1), 0._JPRB )
              ELSE
                PY_OUT(1:ILO-1) = MIN( PY_OUT(1:ILO-1), 0._JPRB )
@@ -225,8 +225,8 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',0,ZHOOK_HANDLE )
          ENDIF
       ENDIF
       IF( CL_EXT == 'allzero' ) THEN
-         IF( ILO > 1 ) PY_OUT(1:ILO-1) = 0.
-         IF( IHI < KN_OUT ) PY_OUT(IHI+1:KN_OUT) = 0.
+         IF( ILO > 1 ) PY_OUT(1:ILO-1) = 0._JPRB
+         IF( IHI < KN_OUT ) PY_OUT(IHI+1:KN_OUT) = 0._JPRB
        ELSEIF( CL_EXT == 'asbndry' ) THEN
          IF( ILO > 1 ) PY_OUT(1:ILO-1) = PY_OUT(ILO)
          IF( IHI < KN_OUT ) PY_OUT(IHI+1:KN_OUT) = PY_OUT(IHI)
@@ -235,8 +235,8 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',0,ZHOOK_HANDLE )
          IF( PX_OUT(2) < PX_OUT(1) ) PY_OUT(1:KN_OUT) = PY_OUT(KN_OUT:1:-1)
       ENDIF
       IF( PX_OUT(KN_OUT) == PX_IN(KN) ) PY_OUT(KN_OUT) = PY_IN(KN)
-      IF( ALL( PY_IN > 0. ) .AND. ANY( PY_OUT < 0. ) ) THEN
-         WRITE(NULERR,*)' INTERP: Error: all input > 0., some output < 0.'
+      IF( ALL( PY_IN > 0._JPRB ) .AND. ANY( PY_OUT < 0._JPRB ) ) THEN
+         WRITE(NULERR,*)' INTERP: Error: all input > 0._JPRB, some output < 0._JPRB'
          IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP8',1,ZHOOK_HANDLE )
          RETURN
       ENDIF

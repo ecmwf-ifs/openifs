@@ -16,9 +16,7 @@ SUBROUTINE GPGRP(&
  & PRT,PRTL,PRTM,PREL,PREM,PRTGR,PALPH,PXYBDER,&
  & PHIHL,PHIHM,PHIFL,PHIFM,&
  ! --- OUTPUT ----------------------------------------------------------------
- & PSGRTL,PSGRTM,&
- ! --- OPTIONAL INPUT --------------------------------------------------------
- & PALPHPLL_DER,PALPHPLM_DER)
+ & PSGRTL,PSGRTM)
 
 !**** *GPGRP* - Computation of the pressure gradient force term used in the
 !               RHS of the horizontal wind equation in hydrostatic model.
@@ -106,98 +104,32 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PREL(YDGEOMETRY%YRDIM%NPROMA)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PREM(YDGEOMETRY%YRDIM%NPROMA)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRTGR(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PALPH(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
-REAL(KIND=JPRB)   ,INTENT(IN), OPTIONAL, TARGET :: PXYBDER(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG,YYTXYBDER%NDIM)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PXYBDER(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG,YYTXYBDER%NDIM)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PHIHL(YDGEOMETRY%YRDIM%NPROMA,0:YDGEOMETRY%YRDIMV%NFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PHIHM(YDGEOMETRY%YRDIM%NPROMA,0:YDGEOMETRY%YRDIMV%NFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PHIFL(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PHIFM(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PSGRTL(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PSGRTM(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
-REAL(KIND=JPRB)   ,INTENT(IN), OPTIONAL, TARGET :: PALPHPLL_DER(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
-REAL(KIND=JPRB)   ,INTENT(IN), OPTIONAL, TARGET :: PALPHPLM_DER(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
+
+#include "gpgrp_expl.intfb.h"
 
 !     ------------------------------------------------------------------
 
 INTEGER(KIND=JPIM) :: JLEV, JROF
-
-REAL(KIND=JPRB), POINTER, CONTIGUOUS :: ZALPHPLL_DER(:,:)
-REAL(KIND=JPRB), POINTER, CONTIGUOUS :: ZALPHPLM_DER(:,:)
-
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('GPGRP',0,ZHOOK_HANDLE)
-ASSOCIATE(NFLEVG=>YDGEOMETRY%YRDIMV%NFLEVG,NPROMA=>YDGEOMETRY%YRDIM%NPROMA)
 
+CALL GPGRP_EXPL(&
+ & YDGEOMETRY,KST,KEND,&
+ & PRT,PRTL,PRTM,PREL,PREM,PRTGR,PALPH,&
+ & PHIHL,PHIHM,PHIFL,PHIFM,&
+ & PSGRTL,PSGRTM,&
+ & PXYBDER(:,:,YYTXYBDER%M_ALPHPLL), PXYBDER(:,:,YYTXYBDER%M_ALPHPLM))
 
-ZALPHPLL_DER => NULL ()
-ZALPHPLM_DER => NULL ()
-
-IF (PRESENT (PXYBDER)) THEN
-  ZALPHPLL_DER => PXYBDER(:,:,YYTXYBDER%M_ALPHPLL)
-  ZALPHPLM_DER => PXYBDER(:,:,YYTXYBDER%M_ALPHPLM)
-ENDIF
-
-IF (PRESENT (PALPHPLL_DER)) ZALPHPLL_DER => PALPHPLL_DER
-IF (PRESENT (PALPHPLM_DER)) ZALPHPLM_DER => PALPHPLM_DER
-
-!     ------------------------------------------------------------------
-
-!*       1.    COMPUTATION OF THE PRESSURE GRADIENT TERM.
-!              ------------------------------------------
-
-IF (YDGEOMETRY%YRCVER%LVERTFE) THEN
-
-  ! * The pressure gradient term is directly computed at full levels in
-  !   this case and no quantity at half layers is computed.
-
-  ! * First transfer " grad[gz] + RT [grad (log(prehyd))] " in (PSGRTL,PSGRTM).
-  DO JLEV=1,NFLEVG
-    DO JROF=KST,KEND
-      PSGRTL(JROF,JLEV)=PHIFL(JROF,JLEV)&
-       & +PRT(JROF,JLEV)*PRTGR(JROF,JLEV)*PREL(JROF)
-      PSGRTM(JROF,JLEV)=PHIFM(JROF,JLEV)&
-       & +PRT(JROF,JLEV)*PRTGR(JROF,JLEV)*PREM(JROF)
-    ENDDO
-  ENDDO
-
-ELSE
-
-  ! * The pressure gradient term calculation requires some
-  !   calculations on half levels.
-
-  ! * In the hydrostatic model, an accurate way to code this
-  !   is to exhibit the quantity "grad alpha + log prehyd"
-  !   which is simpler to compute than the separate terms
-  !   "grad alpha" and "log prehyd"
-  !   (some quantities cancel each other).
-  !   One starts from half level "grad(Phi)" and write:
-  !   [grad(Phi) + RT grad(log(prehyd))]_l
-  !   = [grad(Phi)]_lbar
-  !   + [alpha]_l [grad(RT)]_l
-  !   + [RT]_l [grad(alpha + log(prehyd))]_l
-
-  ! * First get "grad[gz]" on half levels.
-  ! * Calculation of [ grad(Phi) + RT grad(log(prehyd)) ]
-  !   at full levels (cf. what is done in GPGRGEO to compute "grad(Phi)"
-  !   at full levels, but replacing (alphl,alphm) by (alphpll,alphplm)):
-
-  DO JLEV=1,NFLEVG
-    DO JROF=KST,KEND
-      PSGRTL(JROF,JLEV)=PHIHL(JROF,JLEV)&
-       & +(PALPH(JROF,JLEV)*PRTL(JROF,JLEV)&
-       & +ZALPHPLL_DER(JROF,JLEV)*PRT(JROF,JLEV))
-      PSGRTM(JROF,JLEV)=PHIHM(JROF,JLEV)&
-       & +(PALPH(JROF,JLEV)*PRTM(JROF,JLEV)&
-       & +ZALPHPLM_DER(JROF,JLEV)*PRT(JROF,JLEV))
-    ENDDO
-  ENDDO
-
-ENDIF
-
-!     ------------------------------------------------------------------
-
-END ASSOCIATE
 IF (LHOOK) CALL DR_HOOK('GPGRP',1,ZHOOK_HANDLE)
+
 END SUBROUTINE GPGRP

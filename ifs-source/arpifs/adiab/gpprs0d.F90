@@ -9,7 +9,7 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE GPPRS0D(KPROMA,KSTART,KPROF,KFLEV,PT,PQ,PQCLC,PQCLR,&
+SUBROUTINE GPPRS0D(KPROMA,KSTART,KPROF,KFLEV,PT,PR,PRESF,PQ,PQCLC,PQCLR,&
  & PQCLI,PQCLS,PQCLG,LDUCONV,LDSREC,LDSREDBC,PSIMRFC,PSIMRFCDB)
 
 USE PARKIND1  , ONLY : JPRD, JPIM,  JPRB
@@ -40,12 +40,17 @@ USE YOMCLMICST, ONLY : RXCCR    ,RXAS     ,RXBS     ,RXCCS   ,RXCXS    ,RXBI   &
 !        KPROF     : depth of work
 !        KFLEV     : number of vertical levels
 !        PT        : temperature (KPROMA,KFLEV)
+!        PR        : gas constant of moist air (KPROMA,KFLEV)
+!        PRESF     : pressure on full levels (KPROMA,KFLEV)
 !        PQ        ; specific humidity (KPROMA,KFLEV)
 !        PQCLC      : cloud water (KPROMA,KFLEV)
 !        PQCLR      : cloud rain (KPROMA,KFLEV)
 !        PQCLI      : cloud ice (KPROMA,KFLEV)
 !        PQCLS      : cloud snow (KPROMA,KFLEV)
 !        PQCLG      : cloud graupel (KPROMA,KFLEV)
+!        LDUCONV    : convert Z in dBZ or/and mm/h
+!        LDSREC      : compute reflect. in mm/h
+!        LDSREDBC    : compute reflect. in dBZ
 !            OUTPUT:
 !        PSIMRFC    : simulated reflectivies in mm/h(KPROMA,KLEV)                            
 !        PSIMRFCDB  : simulated reflectivies in dBZ (KPROMA,KLEV)  
@@ -78,12 +83,14 @@ USE YOMCLMICST, ONLY : RXCCR    ,RXAS     ,RXBS     ,RXCCS   ,RXCXS    ,RXBI   &
 !                                  optimisations ;-)
 !        F. Vana    29-Sep-2014  Support for single precision
 !        R. El Khatib  25-May-2016 Optimisation again
+!        A. Bucanek    08-Aug-2023 Add correction for density
 !     ------------------------------------------------------------------
 
 IMPLICIT NONE
 
 INTEGER(KIND=JPIM),INTENT(IN)  :: KPROMA,KSTART,KPROF,KFLEV
-REAL(KIND=JPRB)   ,INTENT(IN)  :: PT(KPROMA,KFLEV),PQ(KPROMA,KFLEV)
+REAL(KIND=JPRB)   ,INTENT(IN)  :: PT(KPROMA,KFLEV),PR(KPROMA,KFLEV)
+REAL(KIND=JPRB)   ,INTENT(IN)  :: PRESF(KPROMA,KFLEV),PQ(KPROMA,KFLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)  :: PQCLC(KPROMA,KFLEV),PQCLR(KPROMA,KFLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)  :: PQCLI(KPROMA,KFLEV),PQCLS(KPROMA,KFLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)  :: PQCLG(KPROMA,KFLEV)
@@ -95,7 +102,7 @@ LOGICAL,INTENT(IN) :: LDSREC,LDSREDBC
 
 REAL(KIND=JPRB) :: ZRCLR(KPROMA,KFLEV),ZRCLS(KPROMA,KFLEV)
 REAL(KIND=JPRB) :: ZRCLI(KPROMA,KFLEV)
-REAL(KIND=JPRB) :: ZRCLG(KPROMA,KFLEV),ZQD(KPROMA,KFLEV)
+REAL(KIND=JPRB) :: ZRCLG(KPROMA,KFLEV)
 REAL(KIND=JPRB) :: ZLBDA,ZREFL(KPROMA,KFLEV)
 REAL(KIND=JPRB) :: ZREFL_MELT_CONV(KPROMA,KFLEV)
 REAL(KIND=JPRB) :: ZXR, ZRHOLW, ZDMELT_FACT, ZEXP, ZEQICE
@@ -130,17 +137,11 @@ ENDIF
 
 DO JLEV=1,KFLEV
   DO JROF=KSTART,KPROF
-    ZQD(JROF,JLEV)=1.0_JPRB-PQ(JROF,JLEV)-PQCLC(JROF,JLEV)-PQCLR(JROF,JLEV) &
-     &-PQCLI(JROF,JLEV) - PQCLS(JROF,JLEV) - PQCLG(JROF,JLEV)
-  ENDDO
-ENDDO
-
-DO JLEV=1,KFLEV
-  DO JROF=KSTART,KPROF
-    ZRCLR(JROF,JLEV)=PQCLR(JROF,JLEV)/ZQD(JROF,JLEV)
-    ZRCLS(JROF,JLEV)=PQCLS(JROF,JLEV)/ZQD(JROF,JLEV)
-    ZRCLG(JROF,JLEV)=PQCLG(JROF,JLEV)/ZQD(JROF,JLEV)
-    ZRCLI(JROF,JLEV)=PQCLI(JROF,JLEV)/ZQD(JROF,JLEV)
+    ! abuc rho_d * r_i = rho * q_i = q_i * p/(R*T)
+    ZRCLR(JROF,JLEV)=PQCLR(JROF,JLEV)*PRESF(JROF,JLEV)/(PR(JROF,JLEV)*PT(JROF,JLEV))
+    ZRCLS(JROF,JLEV)=PQCLS(JROF,JLEV)*PRESF(JROF,JLEV)/(PR(JROF,JLEV)*PT(JROF,JLEV))
+    ZRCLG(JROF,JLEV)=PQCLG(JROF,JLEV)*PRESF(JROF,JLEV)/(PR(JROF,JLEV)*PT(JROF,JLEV))
+    ZRCLI(JROF,JLEV)=PQCLI(JROF,JLEV)*PRESF(JROF,JLEV)/(PR(JROF,JLEV)*PT(JROF,JLEV))
   ENDDO
 ENDDO 
 

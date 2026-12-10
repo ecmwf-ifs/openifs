@@ -1,0 +1,46 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+SUBROUTINE CPG_END_TRA (YDMF_PHYS_SURF, YDCPG_MISC, YDCPG_BNDS, PTRAJ_PHYS)
+
+!**** *CPG_END_TRA*
+
+!     Author.
+!     -------
+!      Philippe Marguinaud *METEO-FRANCE*
+!      Original : 28-11-2022
+
+USE PARKIND1, ONLY : JPIM, JPRB
+USE YOMHOOK, ONLY : DR_HOOK, LHOOK, JPHOOK
+
+USE MF_PHYS_SURFACE_TYPE_MOD,ONLY : MF_PHYS_SURF_TYPE
+USE CPG_TYPE_MOD, ONLY : CPG_MISC_TYPE
+USE CPG_OPTS_TYPE_MOD, ONLY : CPG_BNDS_TYPE
+USE YOMTRAJ  , ONLY : TRAJ_PHYS_TYPE
+
+
+IMPLICIT NONE
+
+TYPE(MF_PHYS_SURF_TYPE),INTENT(IN)    :: YDMF_PHYS_SURF
+TYPE(CPG_MISC_TYPE),    INTENT(IN)    :: YDCPG_MISC
+TYPE(CPG_BNDS_TYPE),    INTENT(IN)    :: YDCPG_BNDS
+TYPE (TRAJ_PHYS_TYPE)  ,INTENT(INOUT) :: PTRAJ_PHYS
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('CPG_END_TRA',0,ZHOOK_HANDLE)
+
+PTRAJ_PHYS%PQSS1MF(YDCPG_BNDS%KIDIA:YDCPG_BNDS%KFDIA)=YDCPG_MISC%QS(YDCPG_BNDS%KIDIA:YDCPG_BNDS%KFDIA)
+PTRAJ_PHYS%PTS1MF(YDCPG_BNDS%KIDIA:YDCPG_BNDS%KFDIA)=YDMF_PHYS_SURF%GSP_RR%PT_T9(YDCPG_BNDS%KIDIA:YDCPG_BNDS%KFDIA)
+
+IF (LHOOK) CALL DR_HOOK('CPG_END_TRA',1,ZHOOK_HANDLE)
+
+END SUBROUTINE CPG_END_TRA

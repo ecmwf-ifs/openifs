@@ -1,12 +1,28 @@
-
-
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE SRFVEGEVOL_MOD
+CONTAINS
+SUBROUTINE SRFVEGEVOL(KIDIA,KFDIA,KLON,KLEVS,KSTEP, &
+ & PTSPHY, PLAT,PMU0, &
+ & PCVT,PCVL,PCVH, KVEG,ITVL,ITVH, &
+ & PTSKM1M,PTSAM1M, &
+ & PANFMVT, PANDAYVT, &
+ & PLAIVT,PLAIL,PLAIH, &
+ & PLAILC,PLAIHC, &
+ & PRESPBSTR,PRESPBSTR2,PBIOMASS_LAST,PBIOMASSTR_LAST,PBIOMASSTR2_LAST, &
+ & PBLOSSVT, PBGAINVT, & 
+ & PLAIE1, PBSTRE1, PBSTR2E1, &
+ & PLAI, PBIOM, PBLOSS, PBGAIN, PBIOMSTR, PBIOMSTR2, &
+ & PDHBIOS,PDHVEGS, &
+ & PSSDP2, &
+ & YDCST,YDVEG,YDAGS)
+
 
 !**  *SRFVEG_EVOL*  CALLED BY *SURFTSTP_CTL*
 
@@ -74,94 +90,13 @@
 !     I. Ayan-Miguez (BSC) Sep 2023 Added PSSDP2 object for spatially distributed parameters
 !-------------------------------------------------------------------------------
 
-MODULE SRFVEGEVOL_MOD
-CONTAINS
-SUBROUTINE SRFVEGEVOL(KIDIA,KFDIA,KLON,KLEVS,KSTEP, &
- & PTSPHY, PLAT,PMU0, &
- & PCVT,PCVL,PCVH, KVEG,ITVL,ITVH, &
- & PTSKM1M,PTSAM1M, &
- & PANFMVT, PANDAYVT, &
- & PLAIVT,PLAIL,PLAIH, &
- & PLAILC,PLAIHC, &
- & PRESPBSTR,PRESPBSTR2,PBIOMASS_LAST,PBIOMASSTR_LAST,PBIOMASSTR2_LAST, &
- & PBLOSSVT, PBGAINVT, & 
- & PLAIE1, PBSTRE1, PBSTR2E1, &
- & PLAI, PBIOM, PBLOSS, PBGAIN, PBIOMSTR, PBIOMSTR2, &
- & PDHBIOS,PDHVEGS, &
- & YDCST,YDVEG,YDAGS)
-
-
-!**  *SRFVEG_EVOL*  CALLED BY *SURFTSTP_CTL*
-
-!     PURPOSE
-!     -------
-!     performs the time evolution of vegetation parameters
-!     at solar midnight in the case of interactive vegetation 
-
-!     PARAMETER     DESCRIPTION                                   UNITS
-!     ---------     -----------                                   -----
-!     INPUT PARAMETERS (INTEGER):
-
-!    *KIDIA*        START POINT
-!    *KFDIA*        END POINT
-!    *KLON*         NUMBER OF GRID POINTS PER PACKET
-!    *KLEVS*
-!    *KSTEP*        CURRENT TIME STEP INDEX
-
-!     INPUT PARAMETERS (REAL):
-
-!    *PTSPHY*       TIME STEP FOR THE PHYSICS
-!    *PLAT*         LATITUDE
-!    *PCVT*         VEGETATION TYPE FRACTION                      (0-1)
-!    *PTSKM1M*      SKIN TEMPERATURE                              K
-!    *PTSAM1M*      SOIL TEMPERATURE                              K
-!    *PANFMVT*      MAXIMUM LEAF ASSIMILATION              KG_CO2/KG_AIR M/S    
-!                   positive downwards
-!    *PANDAYVT*     DAILY NET CO2 ASSIMILATION OVER CANOPY    KG_CO2/M2
-!                   positive downwards
-
-!     UPDATED PARAMETERS (REAL):
-
-!    *PLAIVT*       LEAF AREA INDEX                           (M2/M2)
-!    *PRESPBSTR*    RESPIRATION OF ABOVE GROUND STRUCTURAL BIOMASS    KG_CO2/M2
-!    *PRESPBSTR2*   RESPIRATION OF BELOW GROUND STRUCTURAL BIOMASS    KG_CO2/M2
-!    *PBIOMASS_LAST* (ACTIVE) LEAF BIOMASS OF PREVIOUS DAY               KG/M2
-!     NB: value only after nitro_decline, not after laigain!!!!
-!    *PBIOMASSTR_LAST* ABOVE GROUND STRUCTURAL BIOMASS OF PREVIOUS DAY   KG/M2
-!    *PBIOMASSTR2_LAST* BELOW GROUND STRUCTURAL BIOMASS OF PREVIOUS DAY  KG/M2
-!    *PBLOSSVT*     ACTIVE BIOMASS LOSS                                  KG/M2
-!    *PBGAINVT*     ACTIVE BIOMASS GAIN                                  KG/M2
-!    *PLAIE1*       TENDENCY OF LAI                                  (M2/M2)/S
-!    *PBSTRE1*      TENDENCY OF ABOVE GROUND STRUCTURAL BIOMASS          KG/M2
-!    *PBSTR2E1*     TENDENCY OF BELOW GROUND STRUCTURAL BIOMASS          KG/M2
-
-!     OUTPUT PARAMETERS (REAL):
-
-!    *PLAI*         GRID AVERAGED LAI                         (M2/M2)
-!    *PBIOM*        GRID AVERAGED BIOMASS                     (KG/M2)
-!    *PBLOSS*       GRID AVERAGED BIOMASS LOSS (KG/M2)
-!    *PBGAIN*       GRID AVERAGED BIOMASS GAIN (KG/M2)
-!    *PBIOMSTR*     GRID AVERAGED ABOVE GROUND STRUCTURAL BIOMASS (KG/M2)
-!    *PBIOMSTR2*    GRID AVERAGED BELOW GROUND STRUCTURAL BIOMASS (KG/M2)
-!    *PDHBIOS*      Diagnostic array for biomass (see module yomcdh) (KG/M2)
-!    *PDHVEGS*      Diagnostic array for variables per vegetation type
-!                   (see module yomcdh) 
-  
-!     AUTHOR
-!     ------
-!     M.H. Voogt (KNMI) "C-Tessel"  09/2005 
-!     S. LAFONT (ECMWF) "C-TESSEL"  05/2006
-!      F. Vana  05-Mar-2015  Support for single precision
-
-!-------------------------------------------------------------------------------
-
 USE PARKIND1  ,ONLY : JPIM, JPRB
 USE YOMHOOK   ,ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOS_CST   ,ONLY : TCST
 USE YOS_VEG   ,ONLY : TVEG
 USE YOS_AGS   ,ONLY : TAGS
 USE NITRO_DECLINE_MOD
-
+USE YOMSURF_SSDP_MOD
 
 IMPLICIT NONE
 
@@ -208,6 +143,8 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PCVL(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCVH(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PMU0(:)
 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP2(:,:)
+
 TYPE(TCST)        ,INTENT(IN)    :: YDCST
 TYPE(TVEG)        ,INTENT(IN)    :: YDVEG
 TYPE(TAGS)        ,INTENT(IN)    :: YDAGS
@@ -222,15 +159,18 @@ REAL(KIND=JPRB)    :: ZBIOMASSVT(KLON,YDVEG%NVTILES),ZLAI_LAST(KLON,YDVEG%NVTILE
 REAL(KIND=JPRB)    :: ZLAICVT(KLON,YDVEG%NVTILES)
 REAL(KIND=JPRB)    :: ZXM,ZBMCOEF
 REAL(KIND=JPRB)    :: ZEPSILON
+REAL(KIND=JPRB)    :: ZLAIMIN
+REAL(KIND=JPRB)    :: ZVBSLAI_NITRO
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('SURFVEG_EVOL_MOD_CTL:SURFVEG_EVOL_CTL',0,ZHOOK_HANDLE)
 ASSOCIATE(RMC=>YDAGS%RMC, RMCO2=>YDAGS%RMCO2, RPCCO2=>YDAGS%RPCCO2, &
- & RVBSLAI=>YDAGS%RVBSLAI, RVBSLAI_NITRO=>YDAGS%RVBSLAI_NITRO, &
- & RVLAIMIN=>YDAGS%RVLAIMIN, &
+ & RVBSLAI_NITROL2D=>PSSDP2(:,SSDP2D_ID%NRVBSLAI_NITROL2D), RVBSLAI_NITROH2D=>PSSDP2(:,SSDP2D_ID%NRVBSLAI_NITROH2D), &
+ & RVLAIMINL2D=>PSSDP2(:,SSDP2D_ID%NRVLAIMINL2D), RVLAIMINH2D=>PSSDP2(:,SSDP2D_ID%NRVLAIMINH2D), &
  & RDAY=>YDCST%RDAY, &
- & NVTILES=>YDVEG%NVTILES, RLAIINT=>YDVEG%RLAIINT, RVCOV=>YDVEG%RVCOV)
+ & NVTILES=>YDVEG%NVTILES, RLAIINT=>YDVEG%RLAIINT, RVCOVH2D=>PSSDP2(:,SSDP2D_ID%NRVCOVH2D), &
+ & RVCOVL2D=>PSSDP2(:,SSDP2D_ID%NRVCOVL2D))
 
 ZEPSILON= 10._JPRB**(-MAXEXPONENT(ZEPSILON)/10)
 
@@ -255,11 +195,20 @@ ZLAICVT(KIDIA:KFDIA,2)=PLAIHC(KIDIA:KFDIA)
 
 DO JL=KIDIA,KFDIA
   DO JVT=1,NVTILES
-    ZBIOMASSVT(JL,JVT)=PLAIVT(JL,JVT)*RVBSLAI_NITRO(KVEG(JL,JVT))
-ZBIOMASSVT(JL,JVT)= ZBIOMASSVT(JL,JVT)*(RLAIINT)+ZLAICVT(JL,JVT)*RVBSLAI_NITRO(KVEG(JL,JVT))*(1._JPRB-(RLAIINT))
-    ZLAI_LAST(JL,JVT)=PLAIVT(JL,JVT)
-    ZBIOMASSTR_LAST(JL,JVT)=PBIOMASSTR_LAST(JL,JVT)
-    ZBIOMASSTR2_LAST(JL,JVT)=PBIOMASSTR2_LAST(JL,JVT)
+     IF (JVT .EQ. 1_JPIM) THEN
+        ! low vegetation
+        ZVBSLAI_NITRO = RVBSLAI_NITROL2D(JL)
+     ELSE IF (JVT .EQ. 2_JPIM) THEN
+        ! low vegetation
+        ZVBSLAI_NITRO = RVBSLAI_NITROH2D(JL)
+     ELSE
+        STOP 'Wrong number of vegitation types in nitro_decline_mod'
+     END IF
+     ZBIOMASSVT(JL,JVT)=PLAIVT(JL,JVT)*ZVBSLAI_NITRO
+     ZBIOMASSVT(JL,JVT)= ZBIOMASSVT(JL,JVT)*(RLAIINT)+ZLAICVT(JL,JVT)*ZVBSLAI_NITRO*(1._JPRB-(RLAIINT))
+     ZLAI_LAST(JL,JVT)=PLAIVT(JL,JVT)
+     ZBIOMASSTR_LAST(JL,JVT)=PBIOMASSTR_LAST(JL,JVT)
+     ZBIOMASSTR2_LAST(JL,JVT)=PBIOMASSTR2_LAST(JL,JVT)
   ENDDO
 ENDDO
 
@@ -285,9 +234,10 @@ IF (RLAIINT > 0._JPRB ) THEN
 
     DO JVT=1,NVTILES
 
-      CALL NITRO_DECLINE(KIDIA,KFDIA,KVEG(:,JVT),KLON,KSTEP,PTSPHY, &
+      CALL NITRO_DECLINE(KIDIA,KFDIA,JVT,KVEG(:,JVT),KLON,KSTEP,PTSPHY, &
          & PCVT(:,JVT), &
          & PTSKM1M,PTSAM1M(:,2),PLAT,PLAIVT(:,JVT),&
+         & PSSDP2,&
          & YDCST,YDAGS,&
          & PANFMVT(:,JVT),PRESPBSTR(:,JVT),PRESPBSTR2(:,JVT), &
 	 & PBIOMASS_LAST(:,JVT),PBIOMASSTR_LAST(:,JVT),PBIOMASSTR2_LAST(:,JVT), &
@@ -301,22 +251,33 @@ IF (RLAIINT > 0._JPRB ) THEN
            
            ! computation of LAIGAIN are included in surfveg_evol_ctl
 
-           ! change biomass in time due to assimilation of CO2:
-           ZXM=MAX((RVLAIMIN(IVEG)*RVBSLAI_NITRO(IVEG)-ZBIOMASSVT(JL,JVT)),PANDAYVT(JL,JVT)*ZBMCOEF)
-           ! protection
-           ZXM=MAX(ZXM,0.0_JPRB)  
+            IF (JVT .EQ. 1_JPIM) THEN
+               ! low vegetation
+               ZLAIMIN = RVLAIMINL2D(JL)
+               ZVBSLAI_NITRO = RVBSLAI_NITROL2D(JL)
+            ELSE IF (JVT .EQ. 2_JPIM) THEN
+               ! low vegetation
+               ZLAIMIN = RVLAIMINH2D(JL)
+               ZVBSLAI_NITRO = RVBSLAI_NITROH2D(JL)
+            ELSE
+               STOP 'Wrong number of vegitation types in nitro_decline_mod'
+            END IF
+            ! change biomass in time due to assimilation of CO2:
+            ZXM=MAX((ZLAIMIN*ZVBSLAI_NITRO-ZBIOMASSVT(JL,JVT)),PANDAYVT(JL,JVT)*ZBMCOEF)
+            ! protection
+            ZXM=MAX(ZXM,0.0_JPRB)  
 
-           ZBIOMASSVT(JL,JVT)=ZBIOMASSVT(JL,JVT)+ZXM
-!           ZBIOMASSVT(JL,JVT)= ZBIOMASSVT(JL,JVT)*RLAIINT+ZLAICVT(JL,JVT)*RVBSLAI_NITRO(KVEG(JL,JVT))*(1._JPRB-RLAIINT)
-           ! change in LAI in time due to biomass changes:
-           PLAIVT(JL,JVT)=ZBIOMASSVT(JL,JVT)/RVBSLAI_NITRO(IVEG)
+            ZBIOMASSVT(JL,JVT)=ZBIOMASSVT(JL,JVT)+ZXM
+!           ZBIOMASSVT(JL,JVT)= ZBIOMASSVT(JL,JVT)*RLAIINT+ZLAICVT(JL,JVT)*ZVBSLAI_NITRO*(1._JPRB-RLAIINT)
+            ! change in LAI in time due to biomass changes:
+            PLAIVT(JL,JVT)=ZBIOMASSVT(JL,JVT)/ZVBSLAI_NITRO
 
 
-           ! reset to zero the daily net assimilation for next day:
-           PANDAYVT(JL,JVT)=0._JPRB
+            ! reset to zero the daily net assimilation for next day:
+            PANDAYVT(JL,JVT)=0._JPRB
 
-          ! gain output 
-           PBGAINVT(JL,JVT)=ZXM
+            ! gain output 
+            PBGAINVT(JL,JVT)=ZXM
 
         ELSE 
           PANDAYVT(JL,JVT)=0._JPRB
@@ -387,7 +348,7 @@ DO JL=KIDIA,KFDIA
   ENDDO
 ENDDO
 END ASSOCIATE
-IF (LHOOK) CALL DR_HOOK('SURFVEG_EVOL_CTLMOD:SURFVEG_EVOL_CTL',1,ZHOOK_HANDLE)
+IF (LHOOK) CALL DR_HOOK('SURFVEG_EVOL_MOD_CTL:SURFVEG_EVOL_CTL',1,ZHOOK_HANDLE)
 
 END SUBROUTINE SRFVEGEVOL
 END MODULE SRFVEGEVOL_MOD

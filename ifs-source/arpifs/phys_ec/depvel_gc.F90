@@ -176,13 +176,16 @@ ASSOCIATE(YAERO_DESC=>YDEAERATM%YAERO_DESC, &
           & RRHTAB=>YDEAERSNK%RRHTAB,                               &
           & LAERDUST_NEWBIN=>YDEAERATM%LAERDUST_NEWBIN, &
           & RSSDENS_RHTAB=>YDEAERSNK%RSSDENS_RHTAB,                 &
-           & RRHO_DD=>YDEAERSNK%RRHO_DD, RRHO_SS=>YDEAERSNK%RRHO_SS, &
+          & RRHO_DD=>YDEAERSNK%RRHO_DD, RRHO_SS=>YDEAERSNK%RRHO_SS, &
           & RSSGROWTH_RHTAB=>YDEAERSNK%RSSGROWTH_RHTAB,             &
-          & RSOAGROWTH_RHTAB=>YDEAERSNK%RSOAGROWTH_RHTAB,             &
+          & RSOAAGROWTH_RHTAB=>YDEAERSNK%RSOAAGROWTH_RHTAB,             &
+          & RSOABGROWTH_RHTAB=>YDEAERSNK%RSOABGROWTH_RHTAB,             &
           & RSO4GROWTH_RHTAB=>YDEAERSNK%RSO4GROWTH_RHTAB,             &
           & ROMGROWTH_RHTAB=>YDEAERSNK%ROMGROWTH_RHTAB,             &
-          & RNIGROWTH_RHTAB=>YDEAERSNK%RNIGROWTH_RHTAB,             &
+          & RNI1GROWTH_RHTAB=>YDEAERSNK%RNI1GROWTH_RHTAB,             &
+          & RNI2GROWTH_RHTAB=>YDEAERSNK%RNI2GROWTH_RHTAB,             &
           & RAMGROWTH_RHTAB=>YDEAERSNK%RAMGROWTH_RHTAB,             &
+          & LSEASALT_RH80=>YDEAERATM%LSEASALT_RH80, &
           & RRHO_WAT=>YDEAERSNK%RHO_WAT, &
           & RRHO_SO4=>YDEAERSNK%RRHO_SO4, &
           & RRHO_SOA=>YDEAERSNK%RRHO_SOA, &
@@ -316,7 +319,7 @@ DO ITRCHEM = 1, KCHEM
     
     ZAIRDEN =PRSF(JL)/(RD*PTS(JL))  ! Air density, kg/m3
     ZHEIGHT =  (PGEOM1(JL)-PGEOH(JL))/RG ! Height of middle (?) of lowest model level [m]
-    ZXM = YCHEM(ITRCHEM)%RMOLMASS * 1E-3 ! molar mass, in units kg/mole
+    ZXM = YCHEM(ITRCHEM)%RMOLMASS * 1E-3_JPRB ! molar mass, in units kg/mole
 
     !*          Compute laminar resistances based on temp,press & molecular weight
     CALL DDR_LAMINAR_RES_GC(PTS(JL), PRSF(JL),ZXM, PUSTAR(JL), YDRYDEP%RDIMO(ITRCHEM), ZWRB)
@@ -329,7 +332,7 @@ DO ITRCHEM = 1, KCHEM
 
         ZDEPTILE = PFRTI(JL,ID) ! Get the tile fraction land cover
         ! IF THE FRACTION OF TILE TYPE IS LOW (<0.01) THEN INGORE FOR EFFICIENCY
-        IF (ZDEPTILE < 0.01) CYCLE
+        IF (ZDEPTILE < 0.01_JPRB) CYCLE
 
         ID_NOWET = ID
 
@@ -354,7 +357,7 @@ DO ITRCHEM = 1, KCHEM
             CASE(3) ! WET SKIN
                 ! IF WET SKIN MORE/LESS THAN 50% THEN ASSIGN TO LOW VEG/BARE SOIL
                 ! THIS CURRENTLY DOESN'T MAKE SENSE WITH THE TILE FRACTION ITERATIONS
-                IF ( ZVEG0(JL) < 0.5 ) THEN
+                IF ( ZVEG0(JL) < 0.5_JPRB ) THEN
                   IVEG_GC = 8_JPIM   ! re-assign to bare ground
                   ID_NOWET = 8_JPIM   ! re-assign to bare ground
                 ELSE
@@ -464,6 +467,9 @@ IF (NDRYDEPVEL_DYN > 0) THEN
        CASE(1)
     	 ZRHOP(:)=RSSDENS_RHTAB(:)
     	 ZWETD(:)=RMMD_SS(IBIN)*1.E-6_JPRB*RSSGROWTH_RHTAB(:)
+         IF (LSEASALT_RH80) THEN
+           ZWETD(:)=ZWETD(:)/RSSGROWTH_RHTAB(9)
+         ENDIF
        CASE(2)
     	 ZRHOP(:)=RRHO_DD(IBIN)
     	 ZWETD(:)=RMMD_DD(IBIN)*1.E-6_JPRB
@@ -479,16 +485,31 @@ IF (NDRYDEPVEL_DYN > 0) THEN
     	 ZVFRAC(:) = 1.0_JPRB / RSO4GROWTH_RHTAB(:)**3
     	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_SO4
        CASE(6)
-    	 ZWETD(:)=RMMD_NI(IBIN)*1.E-6_JPRB*RNIGROWTH_RHTAB(:)
-    	 ZVFRAC(:) = 1.0_JPRB / RNIGROWTH_RHTAB(:)**3
-    	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_NI(IBIN)
+         IF (IBIN==1) THEN
+           ! fine mode nitrate
+    	   ZWETD(:)=RMMD_NI(IBIN)*1.E-6_JPRB*RNI1GROWTH_RHTAB(:)
+    	   ZVFRAC(:) = 1.0_JPRB / RNI1GROWTH_RHTAB(:)**3
+    	   ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_NI(IBIN)
+         ELSE
+           ! coarse mode nitrate
+    	   ZWETD(:)=RMMD_NI(IBIN)*1.E-6_JPRB*RNI2GROWTH_RHTAB(:)
+    	   ZVFRAC(:) = 1.0_JPRB / RNI2GROWTH_RHTAB(:)**3
+    	   ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_NI(IBIN)
+         ENDIF 
        CASE(7)
     	 ZWETD(:)=RMMD_AM*1.E-6_JPRB*RAMGROWTH_RHTAB(:)
     	 ZVFRAC(:) = 1.0_JPRB / RAMGROWTH_RHTAB(:)**3
     	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_AM
        CASE(8)
-    	 ZWETD(:)=RMMD_SOA*1.E-6_JPRB*RSOAGROWTH_RHTAB(:)
-    	 ZVFRAC(:) = 1.0_JPRB / RSOAGROWTH_RHTAB(:)**3
+         IF (IBIN==1) THEN
+           ! Biogenic SOA
+    	   ZWETD(:)=RMMD_SOA*1.E-6_JPRB*RSOABGROWTH_RHTAB(:)
+    	   ZVFRAC(:) = 1.0_JPRB / RSOABGROWTH_RHTAB(:)**3
+         ELSE
+           ! Anthropogenic SOA
+    	   ZWETD(:)=RMMD_SOA*1.E-6_JPRB*RSOAAGROWTH_RHTAB(:)
+    	   ZVFRAC(:) = 1.0_JPRB / RSOAAGROWTH_RHTAB(:)**3
+         ENDIF
     	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_SOA
        CASE(9)
     	 ZWETD(:)= RMMD_ASH*1.E-6_JPRB
@@ -519,7 +540,7 @@ IF (NDRYDEPVEL_DYN > 0) THEN
 
         ZDEPTILE = PFRTI(JL,ID) ! Get the tile fraction land cover
         ! IF THE FRACTION OF TILE TYPE IS LOW (<0.01) THEN INGORE FOR EFFICIENCY
-        IF (ZDEPTILE < 0.01) CYCLE
+        IF (ZDEPTILE < 0.01_JPRB) CYCLE
 
         ID_NOWET=ID
         IVEGI=0
@@ -530,7 +551,7 @@ IF (NDRYDEPVEL_DYN > 0) THEN
            CASE(2) ! ICE
              IVEGI=12
            CASE(3) ! WET SKIN
-             IF ( ZVEG0(JL) < 0.5 ) THEN
+             IF ( ZVEG0(JL) < 0.5_JPRB ) THEN
                ! re-assign to bare ground
                IVEGI = 8_JPIM	  
                ID_NOWET = 8_JPIM  

@@ -75,6 +75,8 @@ REAL(KIND=JPRB) :: ZALIAS, ZORTHO
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !-----------------------------------------------------------------------------
+#include "trans_end.h"
+!-----------------------------------------------------------------------------
 
 ! Initialize message passing
 CALL MPL_INIT(LDINFO=.FALSE.) ! Do not produce any output
@@ -370,6 +372,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE2
 #include "setup_trans0.h"
 #include "setup_trans.h"
 #include "trans_inq.h"
+#include "trans_end.h"
 #include "trans_pnm.h"
 
 #include "sufftp.h"

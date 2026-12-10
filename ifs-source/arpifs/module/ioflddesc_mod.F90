@@ -48,6 +48,8 @@ TYPE IOFLDDESC_WAVEMODEL
   INTEGER (KIND=JPIM)      :: ITABLE
   INTEGER (KIND=JPIM)      :: IPARAM
   INTEGER (KIND=JPIM)      :: KLEV
+  INTEGER (KIND=JPIM)      :: ITMIN
+  INTEGER (KIND=JPIM)      :: ITMAX
   INTEGER (KIND=JPIM)      :: IFCST
   CHARACTER(LEN=2)         :: MARSTYPE
   CHARACTER(LEN=14)        :: CDATE
@@ -84,6 +86,8 @@ TYPE IOFLDDESC
 ! Grib codes
   INTEGER (KIND=JPIM)      :: IGRIB  = 0_JPIM   ! GRIB code  
   INTEGER (KIND=JPIM)      :: IPREVPP  = -1_JPIM   ! Prev PP step for field
+  INTEGER (KIND=JPIM)      :: ISTARTAC  = -1_JPIM   ! startStep for accumulations for field
+  INTEGER (KIND=JPIM)      :: ISTARTACML  = -1_JPIM   ! startStep for accumulations for ML field
 ! Wave model
   TYPE(IOFLDDESC_WAVEMODEL) :: YWAM
 

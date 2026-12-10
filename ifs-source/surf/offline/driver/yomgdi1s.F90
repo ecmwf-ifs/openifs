@@ -1,11 +1,12 @@
-MODULE YOMGDI1S
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE YOMGDI1S
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 
@@ -398,6 +399,7 @@ REAL(KIND=JPRB),POINTER:: D1SRD(:)
 REAL(KIND=JPRB),POINTER:: D1SRSOIL(:)
 REAL(KIND=JPRB),POINTER:: D1SCO2FLUX(:)
 REAL(KIND=JPRB),POINTER:: D1SCH4FLUX(:)
+REAL(KIND=JPRB),POINTER:: D1SBVOCFLUX(:)
 
 
 REAL(KIND=JPRB),POINTER:: D1STISRD2(:,:,:)
@@ -461,6 +463,7 @@ REAL(KIND=JPRB),POINTER:: D1SRD2(:,:)
 REAL(KIND=JPRB),POINTER:: D1SRSOIL2(:,:)
 REAL(KIND=JPRB),POINTER:: D1SCO2FLUX2(:,:)
 REAL(KIND=JPRB),POINTER:: D1SCH4FLUX2(:,:)
+REAL(KIND=JPRB),POINTER:: D1SBVOCFLUX2(:,:)
 
 REAL(KIND=JPRB),POINTER:: D1STIFR(:,:)
 REAL(KIND=JPRB),POINTER:: D1STITK(:,:)
@@ -609,6 +612,10 @@ REAL(KIND=JPRB),POINTER:: D1WSN2(:,:)
 REAL(KIND=JPRB),POINTER:: D1WFLUXRF(:)
 REAL(KIND=JPRB),POINTER:: D1HFLUXRF(:)
 REAL(KIND=JPRB),POINTER:: D1WSN(:)
+
+!BVOC emissions diagnostics
+REAL(KIND=JPRB),POINTER:: D1SBVOCST1(:,:)
+REAL(KIND=JPRB),POINTER:: D1SBVOCST2(:,:)
 
 REAL(KIND=JPRB),ALLOCATABLE :: DCMFCOM(:,:)
 

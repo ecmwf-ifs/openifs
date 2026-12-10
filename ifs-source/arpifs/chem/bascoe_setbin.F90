@@ -71,22 +71,22 @@ REAL(KIND=JPHOOK)                :: ZHOOK_HANDLE
 !----------------------------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('BASCOE_SETBIN',0,ZHOOK_HANDLE )
 
-ZVRATIO=EXP(LOG(RMAX/RMIN)/(REAL(NBINS-1)/3.0))
-D1=((2.0/(ZVRATIO+1.0))**(1.0/3.0))*(ZVRATIO**(1.0/3.0)-1.0)
+ZVRATIO=EXP(LOG(RMAX/RMIN)/(REAL(NBINS-1)/3.0_JPRB))
+D1=((2.0_JPRB/(ZVRATIO+1.0_JPRB))**(1.0_JPRB/3.0_JPRB))*(ZVRATIO**(1.0_JPRB/3.0_JPRB)-1.0_JPRB)
 !VH LOGVR=LOG(ZVRATIO)
 DO JK=1,NBINS
 !         Radius (m):
-          PTSIZE(JK,1)=RMIN*1.0E-6*ZVRATIO**((JK-1.0)/3.0)
+          PTSIZE(JK,1)=RMIN*1.0E-6_JPRB*ZVRATIO**((JK-1.0_JPRB)/3.0_JPRB)
 !         Particle surface area (m**2):
-          PTSIZE(JK,2)=4.0*RPI*PTSIZE(JK,1)**2
+          PTSIZE(JK,2)=4.0_JPRB*RPI*PTSIZE(JK,1)**2
 !         Particle volume (m**3):
-          PTSIZE(JK,3)=4.0*RPI*(PTSIZE(JK,1)**3)/3.0
+          PTSIZE(JK,3)=4.0_JPRB*RPI*(PTSIZE(JK,1)**3)/3.0_JPRB
 !         Lower bin border (m**3):
-          PTSIZE(JK,4)=PTSIZE(JK,3)*2.0/(ZVRATIO+1.0)
+          PTSIZE(JK,4)=PTSIZE(JK,3)*2.0_JPRB/(ZVRATIO+1.0_JPRB)
 !         Upper bin border (m**3):
           PTSIZE(JK,5)=PTSIZE(JK,4)*ZVRATIO
 !         Bin radius-width (microns):
-          PTSIZE(JK,6)=PTSIZE(JK,1)*D1*1.0E6
+          PTSIZE(JK,6)=PTSIZE(JK,1)*D1*1.0E6_JPRB
 !         ln(r):
           PTSIZE(JK,7)=LOG(PTSIZE(JK,1))
 !         (ln(r))**2:
@@ -95,7 +95,7 @@ ENDDO
 !----------------------------------------------------------------------------
 !      VR=VRATIO
 !      ZERO=NDMIN
-      D1=D1/SQRT(2.0*RPI)
+      D1=D1/SQRT(2.0_JPRB*RPI)
 !      SEDI=.TRUE.
 !----------------------------------------------------------------------------
 

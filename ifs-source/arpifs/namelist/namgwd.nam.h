@@ -10,6 +10,7 @@
 ! 
 
 !     ---------------------------------------------------------------
-NAMELIST/NAMGWD/ GTENLIM, NDIFF_STRATO, LRDIFF_STRATO, LDIAG_STRATO, GKWAKE, GKDRAG
+NAMELIST/NAMGWD/ GTENLIM, NDIFF_STRATO, LRDIFF_STRATO, LDIAG_STRATO, GKWAKE, GKDRAG, &
+ & GFRCRIT, GRCRIT, TROP_PRESS_DIFF, RDIFF_STRATO_UPPER
 !     ---------------------------------------------------------------
 

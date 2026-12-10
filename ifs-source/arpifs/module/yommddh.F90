@@ -15,7 +15,7 @@ SAVE
 !     DIMENSIONS DES DIAGNOSTIQUES DDH
 !     ---------------------------------
 ! === basic dimensions for reading NAMDDH ===
-INTEGER(KIND=JPIM), PARAMETER :: JPDHNOX=200
+INTEGER(KIND=JPIM), PARAMETER :: JPDHNOX=10000
 INTEGER(KIND=JPIM), PARAMETER :: JPDHXPU=5
 
 !     JPDHNOX: Maximum number of user area

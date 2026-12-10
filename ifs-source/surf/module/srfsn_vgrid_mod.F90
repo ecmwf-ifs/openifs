@@ -1,72 +1,15 @@
-
-! (C) Copyright 2015- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SRFSN_VGRID* - Define snow verical grid 
-!     PURPOSE.
-!     --------
-!          THIS ROUTINE DEFINES THE SNOW VERTICAL GRID
-
-!**   INTERFACE.
-!     ----------
-!          *SRFSN_VGRID* IS CALLED FROM *SRFSN_DRIVER*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*      NUMBER OF HORIZONTAL POINTS
-!    *KLEVSN*      NUMBER OF VERTICAL SNOW LAYERS
-
-
-!     INPUT PARAMETERS (REAL):
-!    *PSSN*         SNOW MULTI-LAYER MASS AT T-1, not regridded
-!    *PRSN*         SNOW MULTI-LAYER DENSITY AT T-1, not regridded
-!    *RLEVSNMIN*    MINIMUM SNOW DEPTH FOR EACH SNOW LAYER
-!    *RLEVSNMAX*    MAXIMUM SNOW DEPTH FOR EACH SNOW LAYER
-!    *RLEVSNMIN_GL* MINIMUM SNOW DEPTH FOR EACH SNOW LAYER OVER GLACIERS
-!    *RLEVSNMAX_GL* MAXIMUM SNOW DEPTH FOR EACH SNOW LAYER OVER GLACIERS
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LLNOSNOW*   NOSNOW MASK (TRUE THEN POINT IS SNOW-FREE)
-!    *PSDOR*      OROGRAPHIC PARAMETER                           m
-
-!     OUTPUT PARAMETERS 
-!    *PDSNOUT*    NEW VERTICAL THICKNESS OF SNOW LAYERS
-!    *ILESVNA*    (optional) NUMBER OF ACTIVE VERTICAL LAYERS
-!
-!    INPUT PARAMETER, OPTIONAL
-!    *LEMIN*    (optional) TRUE IF IT IS INNER LOOP MINIMISATION
-
-!     METHOD.
-!     -------
-!          
-
-!     EXTERNALS.
-!     ----------
-!          NONE.
-
-!     REFERENCE.
-!     ----------
-!          
-
-!     Modifications:
-!     Original   E. Dutra      ECMWF     04/12/2015
-!     G. Arduini: using spatial variable snow thickness depending on
-!                 orography and snow depth
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SRFSN_VGRID_MOD
 CONTAINS
 SUBROUTINE SRFSN_VGRID(KIDIA, KFDIA, KLON, KLEVSN,LLNOSNOW,PSDOR,&
+                       PCIL,LDLAND,&
                        PSSN,PRSN,&
                        RLEVSNMIN,RLEVSNMAX, &
                        RLEVSNMIN_GL,RLEVSNMAX_GL, &
@@ -142,6 +85,8 @@ INTEGER(KIND=JPIM), INTENT(IN)   :: KFDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLON
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLEVSN
 LOGICAL           , INTENT(IN)   :: LLNOSNOW(:) 
+REAL(KIND=JPRB)   , INTENT(IN)   :: PCIL(:) 
+LOGICAL           , INTENT(IN)   :: LDLAND(:) 
 REAL(KIND=JPRB), INTENT(IN) :: PSDOR(:)
 
 REAL(KIND=JPRB), INTENT(IN) :: PSSN(:,:)
@@ -203,29 +148,34 @@ DO JL=KIDIA,KFDIA
   ZDSN(1:KLEVSN) = PSSN(JL,1:KLEVSN) / PRSN(JL,1:KLEVSN) 
    ! total snow depth 
   ZDSNTOT = SUM(ZDSN(1:KLEVSN),DIM=1)
-  IF (SUM(PSSN(JL,1:KLEVSN),DIM=1)>=ZGLACTHR) THEN ! Glacier check
-    ZRLEVSNMIN(1:KLEVSN) = RLEVSNMIN_GL(1:KLEVSN)
-    ZRLEVSNMAX(1:KLEVSN) = RLEVSNMAX_GL(1:KLEVSN)
-  ELSEIF  (ZDSNTOT>ZDSNTHR ) THEN
-    ZDSNDIFF=ZDSNTOT-ZDSNTHR
-   ! std dev oro
-    IF (PSDOR(JL) < ZOROTHR_MIN) THEN 
-    ! we do not change discretization over flat terrain
-      ZRLEVSNMIN(1:KLEVSN) = RLEVSNMIN(1:KLEVSN) 
-      ZRLEVSNMAX(1:KLEVSN) = RLEVSNMAX(1:KLEVSN) 
-    ELSE  
-      ZVAR_LEVSNMIN        = 0.10_JPRB+ZALFA_G*ZDSNDIFF
-      ZRLEVSNMIN(1:KLEVSN) = MIN(0.25_JPRB,ZVAR_LEVSNMIN)
+  IF (LDLAND(JL))THEN
+    IF (PCIL(JL) >= 0.99_JPRB) THEN ! fully resolved glacier
+      ZRLEVSNMIN(1:KLEVSN) = RLEVSNMIN_GL(1:KLEVSN)
+      ZRLEVSNMAX(1:KLEVSN) = RLEVSNMAX_GL(1:KLEVSN)
+    ELSEIF  (ZDSNTOT>ZDSNTHR ) THEN
+      ZDSNDIFF=ZDSNTOT-ZDSNTHR
+      ! std dev oro
+      IF (PSDOR(JL) < ZOROTHR_MIN) THEN 
+      ! we do not change discretization over flat terrain
+        ZRLEVSNMIN(1:KLEVSN) = RLEVSNMIN(1:KLEVSN) 
+        ZRLEVSNMAX(1:KLEVSN) = RLEVSNMAX(1:KLEVSN) 
+      ELSE  
+        ZVAR_LEVSNMIN        = 0.10_JPRB+ZALFA_G*ZDSNDIFF
+        ZRLEVSNMIN(1:KLEVSN) = MIN(0.25_JPRB,ZVAR_LEVSNMIN)
 
-      ZVAR_LEVSNMAX        = 0.15_JPRB+ZALFA_G*ZDSNDIFF
-      ZRLEVSNMAX(1:KLEVSN) = ZVAR_LEVSNMAX
-      ZRLEVSNMAX(1)        = ZRLEVSNMIN(1)
-      ZRLEVSNMAX(1:KLEVSN) = MIN(0.30_JPRB, ZRLEVSNMAX(1:KLEVSN))
-      ZRLEVSNMAX(KLEVSN)   = -1._JPRB ! accumulation layer
+        ZVAR_LEVSNMAX        = 0.15_JPRB+ZALFA_G*ZDSNDIFF
+        ZRLEVSNMAX(1:KLEVSN) = ZVAR_LEVSNMAX
+        ZRLEVSNMAX(1)        = ZRLEVSNMIN(1)
+        ZRLEVSNMAX(1:KLEVSN) = MIN(0.30_JPRB, ZRLEVSNMAX(1:KLEVSN))
+        ZRLEVSNMAX(KLEVSN)   = -1._JPRB ! accumulation layer
+      ENDIF
+    ELSE 
+      ZRLEVSNMAX(1:KLEVSN) = RLEVSNMAX(1:KLEVSN) 
+      ZRLEVSNMIN(1:KLEVSN) = RLEVSNMIN(1:KLEVSN) 
     ENDIF
-  ELSE 
-    ZRLEVSNMAX(1:KLEVSN) = RLEVSNMAX(1:KLEVSN) 
-    ZRLEVSNMIN(1:KLEVSN) = RLEVSNMIN(1:KLEVSN) 
+  ELSE
+    ZRLEVSNMAX(1:KLEVSN) = RLEVSNMAX_GL(1:KLEVSN)
+    ZRLEVSNMIN(1:KLEVSN) = RLEVSNMIN_GL(1:KLEVSN)
   ENDIF
 
   ! snow layer to absorbe residuals 

@@ -1,66 +1,14 @@
-
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!     Purpose.
-!     --------
-!**** *CPTAVE * - COMPUTES AVERAGE SOIL PROPERTIES 
-!                 FOR THREE BROAD CLASSES OF SOIL
-!           COARSE
-!           MEDIUM
-!           FINE
-
-!     THE PROPERTIES TO BE DERIVED FOR EACH OF THE THREE SOIL TYPES ARE:
-!           SOIL WETNESS AT SATURATION                  (PTHESAT)
-!           SOIL WETNESS AT FIELD CAPACITY              (PTHECAP)
-!           SOIL WETNESS AT PERMANENT WILTING POINT     (PTHEPWP)
-!           CONDUCTIVITY AT SATURATION                  (PCKSAT)
-!           SOIL WATER POTENTIAL AT SATURATION          (PSISAT)
-!           B EXPONENT FOR CH FORMULA                   (PB)
-
-!     ASSUMPTIONS:
-!        1) CLAPP AND HORNBERGER (1978, CH) TYPE OF DEPENDENCY OF PSI AND
-!           K ON SOIL WETNESS
-!        2) SATURATION SOIL WETNESSES (POROSITY) FROM CH
-!        3) PWP AND CAP SOIL WETNESSES FROM PATTERSON (1990, PAT)
-
-!     METHOD:
-!        1) GET ZWSAT FROM CH, ZWCAP AND ZWPWP FROM PAT FOR THE 11
-!           USDA TEXTURAL CLASSES
-!        2) AVERAGE (1) VALUES FOR EACH OF THE 3 CLASSES
-!              COARSE        1,2,3,6
-!              MEDIUM        4,5,7,8
-!              FINE          9,10,11
-!        3) GET ZKSAT FROM CH FOR EACH OF THE TEXTURAL CLASSES
-!        4) AVERAGE (3) FOR THE CLASSES DEFINED IN (2)
-!        5) DETERMINE PSISAT, B FOR EACH OF THE 3 CLASSES BY SOLVING
-!           SIMULTANEOUSLY
-!              PSI(PTHEPWP)=-15 BAR
-!              PSI(PTHECAP)=-0.33 BAR
-!        Explicit arguments :
-!        --------------------
-
-!        Implicit arguments :
-!        --------------------
-!     Externals.
-!     ----------
-!         AVECLA
-!     Author.
-!     -------
-
-!     Modifications.
-!     --------------
-!        Original :
-!        MODIFICATION  : J.F. Estrade *ECMWF* 03-10-01 move in surf vob
-!        M.Hamrud      01-Oct-2003 CY28 Cleaning
+! nor does it submit to any jurisdiction
 
 MODULE CPTAVE_MOD
 CONTAINS
-SUBROUTINE CPTAVE(PTHESAT,PTHECAP,PTHEPWP,PCKSAT,PSISAT,PB)
+SUBROUTINE CPTAVE(PTHESAT,PTHECAP,PTHEPWP,PCKSAT,PSISAT,PB,PRBARPWP,PRBARCAP)
  
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
@@ -160,6 +108,9 @@ REAL(KIND=JPRB) , INTENT(  OUT) :: PCKSAT(:)
 REAL(KIND=JPRB) , INTENT(  OUT) :: PSISAT(:)
 REAL(KIND=JPRB) , INTENT(  OUT) :: PB(:)
 
+REAL(KIND=JPRB) , INTENT(  IN ) :: PRBARPWP
+REAL(KIND=JPRB) , INTENT(  IN ) :: PRBARCAP
+
 INTEGER(KIND=JPIM) :: J
 
 REAL(KIND=JPRB) :: ZFAC
@@ -194,12 +145,12 @@ CALL AVECLA(ZWCONS,PCKSAT)
 !*      3.   COMPUTE PSISAT, PB.
 !            -------------------
 ZFAC=1000._JPRB*100._JPRB/(1000._JPRB*9.8_JPRB)
-ZPSIPWP(1)=-15._JPRB*ZFAC
-ZPSIPWP(2)=-15._JPRB*ZFAC
-ZPSIPWP(3)=-15._JPRB*ZFAC
-ZPSICAP(1)=-0.33_JPRB*ZFAC
-ZPSICAP(2)=-0.33_JPRB*ZFAC
-ZPSICAP(3)=-0.33_JPRB*ZFAC
+ZPSIPWP(1)=PRBARPWP*ZFAC
+ZPSIPWP(2)=PRBARPWP*ZFAC
+ZPSIPWP(3)=PRBARPWP*ZFAC
+ZPSICAP(1)=PRBARCAP*ZFAC
+ZPSICAP(2)=PRBARCAP*ZFAC
+ZPSICAP(3)=PRBARCAP*ZFAC
 DO J=1,JPTEXT
   PB(J)=LOG(ZPSICAP(J)/ZPSIPWP(J))/LOG(PTHEPWP(J)/PTHECAP(J))
   PSISAT(J)=ZPSICAP(J)/((PTHESAT(J)/PTHECAP(J))**PB(J))

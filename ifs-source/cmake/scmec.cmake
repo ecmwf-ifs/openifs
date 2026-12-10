@@ -45,9 +45,7 @@ ifs_target_fortran_module_directory(
 ecbuild_add_executable(TARGET MASTER_scm.${PREC}
   DEFINITIONS ${IFS_DEFINITIONS}
   SOURCES scmec/source/master1c.F90
-  INCLUDES
-    scmec/namelist
-    ${FCKIT_INCLUDE_DIRS}
+  INCLUDES ${FCKIT_INCLUDE_DIRS}
   LIBS scmec.${PREC} NetCDF::NetCDF_Fortran)
 
 # ----------------------------------------------------------------------------

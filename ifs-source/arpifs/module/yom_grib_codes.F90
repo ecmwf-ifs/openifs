@@ -48,18 +48,21 @@ SAVE
 ! NGRBCL   -  26 Lake cover
 ! NGRBCVL  -  27 Low vegetation cover
 ! NGRBCVH  -  28 High vegetation cover
-! NGRBFWET -  200026 Wetland Fraction (experimental)
-! NGRBCUR  -  200199 Urban Cover (experimental)
+! NGRBFWET -  229007 Wetland Fraction
+! NGRBCUR  -  229001 Urban Cover
 ! NGRBTVL  -  29 Low vegetation type
 ! NGRBTVH  -  30 High vegetation type
 ! NGRBCI   -  31 Sea ice cover
+! NGRBGLM  -  260294 Land ice cover
 ! NGRBASN  -  32 Snow albedo
 ! NGRBRSN  -  33 Snow density
 ! NGRBSSTK  - 34 Sea surface temperature
+! NGRBISTL -  81 Ice surface temperature 
 ! NGRBISTL1 - 35 Ice surface temperature layer 1
 ! NGRBISTL2 - 36 Ice surface temperature layer 2
 ! NGRBISTL3 - 37 Ice surface temperature layer 3
 ! NGRBISTL4 - 38 Ice surface temperature layer 4
+! NGRBSWVL  - 260199 Volumetric soil water content layer 1
 ! NGRBSWVL1 - 39 Volumetric soil water content layer 1
 ! NGRBSWVL2 - 40 Volumetric soil water content layer 2
 ! NGRBSWVL3 - 41 Volumetric soil water content layer 3      
@@ -89,6 +92,14 @@ SAVE
 ! NGRBPV   -  60 Potential Vorticity
 ! NGRBLAIL -  66 Leaf Area Index Low vegitation
 ! NGRBLAIH -  67 Leaf Area Index High vegitation
+! NGRBLAILP -  212001 Leaf Area Index Low vegitation, previous time
+! NGRBLAIHP -  212011 Leaf Area Index High vegitation, previous time
+! NGRBAVGPAR -  212021 PAR from climatology
+! NGRBISOP_EP -  212031 PAR from climatology
+!! naj preferred solution but did not work in scripts 
+!! NGRBLAILP -  235085 Leaf Area Index Low vegitation, previous time
+!! NGRBLAIHP -  235086 Leaf Area Index High vegitation, previous time
+!! NGRBAVGPAR -  235028 PAR from climatology
 
 ! NGRBSDFOR - 74 standard deviation of a filtered orography
 
@@ -105,12 +116,99 @@ SAVE
 
 ! NGRB082 to NGRB117 reserved for extra fields. Do not use for permanent post-processed fields
 
+! Codes for unbalanced component of control variable
+! NGRBUCTP    - 21     Unbalanced component of temperature
+! NGRBUCLN    - 22     Unbalanced component of logarithm of surface pressure
+! NGRBUCDV    - 23     Unbalanced component of divergence
+! NGRBUCQ     - 228054 Unbalanced component of specific humidity
+! NGRBUCCLWC  - 228055 Unbalanced component of specific cloud liquid water content
+! NGRBUCCIWC  - 228056 Unbalanced component of specific cloud ice water content
+
 ! Codes for Extended control variable
 ! NGRBALPHA  - 90 Alpha control variable 
 ! NGRBSKTECV - 91 Skin temperatures
 ! NGRBSSHECV - 92 Sea surface height
 ! NGRBTSLECV - 93 Surface temperatures
+! NGRBSICECV - 94 Sea ice concentration
 ! NGRBSDFORE - 100 Standard deviation of a filtered orography
+
+! Calibrated 2D surface spatially distributed parameters
+! NGRBRVCOVH2D     - 212001 Cover vegetation for high vegetation
+! NGRBRVCOVL2D     - 212002 Cover vegetation for low vegetation
+! NGRBRVHSTRH2D    - 212003 Param. in humidity stress function high veg.
+! NGRBRVHSTRL2D    - 212004 Param. in humidity stress function low veg.
+! NGRBRVLAMSKH2D   - 212005 Unstable skin layer conduct. High vegetation
+! NGRBRVLAMSKL2D   - 212006 Unstable skin layer conduct. Low vegetation
+! NGRBRVLAMSKSH2D  - 212007 Stable skin layer conduct. High vegetation
+! NGRBRVLAMSKSL2D  - 212008 Stable skin layer conduct. Low vegetation
+! NGRBRVRSMINH2D   - 212009 Minimum stomatal resistance. High vegetation
+! NGRBRVRSMINL2D   - 212010 Minimum stomatal resistance. Low vegetation
+! NGRBRVZ0HH2D     - 212011 Roughness lenght for heat high vegetation
+! NGRBRVZ0HL2D     - 212012 Roughness lenght for heat low vegetation
+! NGRBRVZ0MH2D     - 212013 Roughness lenght for momentum high vegetation
+! NGRBRVZ0ML2D     - 212014 Roughness lenght for momentum low vegetation
+! NGRBRVAHL2D      - 212015 Coef. herbaceous water stress response low veg.
+! NGRBRVAMMAXH2D   - 212016 Leaf photosynthetic capacity high veg.
+! NGRBRVAMMAXL2D   - 212017 Leaf photosynthetic capacity low veg.
+! NGRBRVBHL2D      - 212018 Coef. herbaceous water stress response low veg.
+! NGRBRVCEH2D      - 212019 SLA sensitivity to nitrogen concentration high veg.
+! NGRBRVCEL2D      - 212020 SLA sensitivity to nitrogen concentration low veg.
+! NGRBRVCFH2D      - 212021 Lethal min value of SLA high veg.
+! NGRBRVCFL2D      - 212022 Lethal min value of SLA low veg.
+! NGRBRVCNAH2D     - 212023 Nitrogen concentration of active biomass high veg.
+! NGRBRVCNAL2D     - 212024 Nitrogen concentration of active biomass low veg.
+! NGRBRVDMAXH2D    - 212025 Max. especific humidity deficit tolerated by high veg.
+! NGRBRVDMAXL2D    - 212026 Max. especific humidity deficit tolerated by low veg.
+! NGRBRVEPSOH2D    - 212027 Max. initial quantum use efficiency high veg.
+! NGRBRVEPSOL2D    - 212028 Max. initial quantum use efficiency low veg.
+! NGRBRVF2IH2D     - 212029 Critical normalized swc for stress parameterisation high veg.
+! NGRBRVF2IL2D     - 212030 Critical normalized swc for stress parameterisation low veg.
+! NGRBRVFZEROSTH2D - 212031 
+! NGRBRVFZEROSTL2D - 212032
+! NGRBRVGAMMH2D    - 212033 CO2 compensation concentration high veg. 
+! NGRBRVGAMML2D    - 212034 CO2 compensation concentration low veg.
+! NGRBRVGCH2D      - 212035 Cuticular conductance high veg.
+! NGRBRVGCL2D      - 212036 Cuticular conductance low veg.
+! NGRBRVGMESH2D    - 212037 Mesophyll conductance high veg.
+! NGRBRVGMESL2D    - 212038 Mesophyll conductance low veg.
+! NGRBRVLAIMINH2D  - 212039 Min. LAI high veg.
+! NGRBRVLAIMINL2D  - 212040 Min. LAI low veg.
+! NGRBRVQDAMMAXH2D - 212041 Q10 function leaf photosynt. capacity high veg.
+! NGRBRVQDAMMAXL2D - 212042 Q10 function leaf photosynt. capacity low veg.
+! NGRBRVQDGAMMH2D  - 212043 Q10 funct. CO2 compensation concentration high veg.
+! NGRBRVQDGAMML2D  - 212044 Q10 funct. CO2 compensation concentration low veg.
+! NGRBRVQDGMESH2D  - 212045 Q10 funct. mesophyll conductance high veg.
+! NGRBRVQDGMESL2D  - 212046 Q10 funct. mesophyll conductance low veg.
+! NGRBRVR0VTH2D    - 212047 Ref. respiration high veg.
+! NGRBRVR0VTL2D    - 212048 Ref. respiration low veg.
+! NGRBRVSEFOLDH2D  - 212049 E-folding time senescense high veg.
+! NGRBRVSEFOLDL2D  - 212050 E-folding time senescense low veg.
+! NGRBRVT1AMMAXH2D - 212051 Min. ref. temp. response funct. leaf photosynt. capacity high veg.
+! NGRBRVT1AMMAXL2D - 212052 Min. ref. temp. response funct. leaf photosynt. capacity low veg.
+! NGRBRVT1GMESH2D  - 212053 Min. ref. temp. response funct. mesophyll conductance high veg
+! NGRBRVT1GMESL2D  - 212054 Min. ref. temp. response funct. mesophyll conductance low veg.
+! NGRBRVT2AMMAXH2D - 212055 Max. ref. temp. response funct. leaf photosynt. capacity high veg.
+! NGRBRVT2AMMAXL2D - 212056 Max. ref. temp. response funct. leaf photosynt. capacity low veg.
+! NGRBRVT2GMESH2D  - 212057 Max. ref. temp. response funct. mesophyll conductance high veg.
+! NGRBRVT2GMESL2D  - 212058 Max. ref. temp. response funct. mesophyll conductance low veg.
+! NGRBRVTOPTH2D    - 212059 Optimum temp. compensation point high veg.
+! NGRBRVTOPTL2D    - 212060 Optimum temp. compensation point low veg.
+! NGRBRXBOMEGAMH2D - 212061 Foliage scattering coeff. high veg.
+! NGRBRXBOMEGAML2D - 212062 Foliage scattering coeff. low veg.
+
+! NGRBRVRSMINB2D   - 212072 Bare soil minimum resistance
+
+! Calibrated 3D surface spatially distributed parameters
+! NGRBRCGDRYM3D    - 212063 Heat capacity of soil
+! NGRBRLAMBDAM3D   - 212064 Lambda factor for van Genuchten
+! NGRBRMVGALPHA3D  - 212065 Alpha in van Genuchten
+! NGRBRNFACM3D     - 212066 N exponent in van Genuchten
+! NGRBRWCONSM3D    - 212067 Water conductivity at saturation
+! NGRBRWRESTM3D    - 212068 van Genuchten rwrst
+! NGRBRWSATM3D     - 212069 Soil water content at saturation
+! NGRBRVROOTSAH3D  - 212070 Percentage of roots in each soil layer high veg.
+! NGRBRVROOTSAL3D  - 212071 Percentage of roots in each soil layer low veg.
+
 
 ! Codes for the lake model
 ! NGRBDL    - 228007 Lake depth
@@ -152,6 +250,7 @@ SAVE
 ! NGRBTCW  - 136 Total column water
 ! NGRBTCWV - 137 Total column water vapour
 ! NGRBVO   - 138 Vorticity (relative)
+! NGRBSTL  - 260360 Surface temperature multi-layer
 ! NGRBSTL1 - 139 Surface temperature level 1
 ! NGRBSDSL - 141 Snow depth (total)
 ! NGRBSD   - 228141 Snow depth (multi-layer)
@@ -242,6 +341,7 @@ SAVE
 ! NGRBMX2T - 201 Maximum temperature at 2m since last post-processing
 ! NGRBMN2T - 202 Minimum temperature at 2m since last post-processing
 ! NGRBO3   - 203 Ozone mixing ratio (EC prognostic ozone)
+! NGRBGO3  - 210203 Ozone mixing ratio (GEMS prognostic ozone)
 ! NGRBPAW  - 204 Precipitation analysis weights
 ! NGRBRO   - 205 Runoff
 ! NGRBTCO3 - 206 Total column ozone 
@@ -399,6 +499,8 @@ SAVE
 ! NGRBAERDEP  - 052 dust emission potential clim2D 
 ! NGRBAERLTS  - 053 lifting threshold speed clim2D
 ! NGRBAERSCC  - 054 soli clay content       clim2D
+! NGRBAERHDD  - 055 HDD climatology         clim2D
+! NGRBWORLDREGION  - 056 world region       clim2D
 
 ! NGRBAEPM1   - 072 PM1 particulate matter <= 1um   2D
 ! NGRBAEPM25  - 073 PM2.5 particulate matter <= 2.5um 2D
@@ -426,6 +528,9 @@ SAVE
 ! NGRBAERMR18 - 249 aerosol mixing ratio 18
 ! NGRBAERMR19 - 252 aerosol mixing ratio 19
 ! NGRBAERMR20 - 253 aerosol mixing ratio 20
+! NGRBAERMR21 - 216110 aerosol mixing ratio 21 (dust 4th bin)
+! NGRBAERMR22 - 216111 aerosol mixing ratio 22 (dust 5th bin)
+! NGRBAERMR23 - 216112 aerosol mixing ratio 23 (dust 6th bin)
 
 !-- aerosols in Table 215 -------------------------
 ! NGRBAEODSOA  - 215226 optical depth secondary organics     2D
@@ -447,6 +552,54 @@ SAVE
 ! NGRBMAXERA    - 162113  Maximum identifier for ERA40 diagnostic fields
 ! NGRBVIWVE     - 162071  Vertical integral of eastward water vapour flux
 ! NGRBVIWVN     - 162072  Vertical integral of northward water vapour flux
+
+! Vertically-integrated variables for energy budget diagnostics
+! NGRBVIKE      - 162059  Vert.-int. kinetic energy   
+! NGRBVITHE     - 162060  Vertically-integrated thermal energy
+! NGRBVIPIE     - 162061  Vert.-int. potential+internal energy
+! NGRBVIPILE    - 162062  Vert.-int. potential+internal+latent energy
+! NGRBVITOE     - 162063  Vert.-int. total energy
+! NGRBVIWEN     - 162093  Vert.-int. water enthalpy
+
+! Accumulated vertically-integrated variables for budget diagnostics
+! NGRBTIVIEM  - 233015 time-int. vert.-int. eastward mass flux
+! NGRBTIVINM  - 233016 time-int. vert.-int. northward mass flux
+! NGRBTIVIEWV - 233022 time-int. vert.-int. eastward water vapour flux
+! NGRBTIVINWV - 233023 time-int. vert.-int. northward water vapour flux
+! NGRBTIVIELW - 233024 time-int. vert.-int. eastward cloud liquid water flux
+! NGRBTIVINLW - 233025 time-int. vert.-int. northward cloud liquid water flux
+! NGRBTIVIEIW - 233026 time-int. vert.-int. eastward cloud ice water flux
+! NGRBTIVINIW - 233027 time-int. vert.-int. northward cloud ice water flux
+! NGRBTIVIER  - 233028 time-int. vert.-int. eastward rain flux
+! NGRBTIVINR  - 233029 time-int. vert.-int. northward rain flux
+! NGRBTIVIES  - 233030 time-int. vert.-int. eastward snow flux
+! NGRBTIVINS  - 233031 time-int. vert.-int. northward snow flux
+! NGRBTIVIEOZ - 233032 time-int. vert.-int. eastward ozone flux
+! NGRBTIVINOZ - 233033 time-int. vert.-int. northward ozone flux
+! NGRBTIVISOZ - 233035 time-int. vert.-int. net source of ozone
+! NGRBTIVIEEN - 233004 time-int. vert.-int. eastward enthalpy flux
+! NGRBTIVINEN - 233005 time-int. vert.-int. northward enthalpy flux
+! NGRBTIVIEG  - 233000 time-int. vert.-int. eastward geopotential flux
+! NGRBTIVING  - 233001 time-int. vert.-int. northward geopotential flux
+! NGRBTIVIEKE - 233006 time-int. vert.-int. eastward kinetic energy flux
+! NGRBTIVINKE - 233007 time-int. vert.-int. northward kinetic energy flux
+! NGRBTIVIETE - 233008 time-int. vert.-int. eastward total energy flux
+! NGRBTIVINTE - 233009 time-int. vert.-int. northward total energy flux
+
+! Accumulated divergence of vertically-integrated variables for diagnostics
+! NGRBTIDVIM  - 233014 time-int. divergence of vert.-int. mass flux
+! NGRBTIDVIWV - 233017 time-int. divergence of vert.-int. water vapour flux
+! NGRBTIDVILW - 233018 time-int. divergence of vert.-int. cloud liquid water flux
+! NGRBTIDVIIW - 233019 time-int. divergence of vert.-int. cloud ice water flux
+! NGRBTIDVIR  - 233020 time-int. divergence of vert.-int. rain flux
+! NGRBTIDVIS  - 233021 time-int. divergence of vert.-int. snow flux
+! NGRBTIDVIOZ - 233034 time-int. divergence of vert.-int. ozone flux
+! NGRBTIDVIEN - 233010 time-int. divergence of vert.-int. enthalpy flux
+! NGRBTIDVIG  - 233003 time-int. divergence of vert.-int. geopotential flux
+! NGRBTIDVIKE - 233011 time-int. divergence of vert.-int. kinetic energy flux
+! NGRBTIDVITE - 233012 time-int. divergence of vert.-int. total energy flux
+! NGRBTIDVIWEN- 233013 time-int. divergence of vert.-int. water enthalpy flux
+! NGRBTIDVIWG - 233002 time-int. divergence of vert.-int. water geopotential flux
 
 ! NGRBCO2OF     - 210067 CO2 - ocean flux
 ! NGRBCO2NBF    - 210068 CO2 - biosphere flux
@@ -519,18 +672,21 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBCL    = 26
 INTEGER(KIND=JPIM), PARAMETER :: NGRBCVL   = 27
 INTEGER(KIND=JPIM), PARAMETER :: NGRBCO2TYP= 129172
 INTEGER(KIND=JPIM), PARAMETER :: NGRBCVH   = 28
-INTEGER(KIND=JPIM), PARAMETER :: NGRBFWET  = 200026
-INTEGER(KIND=JPIM), PARAMETER :: NGRBCUR   = 200199
+INTEGER(KIND=JPIM), PARAMETER :: NGRBFWET  = 229007
+INTEGER(KIND=JPIM), PARAMETER :: NGRBCUR   = 229001
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTVL   = 29
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTVH   = 30
 INTEGER(KIND=JPIM), PARAMETER :: NGRBCI    = 31
+INTEGER(KIND=JPIM), PARAMETER :: NGRBGLM   = 260294
 INTEGER(KIND=JPIM), PARAMETER :: NGRBASN   = 32
 INTEGER(KIND=JPIM), PARAMETER :: NGRBRSN   = 33
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSSTK  = 34
+INTEGER(KIND=JPIM), PARAMETER :: NGRBISTL  = 228094
 INTEGER(KIND=JPIM), PARAMETER :: NGRBISTL1 = 35
 INTEGER(KIND=JPIM), PARAMETER :: NGRBISTL2 = 36
 INTEGER(KIND=JPIM), PARAMETER :: NGRBISTL3 = 37
 INTEGER(KIND=JPIM), PARAMETER :: NGRBISTL4 = 38
+INTEGER(KIND=JPIM), PARAMETER :: NGRBSWVL  = 260199 ! soil multi-layer
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSWVL1 = 39
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSWVL2 = 40
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSWVL3 = 41
@@ -543,6 +699,10 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBLSPF  = 50
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBMONT  = 53
 INTEGER(KIND=JPIM), PARAMETER :: NGRBPRES  = 54
+
+INTEGER(KIND=JPIM), PARAMETER :: NGRBUCQ    = 228054
+INTEGER(KIND=JPIM), PARAMETER :: NGRBUCCLWC = 228055
+INTEGER(KIND=JPIM), PARAMETER :: NGRBUCCIWC = 228056
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBUVB   = 57
 INTEGER(KIND=JPIM), PARAMETER :: NGRBPAR   = 58
@@ -557,6 +717,10 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBMXCAPS6=228036
 INTEGER(KIND=JPIM), PARAMETER :: NGRBPV    = 60
 INTEGER(KIND=JPIM), PARAMETER :: NGRBLAIL  = 66
 INTEGER(KIND=JPIM), PARAMETER :: NGRBLAIH  = 67
+INTEGER(KIND=JPIM), PARAMETER :: NGRBLAILP  = 212001 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBLAIHP  = 212011  
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAVGPAR  = 212021 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBISOP_EP = 212031 
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSDFOR = 74
 
@@ -583,6 +747,7 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBALPHA= 90
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSKTECV=91
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSSHECV=92
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTSLECV=93
+INTEGER(KIND=JPIM), PARAMETER :: NGRBSICECV=94
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSDFORE=100
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBMINXTRA  = 082
@@ -653,6 +818,7 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBW    = 135
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTCW  = 136
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTCWV = 137
 INTEGER(KIND=JPIM), PARAMETER :: NGRBVO   = 138
+INTEGER(KIND=JPIM), PARAMETER :: NGRBSTL  = 260360 ! soil multi-layer
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSTL1 = 139
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSDSL = 141  ! back-comp single-layer
@@ -684,6 +850,7 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBISOR = 161
 INTEGER(KIND=JPIM), PARAMETER :: NGRBANOR = 162
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSLOR = 163
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTCC  = 164
+INTEGER(KIND=JPIM), PARAMETER :: NGRBSCF  = 260289
 INTEGER(KIND=JPIM), PARAMETER :: NGRB10U  = 165
 INTEGER(KIND=JPIM), PARAMETER :: NGRB10V  = 166
 INTEGER(KIND=JPIM), PARAMETER :: NGRBZUST = 228003
@@ -752,6 +919,8 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBVSO  = 200
 INTEGER(KIND=JPIM), PARAMETER :: NGRBMX2T = 201
 INTEGER(KIND=JPIM), PARAMETER :: NGRBMN2T = 202
 INTEGER(KIND=JPIM), PARAMETER :: NGRBO3   = 203
+INTEGER(KIND=JPIM), PARAMETER :: NGRBGO3  = 210203
+INTEGER(KIND=JPIM), PARAMETER :: NGRBH2O  = 217059
 INTEGER(KIND=JPIM), PARAMETER :: NGRBPAW  = 204
 INTEGER(KIND=JPIM), PARAMETER :: NGRBRO   = 205
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTCO3 = 206
@@ -816,6 +985,90 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBATHE = 252
 INTEGER(KIND=JPIM), PARAMETER :: NGRBATZE = 253
 INTEGER(KIND=JPIM), PARAMETER :: NGRBATMW = 254
 INTEGER(KIND=JPIM), PARAMETER :: NGRB255  = 255
+
+
+! WARNING WARNING: Thes are temporary paramIds that conflict with the ones used in COMPO 
+!  They are now under the LESSDP_CALIB= True otherwise 999 is used 
+
+! Calibrated 2D surface spatially distributed parameters
+!These CVeg id are also temporary and should be modified with the whole VSURF2 once proper paramId is assigned
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVCOVH2D      = 171028
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVCOVL2D      = 171027
+
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVHSTRH2D     = 212003
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVHSTRL2D     = 212004
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVLAMSKH2D    = 212005
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVLAMSKL2D    = 212006
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVLAMSKSH2D   = 212007
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVLAMSKSL2D   = 212008
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVRSMINH2D    = 212009
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVRSMINL2D    = 212010
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVZ0HH2D      = 212011
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVZ0HL2D      = 212012
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVZ0MH2D      = 212013
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVZ0ML2D      = 212014
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVAHL2D       = 212015 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVAMMAXH2D   = 212016 
+INTEGER(KIND=JPIM) , PARAMETER :: NGRBRVAMMAXL2D   = 212017 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVBHL2D      = 212018 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVCEH2D      = 212019 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVCEL2D      = 212020 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVCFH2D      = 212021 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVCFL2D      = 212022 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVCNAH2D     = 212023 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVCNAL2D     = 212024 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVDMAXH2D    = 212025 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVDMAXL2D    = 212026 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVEPSOH2D    = 212027 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVEPSOL2D    = 212028 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVF2IH2D     = 212029 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVF2IL2D     = 212030 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVFZEROSTH2D = 212031 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVFZEROSTL2D = 212032
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVGAMMH2D    = 212033
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVGAMML2D    = 212034 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVGCH2D      = 212035 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVGCL2D      = 212036 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVGMESH2D    = 212037 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVGMESL2D    = 212038 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVLAIMINH2D  = 212039 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVLAIMINL2D  = 212040 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVQDAMMAXH2D = 212041 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVQDAMMAXL2D = 212042 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVQDGAMMH2D  = 212043 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVQDGAMML2D  = 212044 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVQDGMESH2D  = 212045 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVQDGMESL2D  = 212046 
+!INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVR0VTH2D    = 212047 
+!INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVR0VTL2D    = 212048 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVSEFOLDH2D  = 212049 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVSEFOLDL2D  = 212050 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT1AMMAXH2D = 212051 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT1AMMAXL2D = 212052 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT1GMESH2D  = 212053 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT1GMESL2D  = 212054 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT2AMMAXH2D = 212055 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT2AMMAXL2D = 212056 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT2GMESH2D  = 212057 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVT2GMESL2D  = 212058 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVTOPTH2D    = 212059 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRVTOPTL2D    = 212060 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRXBOMEGAMH2D = 212061 
+INTEGER(KIND=JPIM), PARAMETER  :: NGRBRXBOMEGAML2D = 212062 
+
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVRSMINB2D    = 212072
+
+! Calibrated 3D surface spatially distributed parameters
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRCGDRYM3D   = 212063 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRLAMBDAM3D  = 212064 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRMVGALPHA3D = 212065 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRNFACM3D    = 212066 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRWCONSM3D   = 212067 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRWRESTM3D   = 212068 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRWSATM3D    = 212069 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVROOTSAH3D = 212070 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBRVROOTSAL3D = 212071 
+
 !-- lake depth ancillary + lake prognostics -- Table 228 ---
 INTEGER(KIND=JPIM) :: NGRBDL=228007
 INTEGER(KIND=JPIM) :: NGRBLMLT=228008
@@ -877,6 +1130,11 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBAERMR13=210013
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERMR14=210014
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERMR15=210015
 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERMR21=210016
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERMR22=210017
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERMR23=210018
+
+
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERGN01=210016
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERGN02=210017
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERGN03=210018
@@ -919,6 +1177,8 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBAODLG  =210051
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERDEP =210052
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERLTS =210053
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERSCC =210054
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERHDD =210055
+INTEGER(KIND=JPIM), PARAMETER :: NGRBWORLDREGION =210056
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAEPM1  =210072
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAEPM25 =210073
@@ -973,6 +1233,51 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBMAXERA  = 162113
 INTEGER(KIND=JPIM), PARAMETER :: NGRBVIWVE   = 162071
 INTEGER(KIND=JPIM), PARAMETER :: NGRBVIWVN   = 162072
 
+INTEGER(KIND=JPIM), PARAMETER :: NGRBVIKE    = 162059
+INTEGER(KIND=JPIM), PARAMETER :: NGRBVITHE   = 162060
+INTEGER(KIND=JPIM), PARAMETER :: NGRBVIPIE   = 162061
+INTEGER(KIND=JPIM), PARAMETER :: NGRBVIPILE  = 162062
+INTEGER(KIND=JPIM), PARAMETER :: NGRBVITOE   = 162063
+INTEGER(KIND=JPIM), PARAMETER :: NGRBVIWEN   = 162093
+
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIEM  = 233015
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINM  = 233016
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIEWV = 233022
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINWV = 233023
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIELW = 233024
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINLW = 233025
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIEIW = 233026
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINIW = 233027
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIER  = 233028
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINR  = 233029
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIES  = 233030
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINS  = 233031
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIEOZ = 233032
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINOZ = 233033
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVISOZ = 233035
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIEEN = 233004
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINEN = 233005
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIEG  = 233000
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVING  = 233001
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIEKE = 233006
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINKE = 233007
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVIETE = 233008
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIVINTE = 233009
+
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIM  = 233014
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIWV = 233017
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVILW = 233018
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIIW = 233019
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIR  = 233020
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIS  = 233021
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIOZ = 233034
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIEN = 233010
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIG  = 233003
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIKE = 233011
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVITE = 233012
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIWEN= 233013
+INTEGER(KIND=JPIM), PARAMETER :: NGRBTIDVIWG = 233002
+
 !---------------------------------------------------
 INTEGER(KIND=JPIM), PARAMETER :: NGRBCO2OF   = 210067
 INTEGER(KIND=JPIM), PARAMETER :: NGRBCO2NBF  = 210068
@@ -1016,14 +1321,27 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRBAAOT532 = 215095
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAEREXT355  = 215180
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAEREXT532  = 215181
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAEREXT1064 = 215182
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAEREXT910  = 216019
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAEREXT340  = 216025
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAEREXT440  = 216026
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAEREXT800  = 216027
+
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATTOA355  = 215183
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATTOA532  = 215184
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATTOA1064 = 215185
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATTOA910  = 216021
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATTOA340  = 216031
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATTOA440  = 216041
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATTOA800  = 216051
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATGND355  = 215186
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATGND532  = 215187
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATGND1064 = 215188
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATGND910  = 216022
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATGND340  = 216032
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATGND440  = 216042
+INTEGER(KIND=JPIM), PARAMETER :: NGRBAERBACKSCATGND800  = 216052
 
 INTEGER(KIND=JPIM), PARAMETER :: NGRBAEODSOA =215226
 
@@ -1036,6 +1354,12 @@ INTEGER(KIND=JPIM), PARAMETER :: NGRB20D   = 151163
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSSSO  = 151130
 INTEGER(KIND=JPIM), PARAMETER :: NGRBTEM300= 151164
 INTEGER(KIND=JPIM), PARAMETER :: NGRBSAL300= 151175
+
+!-- Ocean coupled parameters ---
+
+INTEGER(KIND=JPIM), PARAMETER :: NGRBSISNTHICK = 262002
+INTEGER(KIND=JPIM), PARAMETER :: NGRBSIALB = 262005
+INTEGER(KIND=JPIM), PARAMETER :: NGRBESIC = 200080 !! experimental grib code - change to real one via odbgov
 
 INTEGER(KIND=JPIM), PARAMETER, DIMENSION(JPGHG) :: NGRBGHG = (/&
  & 210061, 210062, 210063/)

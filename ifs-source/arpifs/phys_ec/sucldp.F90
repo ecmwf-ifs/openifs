@@ -76,6 +76,10 @@ SUBROUTINE SUCLDP(YDSTA,YDDIMV,YDPHY2,YDECLDP)
 !        R.Forbes      Dec-2020    Added RCL_LAM1S/2S for snow PSD slope
 !        R.Forbes      May-2022    Added precip type severity definition
 !        R. Forbes     May-2023    Added multipliers for ice/rain fallspeeds
+!        T. Becker     Sep-2024    Added multipliers for rain evaporation / snow sublimation
+!        T. Becker     Sep-2024    Added choice for rain droplet size distribution
+!        T. Becker     Sep-2024    Added switch for new (nextGEMS) rain evaporation
+!        R.Forbes      Nov-2024    Moved RSSICEFACTOR to cloud routines to pick up correct timestep
 !     ------------------------------------------------------------------
 
 USE YOMSTA    , ONLY : TSTA
@@ -106,14 +110,16 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 #include "posnam.intfb.h"
 
-INTEGER(KIND=JPIM), POINTER :: NAERCLD, NAECLBC, NAECLDU, NAECLOM, NAECLSS, NAECLSU
+INTEGER(KIND=JPIM), POINTER :: NAERCLD, NAECLBC, NAECLDU, NAECLOM, NAECLSS, NAECLSU, NRAINDSD
 REAL(KIND=JPRB), POINTER :: RCCNOM, RCCNSS, RCCNSU, RVICE, RCLDIFF, RCLDIFF_CONVI, RKCONV
+REAL(KIND=JPRB), POINTER :: RXRAINEVAP, RXSNOWSUBL
 REAL(KIND=JPRB), POINTER :: RKOOPTAU, RLCRITSNOW, RTAUMEL, RDEPLIQREFDEPTH, RDEPLIQREFRATE
 REAL(KIND=JPRB), POINTER :: RCL_INHOMOGAUT, RCL_INHOMOGACC, RCL_OVERLAPLIQICE, RCL_EFFRIME
 REAL(KIND=JPRB), POINTER :: RXFALLSPEEDRAIN, RXFALLSPEEDICE, RTAU_CLD_TLAD
 LOGICAL, POINTER :: LCLOUD_INHOMOG
 LOGICAL, POINTER :: LCLDBUDC, LCLDBUDL, LCLDBUDI, LCLDBUDT
 LOGICAL, POINTER :: LCLDBUD_VERTINT, LCLDBUD_TIMEINT
+LOGICAL, POINTER :: LNRAINEVAP
 
 #include "namcldp.nam.h"
 
@@ -181,7 +187,7 @@ ASSOCIATE(NFLEVG=>YDDIMV%NFLEVG, TSPHY=>YDPHY2%TSPHY, &
  & RLMIN=>YDECLDP%RLMIN, RNICE=>YDECLDP%RNICE, RPECONS=>YDECLDP%RPECONS, &
  & RPRC1=>YDECLDP%RPRC1, RPRC2=>YDECLDP%RPRC2, RPRECRHMAX=>YDECLDP%RPRECRHMAX, &
  & RSNOWLIN1=>YDECLDP%RSNOWLIN1, RSNOWLIN2=>YDECLDP%RSNOWLIN2, &
- & RTHOMO=>YDECLDP%RTHOMO, RSSICEFACTOR=>YDECLDP%RSSICEFACTOR, &
+ & RTHOMO=>YDECLDP%RTHOMO, &
  & RVRAIN=>YDECLDP%RVRAIN, RVRFACTOR=>YDECLDP%RVRFACTOR, RVSNOW=>YDECLDP%RVSNOW, &
  & STPRE=>YDSTA%STPRE)
 ! Autoconversion/accretion (KK 2000)
@@ -210,6 +216,7 @@ NAECLDU       => YDECLDP%NAECLDU
 NAECLOM       => YDECLDP%NAECLOM
 NAECLSS       => YDECLDP%NAECLSS
 NAECLSU       => YDECLDP%NAECLSU
+NRAINDSD      => YDECLDP%NRAINDSD
 RCCNOM        => YDECLDP%RCCNOM
 RCCNSS        => YDECLDP%RCCNSS
 RCCNSU        => YDECLDP%RCCNSU
@@ -217,6 +224,9 @@ RVICE         => YDECLDP%RVICE
 RCLDIFF       => YDECLDP%RCLDIFF
 RCLDIFF_CONVI => YDECLDP%RCLDIFF_CONVI
 RKCONV        => YDECLDP%RKCONV
+RXRAINEVAP    => YDECLDP%RXRAINEVAP
+RXSNOWSUBL    => YDECLDP%RXSNOWSUBL
+LNRAINEVAP    => YDECLDP%LNRAINEVAP
 RTAU_CLD_TLAD => YDECLDP%RTAU_CLD_TLAD
 LCLOUD_INHOMOG=>YDECLDP%LCLOUD_INHOMOG
 RCL_INHOMOGAUT  => YDECLDP%RCL_INHOMOGAUT 
@@ -236,6 +246,18 @@ LCLDBUDI      => YDECLDP%LCLDBUDI
 LCLDBUDT      => YDECLDP%LCLDBUDT
 LCLDBUD_VERTINT => YDECLDP%LCLDBUD_VERTINT
 LCLDBUD_TIMEINT => YDECLDP%LCLDBUD_TIMEINT
+
+
+!--------------------------------
+! Rain drop size distribution
+!--------------------------------
+NRAINDSD=3 ! 1=Marshall Palmer, 2=Abeletal2010, 3=Abel&Boutle2012
+
+!------------------------------------------------------------
+! First read of namcldp namelist for NRAINDSD
+!------------------------------------------------------------
+CALL POSNAM(NULNAM,'NAMCLDP')
+READ (NULNAM,NAMCLDP)
 
 !----------------
 ! Misc constants 
@@ -285,7 +307,7 @@ RVICE =0.13_JPRB*ZPLRG
 RVRAIN=4.0_JPRB*ZPLRG
 RVSNOW=1.0_JPRB*ZPLRG
 RXFALLSPEEDRAIN = 1.0_JPRB ! Multiplier for rain fallspeed
-RXFALLSPEEDICE  = 1.0_JPRB ! Multiplier for ice fallspeed
+RXFALLSPEEDICE  = 0.7_JPRB ! Multiplier for ice fallspeed
 
 !---------------------------------------------------
 ! Used in ice fall-speed modification by air density
@@ -340,13 +362,24 @@ RTAUMEL=2.0_JPRB*3.6E3_JPRB/(RPLRG*RPLDARE)
 !----------------------------------------------------
 ! Timescale for supersaturation to cause overcast sky
 !----------------------------------------------------
-RKOOPTAU=3.0_JPRB*3.6E3_JPRB/(RPLRG*RPLDARE)
+RKOOPTAU=2.0_JPRB*3.6E3_JPRB/(RPLRG*RPLDARE)
 
 !--------------------------------
 ! Tompkins supersaturation scheme
 !--------------------------------
 NSSOPT=1 
 
+!---------------------------------------------
+! Process rate multiplying factors for tuning
+!---------------------------------------------
+RXRAINEVAP = 0.15_JPRB  ! Rain evaporation rate
+RXSNOWSUBL = 1.0_JPRB   ! Snow sublimation rate
+
+!---------------------------------------------
+! Switch for new (nextGEMS) rain evaporation
+!---------------------------------------------
+LNRAINEVAP=.FALSE.
+ 
 !------------------------------------
 ! Set reference air and water density
 !------------------------------------
@@ -368,15 +401,32 @@ RCL_DR = 0.67_JPRB
 RCL_AR = RDENSWAT*RPI/6._JPRB
 RCL_BR = 3.0_JPRB
 
-! Particle size distribution (Abel and Boutle)
-RCL_X1R = 0.22_JPRB
-RCL_X2R = 2.20_JPRB
-RCL_X4R = 0.0_JPRB      ! = mu of gamma distribution 0=gaussian
-
 !Particle size distribution (Marshall and Palmer)
 RCL_X1R_MP = 8.0E6_JPRB
 RCL_X2R_MP = 0.0_JPRB
 RCL_X4R_MP = 0.0_JPRB      ! = mu of gamma distribution 0=gaussian
+
+! Particle size distribution (Default: Abel and Boutle, can be changed by namelist)
+RCL_X1R = 0.22_JPRB
+RCL_X2R = 2.20_JPRB
+RCL_X4R = 0.0_JPRB      ! = mu of gamma distribution 0=gaussian
+
+IF (NRAINDSD == 1) THEN
+  ! Particle size distribution (Marshall and Palmer)
+  RCL_X1R = 8.0E6_JPRB
+  RCL_X2R = 0.0_JPRB
+  RCL_X4R = 0.0_JPRB      ! = mu of gamma distribution 0=gaussian
+ELSE IF (NRAINDSD == 2) THEN
+  ! Particle size distribution as in MetUM GA3.0 version (Abel et al. 2010)
+  RCL_X1R = 26.2_JPRB
+  RCL_X2R = 1.57_JPRB
+  RCL_X4R = 0.0_JPRB      ! = mu of gamma distribution 0=gaussian
+ELSE IF (NRAINDSD == 3) THEN
+  ! Particle size distribution (Abel and Boutle)
+  RCL_X1R = 0.22_JPRB
+  RCL_X2R = 2.20_JPRB
+  RCL_X4R = 0.0_JPRB      ! = mu of gamma distribution 0=gaussian
+END IF
 
 !Other constants
 RCL_LAM1R = RCL_AR*RCL_X1R*FCGENERALIZED_GAMMA(RCL_BR+1._JPRB+RCL_X4R)
@@ -453,8 +503,8 @@ RCL_BI = 2.0_JPRB
 RCL_CI = 16.8_JPRB*ZPLRG
 RCL_DI = 0.527_JPRB
 !Morrison and Gettelman for cloud ice
-RCL_CI = 100. !700.
-RCL_DI = 1.0
+RCL_CI = 100._JPRB !700.
+RCL_DI = 1.0_JPRB
 !RCL_FI = 0.0
 
 ! Particle size distribution
@@ -508,7 +558,7 @@ RCL_X4S = 0.0_JPRB
 ! Gamma functions 
 ZGAMMA1S = FCGENERALIZED_GAMMA(RCL_BS+1.0_JPRB+RCL_X4S)
 ZGAMMA2S = FCGENERALIZED_GAMMA(3.0_JPRB+RCL_DS+RCL_X4S)
-ZGAMMA3S = FCGENERALIZED_GAMMA((RCL_DS+5.0+2.0*RCL_X4S)/2.0)!Equiv to ZGAMMA3I
+ZGAMMA3S = FCGENERALIZED_GAMMA((RCL_DS+5.0_JPRB+2.0_JPRB*RCL_X4S)/2.0_JPRB)!Equiv to ZGAMMA3I
 ZGAMMA4S = FCGENERALIZED_GAMMA(RCL_X4S+2.0_JPRB) !Equiv to ZGAMMA2I
 
 ! Constants for snow size distribution slope (Lambda)
@@ -647,13 +697,6 @@ READ (NULNAM,NAMCLDP)
 LCLDEXTRA  =BTEST(NCLDDIAG,0)
 LCLDBUDGET =BTEST(NCLDDIAG,1)
 
-!----------------------------------------------------
-! Timescale for supersaturation to cause overcast sky
-! Limit to a minimum timescale of one timestep
-! Calculated after namelist read as RKOOPTAU might change
-!----------------------------------------------------
-RSSICEFACTOR = MIN(TSPHY/RKOOPTAU,1.0_JPRB)
-
 !------------------------
 ! output the final values
 !------------------------
@@ -661,6 +704,8 @@ WRITE(NULOUT,'("SUCLDP: RCLDIFF =",E12.4)')    RCLDIFF
 WRITE(NULOUT,'("SUCLDP: RCLCRIT =",E12.4)')    RCLCRIT
 WRITE(NULOUT,'("SUCLDP: RCLCRIT_SEA =",E12.4)')  RCLCRIT_SEA
 WRITE(NULOUT,'("SUCLDP: RCLCRIT_LAND =",E12.4)') RCLCRIT_LAND
+WRITE(NULOUT,'("SUCLDP: RXRAINEVAP =",E12.4)') RXRAINEVAP
+WRITE(NULOUT,'("SUCLDP: RXSNOWSUBL =",E12.4)') RXSNOWSUBL
 WRITE(NULOUT,'("SUCLDP: RKCONV =",E12.4)')     RKCONV
 WRITE(NULOUT,'("SUCLDP: RLCRITSNOW =",E12.4)') RLCRITSNOW
 WRITE(NULOUT,'("SUCLDP: RSNOWLIN1 =",E12.4)')  RSNOWLIN1
@@ -676,14 +721,15 @@ WRITE(NULOUT,'("SUCLDP: RCOVPMIN =",E12.4)')   RCOVPMIN
 WRITE(NULOUT,'("SUCLDP: RPECONS =",E12.4)')    RPECONS
 WRITE(NULOUT,'("SUCLDP: RTAUMEL =",E12.4)')    RTAUMEL
 WRITE(NULOUT,'("SUCLDP: RKOOPTAU =",E12.4)')   RKOOPTAU
-WRITE(NULOUT,'("SUCLDP: RSSICEFACTOR =",E12.4)') RSSICEFACTOR
 WRITE(NULOUT,'("SUCLDP: RPRECRHMAX =",E12.4)') RPRECRHMAX
 WRITE(NULOUT,'("SUCLDP: RCLDTOPCF =",E12.4)')  RCLDTOPCF    
 WRITE(NULOUT,'("SUCLDP: RDEPLIQREFRATE =",E12.4)')  RDEPLIQREFRATE
 WRITE(NULOUT,'("SUCLDP: RDEPLIQREFDEPTH =",E12.4)') RDEPLIQREFDEPTH
 WRITE(NULOUT,'("SUCLDP: RTAU_CLD_TLAD =",E12.4)') RTAU_CLD_TLAD
 WRITE(NULOUT,'("SUCLDP: NSSOPT =",I6)')   NSSOPT
+WRITE(NULOUT,'("SUCLDP: NRAINDSD =",I6)')   NRAINDSD
 WRITE(NULOUT,'("SUCLDP: NCLDDIAG =",I6)') NCLDDIAG
+IF (LNRAINEVAP) WRITE(NULOUT,'("SUCLDP: LNRAINEVAP IS TRUE")') 
 IF (LCLDEXTRA) WRITE(NULOUT,'("SUCLDP: LCLDEXTRA IS TRUE")') 
 IF (LCLDBUDGET) WRITE(NULOUT,'("SUCLDP: LCLDBUDGET IS TRUE")') 
 IF (LCLOUD_INHOMOG) WRITE(NULOUT,'("SUCLDP: LCLOUD_INHOMOG IS TRUE")') 

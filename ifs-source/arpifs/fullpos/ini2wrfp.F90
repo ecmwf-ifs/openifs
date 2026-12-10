@@ -1,6 +1,6 @@
 ! (C) Copyright 1989- Meteo-France.
 
-SUBROUTINE INI2WRFP(YDRQSP,YDRQGP,YDRQPHY,CDCONF,LDPADDING,PUNDEF,LDYN,LDCOSP,KFIELDS,KFPDOM,KVGRIB,YDTFP_DYNDS,YDGFP_PHYDS,YDFLDSC)
+SUBROUTINE INI2WRFP(YDRQSP,YDRQGP,YDRQPHY,CDCONF,LDPADDING,LDYN,LDCOSP,KFIELDS,KFPDOM,KVGRIB,YDTFP_DYNDS,YDGFP_PHYDS,YDFLDSC)
 
 !**** *INI2WRFP*  - PREPARE TO WRITE OUT THE HORIZONTALLY POST-PROCESSED 
 !                   FIELDS TO ARPEGE/ALADIN FILES -FIELD-DEPENDANT VARIABLES
@@ -18,7 +18,6 @@ SUBROUTINE INI2WRFP(YDRQSP,YDRQGP,YDRQPHY,CDCONF,LDPADDING,PUNDEF,LDYN,LDCOSP,KF
 !        --------------------
 !        CDCONF  : configuration of work
 !        LDPADDING : padding domains wider than the model one
-!        PUNDEF  : value for gridpoints outside the input domain
 !        LDYN    : .TRUE. if dynamic fields ; else physical fields
 !        LDCOSP  : .TRUE. if spectral fields ; else gridpoint fields
 !        KFIELDS : number of fields
@@ -59,6 +58,7 @@ SUBROUTINE INI2WRFP(YDRQSP,YDRQGP,YDRQPHY,CDCONF,LDPADDING,PUNDEF,LDYN,LDCOSP,KF
 !      P.Marguinaud : 10-10-2013 : Add extra arguments
 !      P.Marguinaud : 01-10-2013 : Make LDMASK optional
 !      R. El Khatib 20-Nov-2015 : simplify configuration of work
+!      R. El Khatib 21-Nov-2022 Remove RWIDOM which could lead to wrong norms computation
 !     ------------------------------------------------------------------
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
@@ -76,7 +76,6 @@ TYPE (TRQFP),  INTENT(IN) :: YDRQGP
 TYPE (TRQFP),  INTENT(IN) :: YDRQPHY
 CHARACTER(LEN=1)  ,INTENT(IN)    :: CDCONF
 LOGICAL           ,INTENT(IN)    :: LDPADDING
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PUNDEF
 LOGICAL           ,INTENT(IN)    :: LDYN
 LOGICAL           ,INTENT(IN)    :: LDCOSP
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFIELDS
@@ -230,7 +229,7 @@ DO JFL = 1, KFIELDS
 ENDDO
 
 IF (LDPADDING) THEN
-  YDFLDSC (:)%XUNDF = PUNDEF
+  YDFLDSC (:)%XUNDF = HUGE(1._JPRB)
   YDFLDSC (:)%LUNDF = .TRUE.
 ENDIF
 

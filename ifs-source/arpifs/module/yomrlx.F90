@@ -31,6 +31,9 @@ SAVE
 ! LRLXLP : relaxation switch for log(surf pressure)
 ! LRLXO3 : relaxation switch for ozone (altitude)
 
+! CRLXPATHGG : path to gridpoint relaxation file location
+! CRLXPATHSH : path to spectral relaxation file location
+
 ! NFRLXG : number of analysis time steps in memory
 ! NFRLXU : interval between two references fields (in hours)
 !          (this is equal to NFRHIS in nudging)
@@ -76,6 +79,9 @@ LOGICAL :: LRLXQI
 LOGICAL :: LRLXQL
 LOGICAL :: LRLXQC
 LOGICAL :: LRLXO3
+
+CHARACTER(LEN=512) :: CRLXPATHGG
+CHARACTER(LEN=512) :: CRLXPATHSH
 
 REAL(KIND=JPRB) :: XRLXVO
 REAL(KIND=JPRB) :: XRLXDI

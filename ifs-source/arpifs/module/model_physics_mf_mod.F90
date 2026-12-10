@@ -25,7 +25,10 @@ MODULE MODEL_PHYSICS_MF_MOD
   USE YOMMSE   , ONLY : TMSE
   USE YOMLOUIS , ONLY : TLOUIS
   USE YOMNORGWD, ONLY : TNORGWD
+  USE YOMNRTAER, ONLY : TNRTAER
+  USE YOAIOP   , ONLY : TAIOP
   USE EINT_MOD , ONLY : SL_STRUCT
+  USE YOMDGRADIENT , ONLY : TGRADIENT
   IMPLICIT NONE
   
   TYPE MODEL_PHYSICS_MF_TYPE
@@ -45,7 +48,10 @@ MODULE MODEL_PHYSICS_MF_MOD
   TYPE(TMSE)    :: YRMSE
   TYPE(TLOUIS)  :: YRLOUIS
   TYPE(TNORGWD) :: YRNORGWD !! non-orographic GWD scheme parameters
-  TYPE(SL_STRUCT) :: YRGR ! horizontal gradients manager
+  TYPE(SL_STRUCT) :: YRGR ! horizontal gradients halo manager
+  TYPE(TGRADIENT) :: YGRAD ! horizontal gradients output
+  TYPE(TNRTAER) :: YRNRTAER !! near real time aerosols
+  TYPE(TAIOP)   :: YRAIOP   !! aerosol inherent optical properties
 
     CONTAINS
 

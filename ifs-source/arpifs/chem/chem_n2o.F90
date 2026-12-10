@@ -86,10 +86,10 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 
-TYPE(TEPHY)       ,INTENT(INOUT):: YDEPHY
-TYPE(MODEL_CHEM_TYPE),INTENT(INOUT):: YDML_CHEM
-TYPE(MODEL_GENERAL_CONF_TYPE),INTENT(INOUT):: YDML_GCONF
-TYPE(TPHY2)       ,INTENT(INOUT):: YDPHY2
+TYPE(TEPHY)       ,INTENT(IN) :: YDEPHY
+TYPE(MODEL_CHEM_TYPE),INTENT(IN):: YDML_CHEM
+TYPE(MODEL_GENERAL_CONF_TYPE),INTENT(IN):: YDML_GCONF
+TYPE(TPHY2)       ,INTENT(IN) :: YDPHY2
 INTEGER(KIND=JPIM),INTENT(IN) :: KSTEP, KIDIA , KFDIA , KLON , KLEV, KVCLIS
 REAL(KIND=JPRB),INTENT(IN)    :: PTSTEP
 REAL(KIND=JPRB),INTENT(IN)    :: PDELP(KLON,KLEV)
@@ -140,7 +140,7 @@ REAL(KIND=JPRB)                          :: ZCOLO3_DU(KLON,KLEV)
 REAL(KIND=JPRB)                           :: ZCST  ! molec/cm2 -> DU
 REAL(KIND=JPRB)                           :: ZVMRO3,ZSZA, ZHGT, ZO1D_MMR
 REAL(KIND=JPRB)                           :: ZAJVAL(KLON,2),ZO1D_VM(KLON)
-REAL(KIND=JPRB),PARAMETER                 :: ZSMALL_VMR=1.0E-30                        
+REAL(KIND=JPRB),PARAMETER                 :: ZSMALL_VMR=1.0E-30_JPRB                        
 
 
 ! Surface boundary conditions (BASCOE)
@@ -179,10 +179,10 @@ ASSOCIATE(LCHEM_JOUT=>YDML_CHEM%YRCHEM%LCHEM_JOUT, NCHEM=>YDML_GCONF%YGFL%NCHEM,
 
 ! Initialize tendencies
 
-PTENC1(:,:,:) = 0.0
+PTENC1(:,:,:) = 0.0_JPRB
 
 ! Initialize extra output
-POUT(:,:,:) = 0.0
+POUT(:,:,:) = 0.0_JPRB
 
 ! Initialize requested photorates
 J_DISS=(/J_N2O,J_O3_O1D/)
@@ -205,7 +205,7 @@ J_DISS=(/J_N2O,J_O3_O1D/)
 ! Calculate overhead ozone columns *at* levels:  Zcst * SUM( vmr * delta_p )
 ! where delta_p is between levels and vmr are at mid-levels
 !-----------------------------------------------------------------------
-ZCST  = (1.0E-4/RG)*( RNAVO / (1.0E-3* RMD) ) * 1.0E3 / 2.687E19  ! molec/cm2 -> DU
+ZCST  = (1.0E-4_JPRB/RG)*( RNAVO / (1.0E-3_JPRB* RMD) ) * 1.0E3_JPRB / 2.687E19_JPRB  ! molec/cm2 -> DU
 DO JL=KIDIA,KFDIA
   ! convert to mixing ratio
   ZVMRO3=MAX(PCEN(JL,1,IO3) / YCHEM(IO3)%RMOLMASS *RMD ,0._JPRB) 
@@ -232,15 +232,15 @@ DO JL=KIDIA,KFDIA
   ELSE
     ZSURF_H=0.0_JPRB
   ENDIF
-  ZTHKNESS = PTP(JL,KLEV)*287./9.806*LOG(PRS1(JL,KLEV)/PRSF1(JL,KLEV))
-  ZHGT_BASCOE(JL,KLEV) = ZSURF_H + 1.E-3*ZTHKNESS
+  ZTHKNESS = PTP(JL,KLEV)*287._JPRB/9.806_JPRB*LOG(PRS1(JL,KLEV)/PRSF1(JL,KLEV))
+  ZHGT_BASCOE(JL,KLEV) = ZSURF_H + 1.E-3_JPRB*ZTHKNESS
 ENDDO
 
 DO JLEV=KLEV-1,1,-1
   DO JL=KIDIA,KFDIA
-     ZTHKNESS=0.5*(PTP(JL,JLEV+1)+PTP(JL,JLEV))*287./9.806*&
+     ZTHKNESS=0.5_JPRB*(PTP(JL,JLEV+1)+PTP(JL,JLEV))*287._JPRB/9.806_JPRB*&
      &                 LOG(PRSF1(JL,JLEV+1)/PRSF1(JL,JLEV))
-     ZHGT_BASCOE(JL,JLEV)=ZHGT_BASCOE(JL,JLEV+1)+1E-3*ZTHKNESS
+     ZHGT_BASCOE(JL,JLEV)=ZHGT_BASCOE(JL,JLEV+1)+1E-3_JPRB*ZTHKNESS
   ENDDO
 ENDDO
 
@@ -295,7 +295,7 @@ IF ( PRSF1(KIDIA,JK) < 40000_JPRB ) THEN
       ZCVM0(JL,JT) = MAX(PCEN(JL,JK,JT) / YCHEM(JT)%RMOLMASS *ZAIRDM ,ZSMALL_VMR) 
       ZCVM(JL,JT)  = ZCVM0(JL,JT)   
     ENDDO
-    ZO1D_VM(JL) = ZO1D_MMR / 16. * ZAIRDM
+    ZO1D_VM(JL) = ZO1D_MMR / 16._JPRB * ZAIRDM
 
     IF (LCHEM_JOUT) THEN
       POUT(JL,JK,3) =  ZO1D_MMR
@@ -369,7 +369,7 @@ ENDDO ! loop over levels
 ! 
 ! Very simple boundary condition for N2O
 ! convert to mass ratio [kg/kg]
-ZBCVAL = 3.22E-7* YCHEM(IN2O)%RMOLMASS / RMD 
+ZBCVAL = 3.22E-7_JPRB* YCHEM(IN2O)%RMOLMASS / RMD 
 DO JL=KIDIA,KFDIA
   ZTENBC(JL) = ZBCVAL - PCEN(JL,KLEV,IN2O)
   PTENC1(JL,KLEV,IN2O) =  ZTENBC(JL)  / PTSTEP

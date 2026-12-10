@@ -10,6 +10,6 @@
 ! 
 
 !     ------------------------------------------------------------------
-NAMELIST/NAMRIP/CSTOP,TSTEP,TSTEP_TRAJ,NFOST
+NAMELIST/NAMRIP/CSTOP,TSTEP,TSTEP_TRAJ,NFOST,CGSOLEC_SUN,CGSOLEC_MOON
 !     ------------------------------------------------------------------
 

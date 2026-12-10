@@ -35,6 +35,7 @@ if( NOT TARGET arpifs_intfb )
         arpifs/glomap_mode
         arpifs/interpol
         arpifs/kalman
+        arpifs/ligeos
         arpifs/mwave
         arpifs/nemo
         arpifs/obs_error

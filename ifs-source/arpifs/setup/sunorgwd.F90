@@ -107,19 +107,19 @@ NORGWD_DZFRON => YDNORGWD%NORGWD_DZFRON
 NORGWD_SCHEME = 'RAND'
 
 ! Characteristic depth of the source (front and jets source)
-NORGWD_DZFRON = 1000.0
+NORGWD_DZFRON = 1000.0_JPRB
 
  ! Parameter G_0 (~1) that controls the amplitude of the EP flux emitted by fronts and jets
-NORGWD_GFRON = 0.60
+NORGWD_GFRON = 0.60_JPRB
 
 ! Parameter that controls the amplitude of the EP flux emitted by 'background' sources
-NORGWD_GB = 0.00
+NORGWD_GB = 0.00_JPRB
 
 ! maximum of rain for which our theory applies (in kg/m^2/s)
-NORGWD_PRMAX = 20. / 24. / 3600.
+NORGWD_PRMAX = 20._JPRB / 24._JPRB / 3600._JPRB
 
 ! Characteristic depth of the source
-NORGWD_DZ = 1000.
+NORGWD_DZ = 1000._JPRB
 
 ! Tropopasue height for GW spectrum in Pa
 NORGWD_PTROPO = 20000.0_JPRB
@@ -134,19 +134,19 @@ NORGWD_SAT = 0.85_JPRB
 NORGWD_RDISS = 40.0_JPRB
 
 ! Time scale of the life cycle of the waves parameterized
-NORGWD_DELTAT = 24.*3600.
+NORGWD_DELTAT = 24._JPRB*3600._JPRB
 
 ! Min horizontal wavenumbers
-NORGWD_KMIN = 5.E-5
+NORGWD_KMIN = 5.E-5_JPRB
 
 ! Max horizontal wavenumbers
-NORGWD_KMAX = 3.E-4
+NORGWD_KMAX = 3.E-4_JPRB
 
 ! Min absolute ph. vel.
-NORGWD_CMIN = 1.
+NORGWD_CMIN = 1._JPRB
 
 ! Max absolute ph. vel.
-NORGWD_CMAX = 30.
+NORGWD_CMAX = 30._JPRB
 
 ! Launch height of GW spectrum in Pa
 NORGWD_PLAUNCH = 80000.0_JPRB

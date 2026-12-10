@@ -75,7 +75,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 !     ------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('SURCORDI',0,ZHOOK_HANDLE)
-ASSOCIATE(YDVAB=>YDGEOMETRY%YRVAB)
+ASSOCIATE(YDVAB=>YDGEOMETRY%YRVERT_GEOM%YRVAB)
 ASSOCIATE(NFLEVG=>YDGEOMETRY%YRDIMV%NFLEVG,   RCORDIF=>YDDYN%RCORDIF,   RCORDIH=>YDDYN%RCORDIH, RCORDIT=>YDDYN%RCORDIT&
 & )
 !     ------------------------------------------------------------------

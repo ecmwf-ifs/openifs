@@ -1,45 +1,10 @@
-! (C) Copyright 2000- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUCDFFL * - Routine to initialize NetCDF output
-
-!     Purpose.
-!     --------
-!           Initialize NetCDF outputfile restartout.nc (restart output file)
-
-!**   Interface.
-!     ----------
-!        *CALL* *SUCDFRES
-
-!     Explicit arguments :
-!     --------------------
-!        none
-
-!     Method.
-!     -------
-
-!     Externals.
-!     ----------
-
-!     Reference.
-!     ----------
-
-!     Author.
-!     -------
-!        Bart vd HURK (KNMI)
-
-!     Modifications.
-!     --------------
-!        Original     : 2000-7-17
-!       E. Dutra     2008, add FLAKE restart fields
-!       E. Dutra     11/2009 add LAI restart
-!       Emanuel Dutra, June 2014: update netcd inteface and add netcdf4 
-!       Anna Agusti-Panareda, June 2021: Add C3/C4 photosynthetic pathway type (Ctype)
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUCDFRES
 
@@ -139,14 +104,14 @@ ELSE
   IDIM2 = 1
 ENDIF
 
-  NVARS2D=31
-  CVARS2D(1:NVARS2D)=(/'Mask     ','z0m      ','lz0h     ','landsea  ','geopot   ',&
-                      'cvl      ','cvh      ','tvl      ','tvh      ','sotype   ',&
-                      'sdor     ','sst      ','seaice   ','CanopInt ','SWE      ',&
-                      'SnowT    ','SAlbedo  ','snowdens ','AvgSurfT ','TLICE    ',&
-                      'TLMNW    ','TLWML    ','TLBOT    ','TLSF     ','HLICE    ',&
-                      'HLML     ','LDEPTH   ','CLAKE    ','x        ','CLAKEF   ',&
-                      'cu       '/)
+  NVARS2D=33
+  CVARS2D(1:NVARS2D)=(/'Mask       ','z0m        ','lz0h       ','landsea    ','geopot     ',&
+                       'cvl        ','cvh        ','tvl        ','tvh        ','sotype     ',&
+                       'sdor       ','sst        ','seaice     ','glacierMask','CanopInt   ','SWE        ',&
+                       'SnowT      ','SAlbedo    ','snowdens   ','AvgSurfT   ','TLICE      ',&
+                       'TLMNW      ','TLWML      ','TLBOT      ','TLSF       ','HLICE      ',&
+                       'HLML       ','LDEPTH     ','CLAKE      ','x          ','CLAKEF     ',&
+                       'cu         ','ISOP_EP    '/)
 
   IF (LEC4MAP) THEN
 
@@ -195,8 +160,8 @@ ENDIF
     IDIMID3(2) = NMONID
     IDIM3=2
   ENDIF
-  NVARS3D=4
-  CVARS3D(1:NVARS3D)=(/'Malbedo','Mlail  ','Mlaih  ','fwet   '/)
+  NVARS3D=5
+  CVARS3D(1:NVARS3D)=(/'Malbedo','Mlail  ','Mlaih  ','fwet   ','par_avg' /)
   DO IVAR=1,NVARS3D
     CALL INIT_NCDF_VAR(YD_VARINFO,TRIM(CVARS3D(IVAR)),IACCUR_IN=NF90_DOUBLE,&
                        CCOORD_IN="month lat lon")

@@ -28,43 +28,50 @@ MODULE SURFACE_VARIABLES_MOD
   ! storage FIELD objects and respective data pointers for
   ! thread-parallel regions.
 
-USE PARKIND1, ONLY: JPIM, JPRB
-USE VARIABLE_MODULE, ONLY: VARIABLE_2D, VARIABLE_3D
+USE PARKIND1, ONLY: JPIM
+USE VARIABLE_MODULE, ONLY: VARIABLE_2RB, VARIABLE_3RB
 USE FIELD_MODULE, ONLY: FIELD_3RB, FIELD_4RB
+USE FIELD_FACTORY_MODULE, ONLY: FIELD_DELETE
 
 IMPLICIT NONE
 
+PRIVATE
+
 ! Prognostic variable group types
 #:for group in prognostic
-TYPE SURFACE_VARIABLE_GROUP_${group.name}$
+TYPE, PUBLIC :: SURFACE_VARIABLE_GROUP_${group.name}$
   ! Prognostic surface variable group
 #:for v in group.variables
 #:set array = (', ALLOCATABLE, DIMENSION(%s)' % shapes[v.array]) if v.array else ''
-  TYPE(VARIABLE_${group.dimension}$D)${array}$ :: V${v.name}$   ! ${v.comment}$
+  TYPE(VARIABLE_${group.dimension}$RB)${array}$ :: V${v.name}$   ! ${v.comment}$
 #:endfor
 
   ! Store a field encapsualting the entire group array for backward compatibility
-  CLASS(FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP
+  CLASS (FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP => NULL ()
+CONTAINS
+  PROCEDURE :: FINAL => SURFACE_VARIABLE_GROUP_${group.name}$_FINAL
 END TYPE SURFACE_VARIABLE_GROUP_${group.name}$
 
 #:endfor
 
 ! Diagnostic variable group types
 #:for group in diagnostic
-TYPE SURFACE_VARIABLE_GROUP_${group.name}$
+TYPE, PUBLIC ::  SURFACE_VARIABLE_GROUP_${group.name}$
   ! Diagnostic surface variable group
 #:for v in group.variables
 #:set array = (', ALLOCATABLE, DIMENSION(%s)' % shapes[v.array]) if v.array else ''
-  TYPE(VARIABLE_${group.dimension}$D)${array}$ :: V${v.name}$   ! ${v.comment}$
+  TYPE(VARIABLE_${group.dimension}$RB)${array}$ :: V${v.name}$   ! ${v.comment}$
 #:endfor
 
   ! Store a field encapsualting the entire group array for backward compatibility
-  CLASS(FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP
+  CLASS (FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP => NULL ()
+CONTAINS
+  PROCEDURE :: FINAL => SURFACE_VARIABLE_GROUP_${group.name}$_FINAL 
 END TYPE SURFACE_VARIABLE_GROUP_${group.name}$
 
 #:endfor
 
-TYPE SURFACE_VARIABLES
+TYPE, PUBLIC :: SURFACE_VARIABLES
   ! Global variable and field storage for surface variables
 
   ! Prognostic variable groups
@@ -76,6 +83,88 @@ TYPE SURFACE_VARIABLES
 #:for group in diagnostic
   TYPE(SURFACE_VARIABLE_GROUP_${group.name}$) :: GSD_${group.short}$
 #:endfor
+CONTAINS
+  PROCEDURE :: FINAL => SURFACE_VARIABLES_FINAL
 END TYPE SURFACE_VARIABLES
+
+CONTAINS
+
+#:for group in prognostic
+SUBROUTINE SURFACE_VARIABLE_GROUP_${group.name}$_FINAL (SELF)
+CLASS (SURFACE_VARIABLE_GROUP_${group.name}$) :: SELF
+
+INTEGER (KIND=JPIM) :: I1, I2
+
+#:for v in group.variables
+#:if v.array == 1
+  IF (ALLOCATED (SELF%V${v.name}$)) THEN
+    DO I1 = 1, SIZE (SELF%V${v.name}$, 1)
+      CALL SELF%V${v.name}$(I1)%FINAL
+    ENDDO
+  ENDIF
+#:elif v.array == 2
+  IF (ALLOCATED (SELF%V${v.name}$)) THEN
+    DO I2 = 1, SIZE (SELF%V${v.name}$, 2)
+    DO I1 = 1, SIZE (SELF%V${v.name}$, 1)
+      CALL SELF%V${v.name}$(I1,I2)%FINAL
+    ENDDO
+    ENDDO
+  ENDIF
+#:else
+  CALL SELF%V${v.name}$%FINAL
+#:endif
+#:endfor
+
+  CALL FIELD_DELETE (SELF%F_GROUP)
+
+END SUBROUTINE SURFACE_VARIABLE_GROUP_${group.name}$_FINAL
+
+#:endfor
+
+#:for group in diagnostic
+SUBROUTINE SURFACE_VARIABLE_GROUP_${group.name}$_FINAL (SELF)
+CLASS (SURFACE_VARIABLE_GROUP_${group.name}$) :: SELF
+
+INTEGER (KIND=JPIM) :: I1, I2
+
+#:for v in group.variables
+#:if v.array == 1
+  IF (ALLOCATED (SELF%V${v.name}$)) THEN
+    DO I1 = 1, SIZE (SELF%V${v.name}$, 1)
+      CALL SELF%V${v.name}$(I1)%FINAL
+    ENDDO
+  ENDIF
+#:elif v.array == 2
+  IF (ALLOCATED (SELF%V${v.name}$)) THEN
+    DO I2 = 1, SIZE (SELF%V${v.name}$, 2)
+    DO I1 = 1, SIZE (SELF%V${v.name}$, 1)
+      CALL SELF%V${v.name}$(I1,I2)%FINAL
+    ENDDO
+    ENDDO
+  ENDIF
+#:else
+  CALL SELF%V${v.name}$%FINAL
+#:endif
+#:endfor
+
+  CALL FIELD_DELETE (SELF%F_GROUP)
+
+END SUBROUTINE SURFACE_VARIABLE_GROUP_${group.name}$_FINAL
+
+#:endfor
+
+
+SUBROUTINE SURFACE_VARIABLES_FINAL (SELF)
+CLASS (SURFACE_VARIABLES) :: SELF
+
+#:for group in prognostic
+  CALL SELF%GSP_${group.short}$%FINAL
+#:endfor
+
+#:for group in diagnostic
+  CALL SELF%GSD_${group.short}$%FINAL
+#:endfor
+ 
+END SUBROUTINE SURFACE_VARIABLES_FINAL
 
 END MODULE SURFACE_VARIABLES_MOD

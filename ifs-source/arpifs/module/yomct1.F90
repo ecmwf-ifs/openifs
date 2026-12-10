@@ -39,6 +39,7 @@ SAVE
 !     N1MASSCON :   "         "     " MASS CONSERVATION (0=FALSE)
 !     LRFILAF: .T. = CALL LFILAF : CATALOG FILE LFI
 !     LWRSPEC: .T. = write out spectral data on historical file
+!     LGPDIAG/LSPDIAG: switch on printing of GP/SP norms for internal variables
 
 INTEGER(KIND=JPIM) :: N1POS
 INTEGER(KIND=JPIM) :: N1HIS
@@ -55,6 +56,7 @@ INTEGER(KIND=JPIM) :: N1SFXHIS
 INTEGER(KIND=JPIM) :: N1MASSCON
 LOGICAL :: LRFILAF
 LOGICAL :: LWRSPEC
+LOGICAL :: LGPDIAG,LSPDIAG
 
 !     ------------------------------------------------------------------
 END MODULE YOMCT1

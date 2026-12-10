@@ -53,6 +53,7 @@ SUBROUTINE SURIP0(KULOUT, KDAT, KSSS)
 !      Y. Bouteloup (Feb 2011) : Add RCODECF  ,RSIDECF  ,RCOVSRF  ,RSIVSRF
 !      K. Yessad (July 2014) : Move model-independent variables from YOMRIP/SURIP.
 !      R. El Khatib 08-Jul-2022 Contribution to the encapsulation of YOMCST and YOETHF
+!      2022-08-25 J.M. Piriou: for some variables, double precision JPRD required for simple precision runs.
 !     ------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB, JPRD
@@ -74,7 +75,13 @@ INTEGER(KIND=JPIM),INTENT(IN), OPTIONAL :: KSSS
 INTEGER(KIND=JPIM) :: IA, ID, IM, IA2
 
 REAL(KIND=JPRD) :: ZJU
-REAL(KIND=JPRB) :: ZDE, ZET, ZRS, ZRSREL, ZTETA, ZTI, ZTI2
+REAL(KIND=JPRB) :: ZDE, ZET, ZRS, ZRSREL
+
+! Double precision JPRD required for simple precision runs.
+REAL(KIND=JPRD) :: ZTI
+
+! Double precision JPRD required for simple precision runs.
+REAL(KIND=JPRD) :: ZTI2, ZTETA
 
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 

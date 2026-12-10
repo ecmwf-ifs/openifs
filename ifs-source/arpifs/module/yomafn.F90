@@ -16,7 +16,7 @@ USE PARFPOS, ONLY : JPOSDYN, JPOSSCVA, JPOSPHY, JPOSVX2, JPOSFSU, &
  & JPOSAERO, JPOSGHG, JPOSCHEM, JPOSERA40, JPOSNOGW, JPOSCHEMFLX, & 
  & JPOSAEROUT, JPOSAEROCLIM, JPOSUVP, JPOSSFX, JPOSEZDIAG, JPOSAERODIAG, &
  & JPOSAERAOT, JPOSAERLISI, JPOSAERO_WVL_DIAG, JPOSAERO_WVL_DIAG_TYPES, &
- & JPOSEDRP, JPOSEMIS2D, JPOSEMIS2DAUX, JPOSEMIS3D
+ & JPOSEDRP, JPOSCAT3D, JPOSCAT2D, JPOSEMIS2D, JPOSEMIS2DAUX, JPOSEMIS3D
 USE FULLPOS_MIX, ONLY : FULLPOS_TYPE
 USE TYPE_FPDSPHYS, ONLY : FPDSPHY
 
@@ -105,13 +105,8 @@ TYPE(FULLPOS_TYPE) :: FQTUR ! Flux form source term for turbulence -moisture
 TYPE(FULLPOS_TYPE) :: FSTUR ! Flux form source term for turbulence -enthalpy 
 TYPE(FULLPOS_TYPE) :: EDR   ! Eddy dissipation rate
 !---------------------
-TYPE(FULLPOS_TYPE) :: CATTI1  ! Ellrod1 indice of turbulence for Aviation  
-TYPE(FULLPOS_TYPE) :: EDRDC   ! Turbulence for Aviation from combinaison
-TYPE(FULLPOS_TYPE) :: CATTI1H ! Ellrod1 max over high levels 
-TYPE(FULLPOS_TYPE) :: CATTI1M ! Ellrod1 max over medium levels 
-TYPE(FULLPOS_TYPE) :: EDRDCH  ! Turbulence for Aviation (Max over High Levels)
-TYPE(FULLPOS_TYPE) :: EDRDCM  ! Turbulence for Aviation (Max over Med Levels)
-TYPE(FULLPOS_TYPE) :: EDRDCL  ! Turbulence for Aviation (Max over Low Levels)
+TYPE(FULLPOS_TYPE) :: CAT3D(JPOSCAT3D) !3D turbulence indexes for Aviation (MF)
+TYPE(FULLPOS_TYPE) :: CAT2D(JPOSCAT2D) ! 2D turbulence indexes for Aviation (MF)
 TYPE(FULLPOS_TYPE) :: ICING   ! Icing indice for Aviation
 TYPE(FULLPOS_TYPE) :: ICINGX  ! Max of Icing indice for Aviation
 
@@ -184,6 +179,8 @@ TYPE(FULLPOS_TYPE) :: HUN   ! Recomputed minimum relative moisture at 2 meters
 TYPE(FULLPOS_TYPE) :: SREX  ! Recomputed maximum simulated reflectivities in mm/h
 TYPE(FULLPOS_TYPE) :: SREDBX! Recomputed maximum simulated reflectivities in dBZ
 TYPE(FULLPOS_TYPE) :: TOPR  ! Pressure of top of reflectivities
+TYPE(FULLPOS_TYPE) :: TOPC  ! Pressure of convection cloud top
+TYPE(FULLPOS_TYPE) :: TOPB  ! Pressure of convection cloud base 
 TYPE(FULLPOS_TYPE) :: PCLDCEIL ! Pressure of ceil of clouds
 TYPE(FULLPOS_TYPE) :: HCLDCEIL ! Height of ceil of clouds
 TYPE(FULLPOS_TYPE) :: PCLDBASE ! Pressure of base of clouds
@@ -375,10 +372,12 @@ TYPE(FPDSPHY) :: PVGMX                ! Maximum proportion of vegetation
 TYPE(FPDSPHY) :: Z0V                  ! Roughness length for vegetation (times g)
 TYPE(FPDSPHY) :: PURB                 ! Proportion of urbanisation
 TYPE(FPDSPHY) :: D2MX                 ! Maximum soil depth
+TYPE(FPDSPHY) :: STL                  ! Soil multi-level temperature (ECMWF)
 TYPE(FPDSPHY) :: STL1                 ! Soil first level temperature (ECMWF)
 TYPE(FPDSPHY) :: STL2                 ! Soil second level temperature (ECMWF)
 TYPE(FPDSPHY) :: STL3                 ! Soil third level temperature (ECMWF)
 TYPE(FPDSPHY) :: STL4                 ! Soil fourth level temperature (ECMWF)
+TYPE(FPDSPHY) :: SWL                  ! Soil multi-level wetness (ECMWF)
 TYPE(FPDSPHY) :: SWL1                 ! Soil first level wetness (ECMWF)
 TYPE(FPDSPHY) :: SWL2                 ! Soil second level wetness (ECMWF)
 TYPE(FPDSPHY) :: SWL3                 ! Soil third level wetness (ECMWF)
@@ -405,6 +404,7 @@ TYPE(FPDSPHY) :: ACH4                 ! Accumulated CH4 wetland flux (ECMWF)
 TYPE(FPDSPHY) :: MSLD                 ! Mean sea level pressure (ECMWF)
 TYPE(FPDSPHY) :: SP                   ! Surface pressure (ECMWF)
 TYPE(FPDSPHY) :: TCC                  ! Total cloud cover (ECMWF)
+TYPE(FPDSPHY) :: SCF                  ! Snow cover fraction (ECMWF)
 TYPE(FPDSPHY) :: EC10U                ! U-wind at 10 m (ECMWF)
 TYPE(FPDSPHY) :: EC10V                ! V-wind at 10 m (ECMWF)
 TYPE(FPDSPHY) :: EC10SI               ! Wind speed at 10 m (ECMWF)
@@ -469,6 +469,7 @@ TYPE(FPDSPHY) :: STRDC                ! Clear-sky downward surface thermic radia
 TYPE(FPDSPHY) :: TCO3                 ! Total ozone content in a vertical column (ECMWF)
 TYPE(FPDSPHY) :: TCGHG(JPOSGHG)       ! Total column greenhouse Gases
 TYPE(FPDSPHY) :: TCCHEM(JPOSCHEM)     ! Total column chemical fields
+TYPE(FPDSPHY) :: TRCCHEM(JPOSCHEM)     ! Tropospheric column chemical fields
 TYPE(FPDSPHY) :: CHEMFLXO(JPOSCHEMFLX)! Surface total flux chemical fields (emissions + deposition) 
 TYPE(FPDSPHY) :: CHEMWDFLX(JPOSCHEMFLX)! Dry deposition flux chemical fields  
 TYPE(FPDSPHY) :: CHEMDDFLX(JPOSCHEMFLX)! Wet deposition flux chemical fields  
@@ -493,11 +494,16 @@ TYPE(FPDSPHY) :: TVL                  ! Low vegetation type
 TYPE(FPDSPHY) :: TVH                  ! High vegetation type
 TYPE(FPDSPHY) :: LAIL                 ! Low vegetation LAI
 TYPE(FPDSPHY) :: LAIH                 ! High vegetation LAI
+TYPE(FPDSPHY) :: LAILP                ! Low vegetation LAI Previous time step
+TYPE(FPDSPHY) :: LAIHP                ! High vegetation LAI Previous time step
+TYPE(FPDSPHY) :: AVGPAR               ! Average PAR for BVOC emissions
+TYPE(FPDSPHY) :: ISOP_EP              ! Isoprene emission potential
 TYPE(FPDSPHY) :: CI                   ! Sea ice cover
 TYPE(FPDSPHY) :: ASN                  ! Snow albedo
 TYPE(FPDSPHY) :: RSN                  ! Snow density
 TYPE(FPDSPHY) :: WSN                  ! Snow Liquid water content
 TYPE(FPDSPHY) :: SST                  ! Sea surface temperature
+TYPE(FPDSPHY) :: ISTL                 ! Ice multi-level temperature 
 TYPE(FPDSPHY) :: ISTL1                ! Ice surface temperature - layer 1
 TYPE(FPDSPHY) :: ISTL2                ! Ice surface temperature - layer 2
 TYPE(FPDSPHY) :: ISTL3                ! Ice surface temperature - layer 3
@@ -557,6 +563,48 @@ TYPE(FPDSPHY) :: AERODIAG(JPOSAERO,JPOSAERODIAG)                          ! Per-
 TYPE(FPDSPHY) :: AERO_WVL_DIAG(JPOSAERO_WVL_DIAG,JPOSAERO_WVL_DIAG_TYPES) ! Per-aerosol-type diagnostic fields
 TYPE(FPDSPHY) :: EMIS2D(JPOSEMIS2D)   ! 2D emission fluxes for composition
 TYPE(FPDSPHY) :: EMIS2DAUX(JPOSEMIS2DAUX) ! 2D emission auxiliary fields for composition
+TYPE(FPDSPHY) :: VITHE                !vertically-integrated thermal energy
+TYPE(FPDSPHY) :: VIPIE                !vert.-int. potential+internal energy
+TYPE(FPDSPHY) :: VIPILE               !vert.-int. potential+internal+latent energy
+TYPE(FPDSPHY) :: VIKE                 !vert.-int. kinetic energy   
+TYPE(FPDSPHY) :: VITOE                !vert.-int. total energy   
+TYPE(FPDSPHY) :: VIWEN                !vert.-int. water enthalpy   
+TYPE(FPDSPHY) :: TIVIEM   ! time-int. vert.-int. eastward mass flux
+TYPE(FPDSPHY) :: TIVINM   ! time-int. vert.-int. northward mass flux
+TYPE(FPDSPHY) :: TIVIEWV  ! time-int. vert.-int. eastward water vapour flux
+TYPE(FPDSPHY) :: TIVINWV  ! time-int. vert.-int. northward water vapour flux
+TYPE(FPDSPHY) :: TIVIELW  ! time-int. vert.-int. eastward cloud liquid water flux
+TYPE(FPDSPHY) :: TIVINLW  ! time-int. vert.-int. northward cloud liquid water flux
+TYPE(FPDSPHY) :: TIVIEIW  ! time-int. vert.-int. eastward cloud ice water flux
+TYPE(FPDSPHY) :: TIVINIW  ! time-int. vert.-int. northward cloud ice water flux
+TYPE(FPDSPHY) :: TIVIER   ! time-int. vert.-int. eastward rain flux
+TYPE(FPDSPHY) :: TIVINR   ! time-int. vert.-int. northward rain flux
+TYPE(FPDSPHY) :: TIVIES   ! time-int. vert.-int. eastward snow flux
+TYPE(FPDSPHY) :: TIVINS   ! time-int. vert.-int. northward snow flux
+TYPE(FPDSPHY) :: TIVIEOZ  ! time-int. vert.-int. eastward ozone flux
+TYPE(FPDSPHY) :: TIVINOZ  ! time-int. vert.-int. northward ozone flux
+TYPE(FPDSPHY) :: TIVISOZ  ! time-int. vert.-int. net source of ozone
+TYPE(FPDSPHY) :: TIVIEEN  ! time-int. vert.-int. eastward enthalpy flux
+TYPE(FPDSPHY) :: TIVINEN  ! time-int. vert.-int. northward enthalpy flux
+TYPE(FPDSPHY) :: TIVIEG   ! time-int. vert.-int. eastward geopotential flux
+TYPE(FPDSPHY) :: TIVING   ! time-int. vert.-int. northward geopotential flux
+TYPE(FPDSPHY) :: TIVIEKE  ! time-int. vert.-int. eastward kinetic energy flux
+TYPE(FPDSPHY) :: TIVINKE  ! time-int. vert.-int. northward kinetic energy flux
+TYPE(FPDSPHY) :: TIVIETE  ! time-int. vert.-int. eastward total energy flux
+TYPE(FPDSPHY) :: TIVINTE  ! time-int. vert.-int. northward total energy flux
+TYPE(FPDSPHY) :: TIDVIM   ! time-int. div. of vert.-int. mass flux
+TYPE(FPDSPHY) :: TIDVIWV  ! time-int. div. of vert.-int. water vapour flux
+TYPE(FPDSPHY) :: TIDVILW  ! time-int. div. of vert.-int. cloud liquid water flux
+TYPE(FPDSPHY) :: TIDVIIW  ! time-int. div. of vert.-int. cloud ice water flux
+TYPE(FPDSPHY) :: TIDVIR   ! time-int. div. of vert.-int. rain flux
+TYPE(FPDSPHY) :: TIDVIS   ! time-int. div. of vert.-int. snow flux
+TYPE(FPDSPHY) :: TIDVIOZ  ! time-int. div. of vert.-int. ozone flux
+TYPE(FPDSPHY) :: TIDVIEN  ! time-int. div. of vert.-int. enthalpy flux
+TYPE(FPDSPHY) :: TIDVIG   ! time-int. div. of vert.-int. geopotential flux
+TYPE(FPDSPHY) :: TIDVIKE  ! time-int. div. of vert.-int. kinetic energy flux
+TYPE(FPDSPHY) :: TIDVITE  ! time-int. div. of vert.-int. total energy flux
+TYPE(FPDSPHY) :: TIDVIWEN ! time-int. div. of vert.-int. water enthalpy flux
+TYPE(FPDSPHY) :: TIDVIWG  ! time-int. div. of vert.-int. water geopotential flux
 
 TYPE(FPDSPHY) :: SO2DD                ! SO2 dry deposition velocity       (ECMWF)
 TYPE(FPDSPHY) :: VIWVE                ! Vertical integral of eastward water vapour flux (ECMWF)
@@ -582,6 +630,8 @@ TYPE(FPDSPHY) :: DMSO                 ! Oceanic DMS (dimethylsulfide)     (ECMWF
 TYPE(FPDSPHY) :: AERDEP               ! Dust emission potential           (ECMWF)
 TYPE(FPDSPHY) :: AERLTS               ! Lifting threshold speed           (ECMWF)
 TYPE(FPDSPHY) :: AERSCC               ! Soil clay content                 (ECMWF)
+TYPE(FPDSPHY) :: AERHDD               ! HDD Climatology                   (ECMWF)
+TYPE(FPDSPHY) :: WORLDREGION          ! world region   
 TYPE(FPDSPHY) :: DSF                  ! Dust Source Function              (ECMWF)
 TYPE(FPDSPHY) :: DSZ                  ! Dust Size distribution modulation (ECMWF)
 TYPE(FPDSPHY) :: UCUR                 ! Ocean current U component         (ECMWF)
@@ -697,6 +747,11 @@ TYPE(FPDSPHY) :: CETP    ! Evapotranspiration flux
 TYPE(FPDSPHY) :: CTP     ! Transpiration flux
 TYPE(FPDSPHY) :: CDUTP   ! Duration of total precipitations
 TYPE(FPDSPHY) :: CFLASH  ! Lightning density (cumulative)
+TYPE(FPDSPHY) :: CWLS    ! Wet snow load
+TYPE(FPDSPHY) :: CWLI    ! Freezing rain load
+TYPE(FPDSPHY) :: CWDS    ! Wet snow and ice diameter
+TYPE(FPDSPHY) :: CWPS    ! Wet snow precipitation
+TYPE(FPDSPHY) :: CWPI    ! Freezing rain precipitation
 
 ! Individual surface instantaneous fluxes/diagnostics (XFU) ========================:
 
@@ -742,6 +797,8 @@ TYPE(FPDSPHY) :: XCAPE   ! CAPE out of the model
 TYPE(FPDSPHY) :: XCTOP   ! Pressure of top of deep convection
 TYPE(FPDSPHY) :: XMOCO   ! MOCON out of the model
 TYPE(FPDSPHY) :: XCLPH   ! Height (in meters) of the PBL out of the model
+TYPE(FPDSPHY) :: XCLPHMF ! Height (in meters of the PBL from buoyancy flux 
+TYPE(FPDSPHY) :: XVMAXTH ! Maximal velocity of the PBL thermals 
 TYPE(FPDSPHY) :: XVEIN   ! Ventilation index in PBL
 TYPE(FPDSPHY) :: XGUST   ! Gusts out of the model
 TYPE(FPDSPHY) :: XUGST   ! U-momentum of gusts out of the model
@@ -769,6 +826,7 @@ TYPE(FPDSPHY) :: XPTYPE  ! Frequent Precipitation Type
 TYPE(FPDSPHY) :: XPTYPESEV ! Severe Precipitation Type
 TYPE(FPDSPHY) :: XPTYPE2 ! Frequent Precipitation Type
 TYPE(FPDSPHY) :: XPTYPESEV2! Severe Precipitation Type
+TYPE(FPDSPHY) :: XSNWDE  ! Diagnostic of Snow Depth
 
 ! PREP field descriptors
 TYPE(FPDSPHY) :: SFXPRE (JPOSSFX) 

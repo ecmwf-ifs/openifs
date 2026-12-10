@@ -42,6 +42,11 @@ IFS_TEST_BITIDENTICAL=init $OIFS_TEST/openifs-test.sh -t
 
 Note that only -t  is used, so the above assumes that OpenIFS has already been built.
 
+For OpenIFS 50r1 host CI, Atlas tessellation requires Qhull (`libqhull-dev`
+on Debian or Ubuntu). The T21 surface test needs `cdo` for bit-comparison
+norms. It uses `cdo` from `PATH` when available and otherwise tries
+`module load cdo`. The GitHub host CI workflow installs both packages.
+
 When each test that supports bit identical testing runs, the above will filter out all the norms from the NODE file and write the data to a `SAVED_NORMS` file. These `SAVED_NORMS` represent the KGO to which other tests can be compared.
 
 Once changes have been made to the source code, you can recompile and check that the new norms are identical to the previous ones in `SAVED_NORMS`, by setting `IFS_TEST_BITIDENTICAL=check`:

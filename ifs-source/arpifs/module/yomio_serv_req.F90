@@ -21,7 +21,7 @@ MODULE YOMIO_SERV_REQ
 !     Modifications :
 !     P. Marguinaud : 10-10-2013 : Make it work
 
-USE PARKIND1, ONLY : JPIM, JPRB
+USE PARKIND1, ONLY : JPIM, JPRB, JPRD
 
 USE YOMIO_SERV_HDR, ONLY : IO_SERV_HDRG
 USE IOFLDDESC_MOD,  ONLY : IOFLDDESC
@@ -51,8 +51,8 @@ TYPE IO_SERV_REQ
   INTEGER (KIND=JPIM) :: NSIZED = 0_JPIM                       ! Number of 8-byte words received (including header data)
   LOGICAL             :: LHDROK = .FALSE.                      ! Field header set 
   LOGICAL             :: LLDONE = .FALSE.                      ! Request has completed
-  REAL (KIND=JPRB)    :: ZTIME1 = 0._JPRB                      ! Time at which the request was created
-  REAL (KIND=JPRB)    :: ZTIME2 = 0._JPRB                      ! Time at which the request has completed
+  REAL (KIND=JPRD)    :: ZTIME1 = 0._JPRD                      ! Time at which the request was created
+  REAL (KIND=JPRD)    :: ZTIME2 = 0._JPRD                      ! Time at which the request has completed
   INTEGER (KIND=JPIM) :: IREQ_CREAT = 0_JPIM                   ! Rank of the request (creation order)
   INTEGER (KIND=JPIM) :: IREQ_COMPL = 0_JPIM                   ! Rank of the request (completion order)
 END TYPE IO_SERV_REQ

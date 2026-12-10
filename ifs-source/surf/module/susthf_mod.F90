@@ -1,30 +1,10 @@
-
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**   *SUSTHF* IS THE SET-UP ROUTINE FOR COMMON BLOCK *YOS_CST*
-!              This contains the fundamental model constants
-
-!     INTERFACE.
-!     ----------
-!     CALL *SUSTHF* FROM *SUSURF*
-
-!     METHOD.
-!     -------
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     ----------
-
-!     Original    P. Viterbo      May 2005
-!        Based on the IFS suphec
+! nor does it submit to any jurisdiction
 
 MODULE SUSTHF_MOD
 CONTAINS

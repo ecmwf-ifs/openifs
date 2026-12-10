@@ -1,40 +1,10 @@
-
-! (C) Copyright 2001- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!**   *SURF_INQ*  Extract information from the surface package
-
-!     Purpose.
-!     --------
-!     Interface routine for extracting information from the surf pack.
-
-!**   Interface.
-!     ----------
-!     CALL SURF_INQ(...)
-!     Explicit arguments : All arguments are optional.
-!     --------------------
-
-!     Method.
-!     -------
-
-!     Externals: none
-
-!     Author.
-!     -------
-!        JF Estrade *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 03-10-01
-!        M.Hamrud      01-Oct-2003 CY28 Cleaning
-!        G.Balsamo     01-Sep-2006 Add soil type related information
-!I. Sandu    24-02-2014  Lambda skin values by vegetation type instead of tile
-!        R. El Khatib 09-Sep-2016 PRVRSMIN
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SURF_INQ(YDSURF,&
                   & KNVTYPES,KNSOTY,PRRCSOIL,PRWSAT,PRWCAP,PRWPWP,PRQWEVAP,PRQWSBCR,&
@@ -42,6 +12,7 @@ SUBROUTINE SURF_INQ(YDSURF,&
                   & PRTFREEZSICE,PRTMELTSICE,PRCIMIN,PRALFMINSN,&
                   & PRALFMAXSN,PRHOMINSN,PRHOMAXSN,PRHOMINSND,PRHOMAXSN_NEW,PRDAT,&
                   & PRDAW,PRRCSICE,PRALBSEAD,PREPALB,PRVCOV,PRVLAI,PRVRSMIN,&
+                  & PRDAT_4,PRDAW_4,&
                   & PRVROOTSA,PRVLAMSK,PRVLAMSKS,PRVTRSR,PRNU,PRNUM,PRNUH,PRNUQ,PRCHAR,PREPUST,&
                   & PRDSCALE_KPP,PRVC_KPP,PRVD_KPP,PRVE_KPP,PRVDEL_KPP,LDVL_NEW_KPP,&
                   & LD_LESNML, RLEVSNMIN, RLEVSNMAX,&
@@ -117,6 +88,8 @@ REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRHOMINSND
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRHOMAXSN_NEW
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAT(:)
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAW(:)
+REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAT_4(:)
+REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAW_4(:)
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRALBSEAD
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PREPALB
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRVCOV(0:)
@@ -244,6 +217,22 @@ IF(PRESENT(PRDAW)) THEN
     DO JK=1,YDIM%NCSS
       PRDAW(JK)=YSOIL%RDAW(JK)
     ENDDO
+  ENDIF
+ENDIF
+
+IF(PRESENT(PRDAW_4)) THEN
+  IF(UBOUND(PRDAW_4,1) < 4) THEN
+    CALL ABORT_SURF('SURF_INQ: PRDAW_4 TOO SMALL')
+  ELSE
+      PRDAW_4(1:4)=(/0.07,0.21,0.72,1.89/)
+  ENDIF
+ENDIF
+
+IF(PRESENT(PRDAT_4)) THEN
+  IF(UBOUND(PRDAT_4,1) < 4) THEN
+    CALL ABORT_SURF('SURF_INQ: PRDAT_4 TOO SMALL')
+  ELSE
+      PRDAT_4(1:4)=(/0.07,0.21,0.72,1.89/)
   ENDIF
 ENDIF
 
