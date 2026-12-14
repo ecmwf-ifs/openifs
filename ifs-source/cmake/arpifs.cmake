@@ -193,6 +193,18 @@ ecbuild_add_library(
     ${LAPACK_LIBRARIES}
 )
 
+# Test to avoid the ARM64 vector expf SIGFPE in single-precision SUSRTAB.
+# tested in OpenIFS
+if( PREC STREQUAL "SP"
+    AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
+    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$"
+    AND CMAKE_Fortran_COMPILER_ID STREQUAL "GNU"
+    AND CMAKE_Fortran_COMPILER_VERSION VERSION_GREATER_EQUAL "14"
+    AND CMAKE_Fortran_COMPILER_VERSION VERSION_LESS "15" )
+  set_property(SOURCE arpifs/phys_radi/susrtab.F90
+    APPEND PROPERTY COMPILE_OPTIONS -fno-tree-loop-vectorize)
+endif()
+
 if( HAVE_MGRIDS )
   target_link_libraries( ${arpifs.${PREC}_lib} PUBLIC dwarf_mpdata.${PREC} dwarf_sladv.${PREC} )
 endif()
