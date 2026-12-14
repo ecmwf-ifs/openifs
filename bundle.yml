@@ -33,7 +33,7 @@ projects :
 
     - ecbuild :
         git     : https://github.com/ecmwf/ecbuild
-        version : 3.12.0
+        version : 3.14.2
         bundle  : false
 
     - eccodes :
@@ -125,12 +125,15 @@ projects :
 
     - fiat :
         git     : ${GITHUB}/ecmwf-ifs/fiat
-        version : 1.5.2
+        version : 1.6.0
 
     - ectrans :
         git     : ${GITHUB}/ecmwf-ifs/ectrans
-        version : 1.6.1
-        cmake   : ECTRANS_ENABLE_ETRANS=ON # IFS needs etrans headers
+        version : 2.2.0
+        cmake   : >
+            ECTRANS_ENABLE_ETRANS=ON
+            ECTRANS_ENABLE_FFT992=ON
+            ECTRANS_ENABLE_FFTW=OFF        
 
     - field_api :
         git     : ${GITHUB}/ecmwf-ifs/field_api
