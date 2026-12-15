@@ -108,4 +108,4 @@ test_stack_kib : 65536
 
 # Extra flags forwarded to openifs-test.sh -cbt inside the container.
 ## gcc 14, single precision fails for a strange problem in susrtab.F90
-openifs_test_extra_flags : "-j 1 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
+openifs_test_extra_flags : "-j 4 --ninja --without-double-precision --cmake=BUILD_ifsbench=OFF"

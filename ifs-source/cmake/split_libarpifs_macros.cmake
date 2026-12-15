@@ -32,6 +32,8 @@ macro(split_libarpifs_configure_sources)
     arpifs/adiab/lapinea.F90
     arpifs/adiab/lapineb.F90
     arpifs/adiab/lavabo.F90
+    arpifs/phys_ec/callpar.F90
+    arpifs/setup/su0yomb.F90
   )
 
   # Remove memory-hungry files from the arpifs.${PREC} source list:
@@ -50,7 +52,7 @@ macro(split_libarpifs_configure_pools)
   get_property(_job_pools GLOBAL PROPERTY JOB_POOLS)
   if(NOT _job_pools MATCHES "(^|;)arpifs_largest_mem_pool=")
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS arpifs_largest_mem_pool=1)
-    set_property(GLOBAL APPEND PROPERTY JOB_POOLS arpifs_large_mem_pool=2)
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS arpifs_large_mem_pool=1)
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS arpifs_core_pool=20)
   endif()
   if(arpifs_${PREC}_largest_mem)

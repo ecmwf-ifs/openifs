@@ -59,6 +59,12 @@ RUN groupadd --gid 1000 openifs && \
     mkdir -p /home/openifs/${OPENIFS_DIR} && \
     chown -R openifs:openifs /home/openifs
 
+# Separate layer so adding ninja-build does not invalidate the cached OpenMPI build layer above.
+RUN apt-get update && \
+    apt-get install -y ninja-build && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
 USER openifs
 
 # Copy the OpenIFS source tree (cloned by ci-oifs-docker.py into the build context)
