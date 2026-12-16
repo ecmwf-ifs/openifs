@@ -56,10 +56,14 @@ jobs:
     - name: Derive cycle from bundle.yml
       run: |
         set -eu
-        version=$(awk '/^name[[:space:]]*:[[:space:]]*ifs-bundle/{found=1} found && /^version[[:space:]]*:/{print $NF; exit}' bundle.yml)
-        IFS=. read -r MAJ MIN PAT <<< "$version"
+        version=$(awk '/^name[[:space:]]*:[[:space:]]*ifs-bundle/{found=1} found && /^version[[:space:]]*:/{sub(/#.*/, ""); sub(/^version[[:space:]]*:[[:space:]]*/, ""); gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, ""); print; exit}' bundle.yml)
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)*$ ]]; then
+          echo "ERROR: could not parse bundle version from bundle.yml (got: '${version}')" >&2
+          exit 1
+        fi
+        IFS=. read -r MAJ MIN PAT _ <<< "$version"
         OIFS_VERSION="${MAJ}r${MIN}"
-        CYCLE_BRANCH="openifs-lts/CY${MAJ}R${MIN}.${PAT}"
+        CYCLE_BRANCH="openifs-lts/CY${MAJ}R${MIN}${PAT:+.${PAT}}"
         # Fall back to main when the cycle LTS branch has not been cut yet
         # (e.g. a new cycle has landed on main but its openifs-lts/CY* branch
         # does not yet exist on the remote).
