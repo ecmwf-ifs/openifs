@@ -1,11 +1,24 @@
-
-! (C) Copyright 1997- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE COTWORESTRESS_MOD
+CONTAINS
+SUBROUTINE COTWORESTRESS(KIDIA,KFDIA,KLON,KVTYPE,KTILE,KCO2TYP,PFRTI,&
+     & PTM1, PQM1,PCM1, PAPHM1,&
+     & PTSKM1M, PTSOIL,&
+     & PEVAP, PLAI,  &
+     & PSRFD ,PRAQ, PMU0, &
+     & PF2, PQS,  &
+     & PSSDP2, &
+     & YDCST, YDAGS, YDAGF, YDVEG, YDFLAKE,  &
+     & PAN, PAG,PRD, &
+     & PWET,PDSP,PDMAXT)
+
   !**   *COTWORESTRESS* - CALCULATES NET ASSIMILATION OF CO2 AND CANOPY CONDUCTANCE  
 
   !     A. Boone       * Meteo-France *     27/10/97 
@@ -78,87 +91,6 @@
 
   !     ------------------------------------------------------------------------
 
-MODULE COTWORESTRESS_MOD
-CONTAINS
-SUBROUTINE COTWORESTRESS(KIDIA,KFDIA,KLON,KVTYPE,KCO2TYP,PFRTI,&
-     & PTM1, PQM1,PCM1, PAPHM1,&
-     & PTSKM1M, PTSOIL,&
-     & PEVAP, PLAI,  &
-     & PSRFD ,PRAQ, PMU0, &
-     & PF2, PQS,  &
-     & YDCST, YDAGS, YDAGF, YDVEG, YDFLAKE,  &
-     & PAN, PAG,PRD, &
-     & PWET,PDSP,PDMAXT)
-
-  !**   *COTWORESTRESS* - CALCULATES NET ASSIMILATION OF CO2 AND CANOPY CONDUCTANCE  
-
-  !     A. Boone       * Meteo-France *     27/10/97 
-  !     (following Belair)
-  !     MODIFIED BY
-  !     V. Masson and V. Rivailland            12/03 
-  !     modification of ISBA routines order
-  !     M.H. Voogt (KNMI) "C-Tessel"  09/2005 
-  !     S. Lafont (ECMWF) C-TESSEL 18/05
-  !     G. Balsamo (ECMWF) 24/3/2014 cleaning and LDLAND protection
-  !     A. Agusti-Panareda Nov 2020  couple atm CO2 tracer (new input) with photosynthesis 
-  !     V.Bastrikov,F.Maignan,P.Peylin,A.Agusti-Panareda/S.Boussetta Feb 2021 Add Farquhar photosynthesis model
-   
-  !     PURPOSE
-  !     -------
-  !     Calculates net assimilation of CO2 and leaf/canopy conductance.
-
-  !     INTERFACE
-  !     ---------
-  !     COTWORESTRESS IS CALLED BY *VSURF_MOD* 
-
-  !     PARAMETER     DESCRIPTION                                   UNITS
-  !     ---------     -----------                                   -----
-  !     INPUT PARAMETERS (INTEGER):
-
-  !     *KVTYPE*       VEGETATION TYPE CORRESPONDING TO TILE 
-
-  !     INPUT PARAMETERS (REAL)
-  !     *PFRTI*      TILE FRACTIONS                                   (0-1)
-  !            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-  !            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-  !            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-  !            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-  !     *PTM1*         TEMPERATURE AT T-1                            K
-  !     *PQM1*         SPECIFIC HUMIDITY AT T-1                      KG/KG 
-  !     *PCM1*         ATMOSPHERIC CO2 AT T-1                      KG/KG 
-  !     *PAPHM1*       PRESSURE AT T-1				   PA
-  !     *PTSKM1M*      SURFACE TEMPERATURE                           K
-  !     *PTSOIL*       SOIL TEMPERATURE LEVEL 3 (28 - 100cm)         K
-  !     *PEVAP*        PRELIMINARY MOISTURE FLUX                     KG/M2/S
-  !     *PLAI*         LEAF AREA INDEX                               M2/M2
-  !     *PSRFD*        DOWNWARD SHORT WAVE RADIATION FLUX AT SURFACE W/M2
-  !     *PRAQ*         PRELIMINARY AERODYNAMIC RESISTANCE            S/M
-  !     *PMU0*        LOCAL COSINE OF INSTANTANEOUS MEAN SOLAR ZENITH ANGLE
-  !     *PF2*	     SOIL MOISTURE STRESS FUNCTION 	           -
-  !     *PQS*          SATURATION Q AT SURFACE			   KG/KG
-
-  !     OUTPUT PARAMETERS (REAL):
-
-  !     *PAN*          NET CO2 ASSIMILATION OVER CANOPY          KG_CO2/M2/S
-  !                    positive downwards, to be changed for diagnostic output
-  !     *PAG*          GROSS CO2 ASSIMILATION OVER CANOPY        KG_CO2/M2/S
-  !                    positive downwards, to be changed for diagnostic output
-  !     *PRD*          DARK RESPIRATION                          KG_CO2/M2/S
-  !                    positive upwards
-  !     *PWET*         "BULK" STOMATAL RESISTANCE = canopy resistance  S/M  
-  !     *PDSP*         specific humidity deficit for PDHVEGS
-  !     *PDMAXT*       maximum specific humidity deficit for PDHVEGS
-
-  !     METHOD
-  !     ------
-  !     Calvet et al. 1998 Forr. Agri. Met. [from model of Jacobs(1994)]
-
-  !     REFERENCE
-  !     ---------
-  !     Calvet et al. 1998 Forr. Agri. Met. 
-
-  !     ------------------------------------------------------------------------
-
   USE PARKIND1   ,ONLY : JPIM, JPRB
   USE YOMHOOK    ,ONLY : LHOOK, DR_HOOK, JPHOOK
   USE YOS_CST	 ,ONLY : TCST
@@ -170,12 +102,14 @@ SUBROUTINE COTWORESTRESS(KIDIA,KFDIA,KLON,KVTYPE,KCO2TYP,PFRTI,&
   USE COTWO_MOD
   USE FARQUHAR_MOD
   USE ABORT_SURF_MOD
+  USE YOMSURF_SSDP_MOD
 
   IMPLICIT NONE
   INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
   INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
   INTEGER(KIND=JPIM),INTENT(IN)    :: KLON
   INTEGER(KIND=JPIM),INTENT(IN)    :: KVTYPE(:)
+  INTEGER(KIND=JPIM),INTENT(IN)    :: KTILE
   INTEGER(KIND=JPIM),INTENT(IN)    :: KCO2TYP(:)
   REAL(KIND=JPRB)   ,INTENT(IN)    :: PFRTI(:,:) 
   REAL(KIND=JPRB)   ,INTENT(IN)    :: PTM1(:)
@@ -191,6 +125,7 @@ SUBROUTINE COTWORESTRESS(KIDIA,KFDIA,KLON,KVTYPE,KCO2TYP,PFRTI,&
   REAL(KIND=JPRB)   ,INTENT(IN)    :: PMU0(:)
   REAL(KIND=JPRB)   ,INTENT(IN)    :: PF2(:)
   REAL(KIND=JPRB)   ,INTENT(IN)    :: PQS(:)
+  REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP2(:,:)
   TYPE(TCST)        ,INTENT(IN)    :: YDCST
   TYPE(TAGS)        ,INTENT(IN)    :: YDAGS
   TYPE(TAGF)        ,INTENT(IN)    :: YDAGF
@@ -208,12 +143,14 @@ SUBROUTINE COTWORESTRESS(KIDIA,KFDIA,KLON,KVTYPE,KCO2TYP,PFRTI,&
 
   INTEGER(KIND=JPIM) :: JL,JINT   ! index for loops
 
-  REAL(KIND=JPRB)    :: ZTSK(KLON), ZIA(KLON), ZGAMMT(KLON), ZRHO(KLON), ZQSURF(KLON), &
+  REAL(KIND=JPRB)    :: ZTSK(KLON), PAVGPAR(KLON), ZGAMMT(KLON), ZRHO(KLON), ZQSURF(KLON), &
        & ZDSP(KLON), ZCO2(KLON), ZMU0(KLON), ZAMMAX(KLON), ZGMEST(KLON), &
        & ZTAN(KLON), ZTAG(KLON), ZTRD(KLON), ZTGS(KLON), ZXIA(KLON), &
        & ZAN0(KLON), ZAG0(KLON), ZRD0(KLON), ZGS0(KLON), ZXTGS(KLON), &
-       & ZDMAXSTAR(KLON), ZFZEROT(KLON), ZDMAXT(KLON), ZFZEROSTAR(KLON), &
-       & ZFZERON(KLON), ZGMESTN(KLON),ZRVGC(KLON),ZRVEPSO(KLON),Z1(KLON)  
+       & ZDMAXSTAR(KLON), ZFZEROT(KLON), ZDMAXT(KLON), ZFZEROSTAR(KLON), ZVF2I(KLON), &
+       & ZFZERON(KLON), ZGMESTN(KLON),ZRVGC(KLON),ZRVEPSO(KLON),Z1(KLON), ZVAH, ZVBH, &
+       & ZVAMMAX, ZVGAMM, ZVQDAMMAX, ZVQDGAMM, ZVQDGMES, ZVT1AMMAX, ZVT2AMMAX, ZVT1GMES, &
+       & ZVT2GMES  
   LOGICAL            :: LDLAND(KLON)
 
 ! VEGETATION TYPES ARE:
@@ -249,7 +186,7 @@ SUBROUTINE COTWORESTRESS(KIDIA,KFDIA,KLON,KVTYPE,KCO2TYP,PFRTI,&
 ! (20) ! Water and Land Mixtures		=>! 4  C3 GRASS
 
   !  ZTSK    = surface/skin temperature (degrees C) 
-  !  ZIA     = absorbed PAR at the top of the canopy (W m-2) 
+  !  PAVGPAR     = absorbed PAR at the top of the canopy (W m-2) 
   !  ZGAMMT  = CO2 compensation point at T=Tskin (kgCO2 kgAir-1)
   !  ZRHO    = air density (kg m-3)
   !  ZQSURF  = specific humidity near the surface
@@ -284,18 +221,29 @@ SUBROUTINE COTWORESTRESS(KIDIA,KFDIA,KLON,KVTYPE,KCO2TYP,PFRTI,&
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 IF (LHOOK) CALL DR_HOOK('COTWORESTRESS_MOD:COTWORESTRESS',0,ZHOOK_HANDLE)
 
-
 ASSOCIATE(LVSTRESS=>YDAGS%LVSTRESS, RABC=>YDAGS%RABC, RASW=>YDAGS%RASW, &
  & RAW=>YDAGS%RAW, RBW=>YDAGS%RBW, RCO2=>YDAGS%RCO2, &
  & RCONDCTMIN=>YDAGS%RCONDCTMIN, RDMAXN=>YDAGS%RDMAXN, RDMAXX=>YDAGS%RDMAXX, &
  & RPARCF=>YDAGS%RPARCF, RPOI=>YDAGS%RPOI, RRACCF=>YDAGS%RRACCF, &
- & RVAH=>YDAGS%RVAH, RVAMMAX=>YDAGS%RVAMMAX, RVBH=>YDAGS%RVBH, &
- & RVDMAX=>YDAGS%RVDMAX, RVEPSO=>YDAGS%RVEPSO, RVF2I=>YDAGS%RVF2I, &
- & RVFZEROST=>YDAGS%RVFZEROST, RVGAMM=>YDAGS%RVGAMM, RVGC=>YDAGS%RVGC, &
- & RVGMES=>YDAGS%RVGMES, RVQDAMMAX=>YDAGS%RVQDAMMAX, RVQDGAMM=>YDAGS%RVQDGAMM, &
- & RVQDGMES=>YDAGS%RVQDGMES, RVT1AMMAX=>YDAGS%RVT1AMMAX, &
- & RVT1GMES=>YDAGS%RVT1GMES, RVT2AMMAX=>YDAGS%RVT2AMMAX, &
- & RVT2GMES=>YDAGS%RVT2GMES, &
+ & RVAHL2D=>PSSDP2(:,SSDP2D_ID%NRVAHL2D), RVBHL2D=>PSSDP2(:,SSDP2D_ID%NRVBHL2D),& 
+ & RVAMMAXL2D=>PSSDP2(:,SSDP2D_ID%NRVAMMAXL2D), RVAMMAXH2D=>PSSDP2(:,SSDP2D_ID%NRVAMMAXH2D),&
+ & RVDMAXL2D=>PSSDP2(:,SSDP2D_ID%NRVDMAXL2D), RVDMAXH2D=>PSSDP2(:,SSDP2D_ID%NRVDMAXH2D),&
+ & RVEPSOL2D=>PSSDP2(:,SSDP2D_ID%NRVEPSOL2D), RVEPSOH2D=>PSSDP2(:,SSDP2D_ID%NRVEPSOH2D),&
+ & RVF2IL2D=>PSSDP2(:,SSDP2D_ID%NRVF2IL2D), RVF2IH2D=>PSSDP2(:,SSDP2D_ID%NRVF2IH2D), &
+ & RVFZEROSTL2D=>PSSDP2(:,SSDP2D_ID%NRVFZEROSTL2D), RVFZEROSTH2D=>PSSDP2(:,SSDP2D_ID%NRVFZEROSTH2D), &
+ & RVGAMML2D=>PSSDP2(:,SSDP2D_ID%NRVGAMML2D), RVGAMMH2D=>PSSDP2(:,SSDP2D_ID%NRVGAMMH2D), & 
+ & RVGCL2D=>PSSDP2(:,SSDP2D_ID%NRVGCL2D), RVGCH2D=>PSSDP2(:,SSDP2D_ID%NRVGCH2D), & 
+ & RVQDAMMAXL2D=>PSSDP2(:,SSDP2D_ID%NRVQDAMMAXL2D), RVQDAMMAXH2D=>PSSDP2(:,SSDP2D_ID%NRVQDAMMAXH2D), &
+ & RVQDGAMML2D=>PSSDP2(:,SSDP2D_ID%NRVQDGAMML2D), RVQDGAMMH2D=>PSSDP2(:,SSDP2D_ID%NRVQDGAMMH2D), &
+ & RVGMESL2D=>PSSDP2(:,SSDP2D_ID%NRVGMESL2D), RVGMESH2D=>PSSDP2(:,SSDP2D_ID%NRVGMESH2D), &
+ & RVQDGMESL2D=>PSSDP2(:,SSDP2D_ID%NRVQDGMESL2D), RVQDGMESH2D=>PSSDP2(:,SSDP2D_ID%NRVQDGMESH2D), &
+ & RVT1AMMAXL2D=>PSSDP2(:,SSDP2D_ID%NRVT1AMMAXL2D), RVT1AMMAXH2D=>PSSDP2(:,SSDP2D_ID%NRVT1AMMAXH2D), &
+ & RVT1GMESL2D=>PSSDP2(:,SSDP2D_ID%NRVT1GMESL2D), RVT1GMESH2D=>PSSDP2(:,SSDP2D_ID%NRVT1GMESH2D), &
+ & RVT2AMMAXL2D=>PSSDP2(:,SSDP2D_ID%NRVT2AMMAXL2D), RVT2AMMAXH2D=>PSSDP2(:,SSDP2D_ID%NRVT2AMMAXH2D), &
+ & RVT2GMESL2D=>PSSDP2(:,SSDP2D_ID%NRVT2GMESL2D), RVT2GMESH2D=>PSSDP2(:,SSDP2D_ID%NRVT2GMESH2D), &
+ & RMAXFZERO=>YDAGS%RMAXFZERO, &
+ & RSHP1AMMAX=>YDAGS%RSHP1AMMAX, RSHP2AMMAX=>YDAGS%RSHP2AMMAX, &
+ & RSHP1GMES=>YDAGS%RSHP1GMES, RSHP2GMES=>YDAGS%RSHP2GMES, &
  & RD=>YDCST%RD, RETV=>YDCST%RETV, RTT=>YDCST%RTT, &
  & LEFLAKE=>YDFLAKE%LEFLAKE,LEAIRCO2COUP=>YDVEG%LEAIRCO2COUP,&
  & LEFARQUHAR=>YDVEG%LEFARQUHAR)
@@ -309,7 +257,7 @@ ELSE
     LDLAND(JL)=((PFRTI(JL,1)+PFRTI(JL,2))<=0.5_JPRB)
   ENDDO
 ENDIF
-ZIA(:)=0.0_JPRB  ! To secure unconditioned use in CCETR
+PAVGPAR(:)=0.0_JPRB  ! To secure unconditioned use in CCETR
 
 ! initialization of local variables
   DO JL=KIDIA,KFDIA
@@ -346,52 +294,78 @@ ZIA(:)=0.0_JPRB  ! To secure unconditioned use in CCETR
      ZTSK(JL)=PTSKM1M(JL)-RTT  
      Z1(JL)=0.1_JPRB*(ZTSK(JL)-25._JPRB)
      ! Absorbed PAR
-     ZIA(JL)=PSRFD(JL)*RPARCF               
+     ! RPARCF = 0.48_JPRB
+     PAVGPAR(JL)=PSRFD(JL)*0.48_JPRB         
   !-------------------------------------
   ! moisture stress response (offensive/defensive strategy) for woody (trees) and 
   ! herbaceaus (grass,crops) vegetation: 
   ! Add soil moisture stress effect to leaf conductance:
-     IF (KVTYPE(JL)>= 0._JPRB) THEN
-       ZGMEST(JL)=RVGMES(KVTYPE(JL))
-       ZFZEROT(JL)=RVFZEROST(KVTYPE(JL))
-       ZDMAXT(JL)=RVDMAX(KVTYPE(JL))
-       ZRVGC(JL)=RVGC(KVTYPE(JL))   
-       ZRVEPSO(JL)=RVEPSO(KVTYPE(JL))
-     ELSE
-       ZGMEST(JL)=0._JPRB
-       ZFZEROT(JL)=0._JPRB
-       ZDMAXT(JL)=0._JPRB
-       ZRVGC(JL)=0._JPRB
-       ZRVEPSO(JL)=0._JPRB
+
+     IF (KTILE==4) THEN
+        ZDMAXT(JL) =RVDMAXL2D(JL)
+        ZRVEPSO(JL)=RVEPSOL2D(JL)
+        ZVF2I(JL)  = RVF2IL2D(JL) 
+        ZFZEROT(JL)= RVFZEROSTL2D(JL)
+        ZRVGC(JL)  = RVGCL2D(JL)    
+        ZGMEST(JL) = RVGMESL2D(JL)
+        ZVAMMAX    = RVAMMAXL2D(JL)
+        ZVGAMM     = RVGAMML2D(JL)
+        ZVQDAMMAX  = RVQDAMMAXL2D(JL)
+        ZVQDGAMM   = RVQDGAMML2D(JL)    
+        ZVQDGMES   = RVQDGMESL2D(JL)
+        ZVT1AMMAX  = RVT1AMMAXL2D(JL)
+        ZVT2AMMAX  = RVT2AMMAXL2D(JL)
+        ZVT1GMES   = RVT1GMESL2D(JL)
+        ZVT2GMES   = RVT2GMESL2D(JL)
+!       ZVAH  = RVAHL2D(JL)
+!       ZVBH  = RVBHL2D(JL) 
+     ELSE IF (KTILE==6 .OR. KTILE==7 ) THEN
+        ZDMAXT(JL) =RVDMAXH2D(JL)
+        ZRVEPSO(JL)=RVEPSOH2D(JL)
+        ZVF2I(JL)  = RVF2IH2D(JL)
+        ZFZEROT(JL)= RVFZEROSTH2D(JL)
+        ZRVGC(JL)  = RVGCH2D(JL)   
+        ZGMEST(JL) = RVGMESH2D(JL)         
+        ZVAMMAX    = RVAMMAXH2D(JL)
+        ZVGAMM     = RVGAMMH2D(JL)
+        ZVQDAMMAX  = RVQDAMMAXH2D(JL)
+        ZVQDGAMM   = RVQDGAMMH2D(JL)
+        ZVQDGMES   = RVQDGMESH2D(JL)
+        ZVT1AMMAX  = RVT1AMMAXH2D(JL)
+        ZVT2AMMAX  = RVT2AMMAXH2D(JL)
+        ZVT1GMES   = RVT1GMESH2D(JL)
+        ZVT2GMES   = RVT2GMESH2D(JL)         
+!       ZVAH  = 5.323_JPRB
+!       ZVBH  = -0.8929_JPRB
      ENDIF
      IF (KVTYPE(JL) == 1 .OR. KVTYPE(JL) == 2 .OR. KVTYPE(JL) == 7 .OR. KVTYPE(JL) == 9 .OR. &
        & KVTYPE(JL) == 10 .OR. KVTYPE(JL) == 11 .OR. KVTYPE(JL) == 13 .OR. KVTYPE(JL) == 16 .OR. &
        & KVTYPE(JL) == 17 .OR. KVTYPE(JL) == 20 .OR. KVTYPE(JL) == 0) THEN  !BATS classification matching
- 
-       ZDMAXSTAR(JL)=EXP((LOG(ZGMEST(JL)*1000._JPRB)-RVAH(KVTYPE(JL)))/RVBH(KVTYPE(JL)))/1000._JPRB
+
+       ZDMAXSTAR(JL)=EXP((LOG(ZGMEST(JL)*1000._JPRB)-RVAHL2D(JL))/RVBHL2D(JL))/1000._JPRB
     ! compensation point: temperature response
-       ZGAMMT(JL)=RVGAMM(KVTYPE(JL))*EXP(Z1(JL)*LOG(RVQDGAMM(KVTYPE(JL))))
+       ZGAMMT(JL)=ZVGAMM*EXP(Z1(JL)*LOG(ZVQDGAMM))
 
         ! defensive soil water stress response AND soil moist above critical value 
-       IF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= RVF2I(KVTYPE(JL)))) THEN
-           ZDMAXT(JL)=RDMAXN+(ZDMAXSTAR(JL)-RDMAXN)*(PF2(JL)-RVF2I(KVTYPE(JL)))/(1._JPRB-RVF2I(KVTYPE(JL)))
-           ZGMEST(JL)=EXP(RVAH(KVTYPE(JL))+RVBH(KVTYPE(JL))*LOG(ZDMAXT(JL)*1000._JPRB))/1000._JPRB
+       IF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= ZVF2I(JL))) THEN
+           ZDMAXT(JL)=RDMAXN+(ZDMAXSTAR(JL)-RDMAXN)*(PF2(JL)-ZVF2I(JL))/(1._JPRB-ZVF2I(JL))
+           ZGMEST(JL)=EXP(RVAHL2D(JL)+RVBHL2D(JL)*LOG(ZDMAXT(JL)*1000._JPRB))/1000._JPRB
 
            ! defensive soil water stress response AND soil moist below critical value 
-       ELSEIF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < RVF2I(KVTYPE(JL)))) THEN
+       ELSEIF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < ZVF2I(JL))) THEN
            ZDMAXT(JL)=RDMAXN
-           ZGMEST(JL)=(EXP(RVAH(KVTYPE(JL))+RVBH(KVTYPE(JL))*LOG(RDMAXN*1000._JPRB))/1000._JPRB)*&
-                & PF2(JL)/RVF2I(KVTYPE(JL))
+           ZGMEST(JL)=(EXP(RVAHL2D(JL)+RVBHL2D(JL)*LOG(RDMAXN*1000._JPRB))/1000._JPRB)*&
+                & PF2(JL)/ZVF2I(JL)
 
            ! offensive soil water stress response AND soil moist above critical value 
-       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= RVF2I(KVTYPE(JL)))) THEN
-           ZDMAXT(JL)=RDMAXX+(ZDMAXSTAR(JL)-RDMAXX)*(PF2(JL)-RVF2I(KVTYPE(JL)))/(1._JPRB-RVF2I(KVTYPE(JL)))
-           ZGMEST(JL)=EXP(RVAH(KVTYPE(JL))+RVBH(KVTYPE(JL))*LOG(ZDMAXT(JL)*1000._JPRB))/1000._JPRB
+       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= ZVF2I(JL))) THEN
+           ZDMAXT(JL)=RDMAXX+(ZDMAXSTAR(JL)-RDMAXX)*(PF2(JL)-ZVF2I(JL))/(1._JPRB-ZVF2I(JL))
+           ZGMEST(JL)=EXP(RVAHL2D(JL)+RVBHL2D(JL)*LOG(ZDMAXT(JL)*1000._JPRB))/1000._JPRB
 
            ! offensive soil water stress response AND soil moist below critical value
-       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < RVF2I(KVTYPE(JL)))) THEN
-           ZDMAXT(JL)=RDMAXX*PF2(JL)/RVF2I(KVTYPE(JL))
-           ZGMEST(JL)=EXP(RVAH(KVTYPE(JL))+RVBH(KVTYPE(JL))*LOG(RDMAXX*1000._JPRB))/1000._JPRB
+       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < ZVF2I(JL))) THEN
+           ZDMAXT(JL)=RDMAXX*PF2(JL)/ZVF2I(JL)
+           ZGMEST(JL)=EXP(RVAHL2D(JL)+RVBHL2D(JL)*LOG(RDMAXX*1000._JPRB))/1000._JPRB
        ENDIF
 
        ! Modification Seb
@@ -399,36 +373,36 @@ ZIA(:)=0.0_JPRB  ! To secure unconditioned use in CCETR
        IF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. ((ZDMAXT(JL) <= RDMAXN)) ) THEN
 
             ZDMAXT(JL) = RDMAXN
-            ZGMEST(JL) = (EXP(RVAH(KVTYPE(JL))+RVBH(KVTYPE(JL))*LOG(RDMAXN*1000._JPRB))/1000._JPRB)*PF2(JL)/RVF2I(KVTYPE(JL))
+            ZGMEST(JL) = (EXP(RVAHL2D(JL)+RVBHL2D(JL)*LOG(RDMAXN*1000._JPRB))/1000._JPRB)*PF2(JL)/ZVF2I(JL)
        ENDIF
      ELSEIF (KVTYPE(JL) == 3 .OR. KVTYPE(JL) == 4 .OR. KVTYPE(JL) == 5 .OR. KVTYPE(JL) == 6 .OR. &
            & KVTYPE(JL) == 18 .OR. KVTYPE(JL) == 19) THEN  !BATS classification matching
      ! compensation point: temperature response
-       ZGAMMT(JL)=RVGAMM(KVTYPE(JL))*EXP(Z1(JL)*LOG(RVQDGAMM(KVTYPE(JL))))
+        ZGAMMT(JL)=ZVGAMM*EXP(Z1(JL)*LOG(ZVQDGAMM))
         ZFZEROSTAR(JL)=(RAW-LOG(ZGMEST(JL)*1000._JPRB))/RBW
         ZFZERON(JL)=(RASW-LOG(ZGMEST(JL)*1000._JPRB))/RBW
         ZGMESTN(JL)=EXP(RASW-RBW*ZFZEROSTAR(JL))/1000._JPRB
 
         ! defensive soil water stress response AND soil moist above critical value 
-       IF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= RVF2I(KVTYPE(JL)))) THEN
-           ZFZEROT(JL)=ZFZERON(JL)+(ZFZEROSTAR(JL)-ZFZERON(JL))*(PF2(JL)-RVF2I(KVTYPE(JL)))/&
-                &(1._JPRB-RVF2I(KVTYPE(JL)))
+       IF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= ZVF2I(JL))) THEN
+           ZFZEROT(JL)=ZFZERON(JL)+(ZFZEROSTAR(JL)-ZFZERON(JL))*(PF2(JL)-ZVF2I(JL))/&
+                &(1._JPRB-ZVF2I(JL))
 !           ZGMEST(JL)=EXP(RASW-RBW*ZFZEROT(JL))
 
            ! defensive soil water stress response AND soil moist below critical value 
-       ELSEIF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < RVF2I(KVTYPE(JL)))) THEN
-           ZGMEST(JL)=MAX(1.0E-6_JPRB,ZGMEST(JL)*PF2(JL)/RVF2I(KVTYPE(JL)))
-           ZFZEROT(JL)=MIN(.95_JPRB,(RASW-LOG(ZGMEST(JL)*1000._JPRB))/RBW)
+       ELSEIF (LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < ZVF2I(JL))) THEN
+           ZGMEST(JL)=MAX(1.0E-6_JPRB,ZGMEST(JL)*PF2(JL)/ZVF2I(JL))
+           ZFZEROT(JL)=MIN(RMAXFZERO,(RASW-LOG(ZGMEST(JL)*1000._JPRB))/RBW)
 
            ! offensive soil water stress response AND soil moist above critical value 
-       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= RVF2I(KVTYPE(JL)))) THEN    
-           ZGMEST(JL)=ZGMESTN(JL)+(ZGMEST(JL)-ZGMESTN(JL))*(PF2(JL)-RVF2I(KVTYPE(JL)))/(1._JPRB-RVF2I(KVTYPE(JL)))
+       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) >= ZVF2I(JL))) THEN    
+           ZGMEST(JL)=ZGMESTN(JL)+(ZGMEST(JL)-ZGMESTN(JL))*(PF2(JL)-ZVF2I(JL))/(1._JPRB-ZVF2I(JL))
            ZFZEROT(JL)=ZFZEROSTAR(JL)
 
            ! offensive soil water stress response AND soil moist below critical value
-       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < RVF2I(KVTYPE(JL)))) THEN    
-           ZGMEST(JL)=ZGMESTN(JL)*PF2(JL)/RVF2I(KVTYPE(JL))
-           ZFZEROT(JL)=MIN(.95_JPRB,(RASW-LOG(ZGMEST(JL)*1000._JPRB))/RBW)
+       ELSEIF (.NOT. LVSTRESS(KVTYPE(JL)) .AND. (PF2(JL) < ZVF2I(JL))) THEN    
+           ZGMEST(JL)=ZGMESTN(JL)*PF2(JL)/ZVF2I(JL)
+           ZFZEROT(JL)=MIN(RMAXFZERO,(RASW-LOG(ZGMEST(JL)*1000._JPRB))/RBW)
        ENDIF
      ENDIF
 
@@ -454,12 +428,12 @@ ZIA(:)=0.0_JPRB  ! To secure unconditioned use in CCETR
 
      ! Compute temperature response functions for Am,max and gmes:
      IF (KVTYPE(JL)>=0._JPRB) THEN
-       ZAMMAX(JL)=(RVAMMAX(KVTYPE(JL))*EXP(Z1(JL)*LOG(RVQDAMMAX(KVTYPE(JL))))) &
-          & /((1._JPRB+EXP(0.3_JPRB*(RVT1AMMAX(KVTYPE(JL))-ZTSK(JL))))* &
-          & (1._JPRB+EXP(0.3_JPRB*(ZTSK(JL)-RVT2AMMAX(KVTYPE(JL))))))
-       ZGMEST(JL)=(ZGMEST(JL)*EXP(Z1(JL)*LOG(RVQDGMES(KVTYPE(JL))))) &
-          & /((1._JPRB+EXP(0.3_JPRB*(RVT1GMES(KVTYPE(JL))-ZTSK(JL))))* &
-          & (1._JPRB+EXP(0.3_JPRB*(ZTSK(JL)-RVT2GMES(KVTYPE(JL))))))
+       ZAMMAX(JL)=(ZVAMMAX*EXP(Z1(JL)*LOG(ZVQDAMMAX))) &
+          & /((1._JPRB+EXP(RSHP1AMMAX*(ZVT1AMMAX-ZTSK(JL))))* &
+          & (1._JPRB+EXP(RSHP2AMMAX*(ZTSK(JL)-ZVT2AMMAX))))
+       ZGMEST(JL)=(ZGMEST(JL)*EXP(Z1(JL)*LOG(ZVQDGMES))) &
+          & /((1._JPRB+EXP(RSHP1GMES*(ZVT1GMES-ZTSK(JL))))* &
+          & (1._JPRB+EXP(RSHP2GMES*(ZTSK(JL)-ZVT2GMES))))
      ENDIF
     ENDIF !LDLAND
 
@@ -518,7 +492,7 @@ ELSE
      ! jint=1 is the lowest part of the canopy, jint=size(rabc) is the highest part. 
      !  Diffusion of incident radiation:
 
-     CALL CCETR(KIDIA,KFDIA,KLON,KVTYPE,LDLAND,ZIA,ZMU0,RABC(JINT),PLAI,YDAGS,ZXIA)
+     CALL CCETR(KIDIA,KFDIA,KLON,KVTYPE,KTILE,LDLAND,PAVGPAR,ZMU0,RABC(JINT),PLAI,PSSDP2,YDAGS,ZXIA)
 
      !  Compute conductance and assimilation of CO2: 
      CALL COTWO(KIDIA,KFDIA,KLON,LDLAND,ZAN0,ZAG0,ZRD0,ZGS0,ZRVGC,ZCO2, &

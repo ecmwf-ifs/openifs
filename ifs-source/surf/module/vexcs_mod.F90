@@ -1,11 +1,28 @@
-
-! (C) Copyright 1990- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE VEXCS_MOD
+CONTAINS
+
+SUBROUTINE VEXCS(KIDIA,KFDIA,KLON,KITT,KTILE,K_VMASS,LDINIT,&
+ & PUMLEV,PVMLEV,PTMLEV,PQMLEV,PAPHMS,PGEOMLEV,PCPTGZLEV,&
+ & PCPTS,PQSAM,PZ0MM,PZ0HM,PZ0QM,PZDL,PBUOM,PUCURR,PVCURR,PI10FGCV,&
+ & YDCST,YDEXC,&
+ & PCFM,PCFH,PCFQ,PKH,PKC)  
+
+USE PARKIND1  , ONLY : JPIM, JPRB, JPRD
+USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_THF   , ONLY : RVTMP2
+USE YOS_EXCS  , ONLY : RCHBCD, DRITBL, RCHBBCD, RCHBB, RCHB23A, RITBL, &
+ & RCHBA, RCHBHDL, RCDHALF, RCHETB, RCHBD, RCHETA, RCDHPI2, JPRITBL
+USE YOS_CST   , ONLY : TCST
+USE YOS_EXC   , ONLY : TEXC
+
 
 !     ------------------------------------------------------------------
 
@@ -99,121 +116,13 @@
 
 !     ------------------------------------------------------------------
 
-MODULE VEXCS_MOD
-CONTAINS
-
-SUBROUTINE VEXCS(KIDIA,KFDIA,KLON,KITT,K_VMASS,LDINIT,&
- & PUMLEV,PVMLEV,PTMLEV,PQMLEV,PAPHMS,PGEOMLEV,PCPTGZLEV,&
- & PCPTS,PQSAM,PZ0MM,PZ0HM,PZ0QM,PZDL,PBUOM,PUCURR,PVCURR,PI10FGCV,&
- & YDCST,YDEXC,&
- & PCFM,PCFH,PCFQ,PKH,PKC)  
-
-USE PARKIND1  , ONLY : JPIM, JPRB, JPRD
-USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_THF   , ONLY : RVTMP2
-USE YOS_EXCS  , ONLY : RCHBCD, DRITBL, RCHBBCD, RCHBB, RCHB23A, RITBL, &
- & RCHBA, RCHBHDL, RCDHALF, RCHETB, RCHBD, RCHETA, RCDHPI2, JPRITBL
-USE YOS_CST   , ONLY : TCST
-USE YOS_EXC   , ONLY : TEXC
-
-
-!     ------------------------------------------------------------------
-
-!**   *VEXCS* - DETERMINES THE EXCHANGE COEFFICIENTS BETWEEN THE
-!                 SURFACE AND THE LOWEST MODEL LEVEL WITH HELP OF
-!                 STABILITY AS FUNCTION OF OBUKHOV-L.
-
-!     Original A.C.M. BELJAARS       E.C.M.W.F.    26/03/90.
-!     Modified A.C.M. BELJAARS   26/03/99 Tiling of the land surface.
-!     Modified J. HAGUE          13/01/03 MASS Vector Functions       
-!     Modified   P. Viterbo ECMWF 12/05/2005 Externalize SURF
-!                                   (based on vdfexcs)
-!     Modified A. Beljaars       30/10/2013 Change scaling of transfer coeff.
-!     Modified A. Beljaars       02/02/2017 Introduction of tracer transfer coeff.
-
-!     PURPOSE
-!     -------
-
-!     DETERMINE EXCHANGE COEFFICIENTS BETWEEN THE SURFACE AND THE
-!     LOWEST MODEL LEVEL
-
-!     INTERFACE
-!     ---------
-
-!     *VEXCS* IS CALLED BY *SURFEXCDRIVER*
-
-!     INPUT PARAMETERS (INTEGER):
-
-!     *KIDIA*        START POINT
-!     *KFDIA*        END POINT
-!     *KLON*         NUMBER OF GRID POINTS PER PACKET
-!     *KITT*         NUMBER OF ITERATIONS (BACK SUBST. IS ALWAYS DONE) [#]
-!     *K_VMASS*      Controls the use of vector functions in the IBM scientific
-!                     library. Set K_VMASS=0 to use standard functions
-
-!     INPUT PARAMETER (LOGICAL):
-
-!     *LDINIT*       IF .T. : ROUTINE GENERATES ITS OWN INITIAL GUESS  [#]
-!                    IF .F. : ROUTINE STARTS WITH PZDL  AS INITIAL GUESS
-
-!     INPUT PARAMETERS (REAL):
-
-!     *PUMLEV*      X-VELOCITY COMPONENT AT T-1, lowest model level
-!     *PVMLEV*      Y-VELOCITY COMPONENT AT T-1, lowest model level
-!     *PTMLEV*      TEMPERATURE AT T-1, lowest model level
-!     *PQMLEV*      SPECIFIC HUMUDITY AT T-1, lowest model level
-!     *PAPHMS*      PRESSURE AT T-1, surface
-!     *PGEOMLEV*    GEOPOTENTIAL AT T-1, lowest model level
-!     *PCPTGZLEV*    DRY STATIC ENERGY, LOWEST MODEL LEVEL
-!     *PCPTS*        DRY STATIC ENERGY AT THE SURFACE
-!     *PQSAM*        SPECIFIC HUMIDITY AT THE SURFACE
-!     *PZ0MM*        AERODYNAMIC ROUGHNESS LENGTH
-!     *PZ0HM*        ROUGHNESS LENGTH FOR TEMPERATURE
-!     *PZ0QM*        ROUGHNESS LENGTH FOR MOISTURE
-!     *PZDL*         ZNLEV DEVIDED BY OBUKHOV LENGTH                 [#]
-!     *PBUOM*        BUOYANCE FLUX AT THE SURFACE
-!     *PUCURR*       OCEAN CURRENT X-COMPONENT
-!     *PVCURR*       OCEAN CURRENT Y-COMPONENT
-!     *PI10FGCV*     CONVECTIVE GUST VELOCITY
-
-!     OUTPUT PARAMETERS (REAL):
-
-!     *PCFM*         Scaled Transfer Coeff. momentum Rho*Cm*U      [kgm-2s-1]
-!     *PCFH*         Scaled Transfer Coeff. heat     Rho*Ch*U      [kgm-2s-1] 
-!     *PCFQ*         Scaled Transfer Coeff. moisture Rho*Cq*U      [kgm-2s-1] 
-!     *PKH*          Scaled Transfer Coeff. heat         Ch*U      [m/s]
-!     *PKC*          Scaled Transfer Coeff. tracer       Cc*U      [m/s]
-!                    (for tracers, the coefficient describes the transfer 
-!                     between the lowest model level and the roughness length
-!                     for momentum, so it does not include the quasi-laminar 
-!                     resistance)
-
-!     REMARK: [#] UNUSED PARAMETERS IN TANGENT LINEAR AND ADJOINT VERSIONS
-!     ------
-
-!     METHOD
-!     ------
-
-!     THE ALGEBRAIC RELATION BETWEEN Z/L AND THE RICHARDSON NUMBER
-!     IS SOLVED ITERATIVELY. THE STABILITY FUNCTIONS ARE THE SO-CALLED
-!     PROFILE PSI-FUNCTIONS.
-!     THE INITIAL GUESS (E.G. FROM PREVIOUS TIMESTEP) IS BACK-
-!     SUBSTITUTED TO OBTAIN A SECOND APPROXIMATION. FURTHER ITERATION
-!     IS DONE BY LINEAR INTER(EXTRA)POLATION (NEWTON'S  METHOD WITH
-!     THE DERIVATIVE FROM SUCCESSIVE APPROXIMATIONS). IF NO INITIAL
-!     GUESS IS PROVIDED, THE ROUTINE CAN PRODUCE ITS OWN. IN THE LATTER
-!     CASE LDINIT=.T. HAS TO BE SPECIFIED AND IT IS RECOMMENDED TO
-!     CHOOSE KITT=3. WITH INITIAL GUESSES FROM THE PREVIOUS TIME STEP
-!     0 OR 1 ITERATION SHOULD BE SUFFICIENT.
-
-!     ------------------------------------------------------------------
-
 IMPLICIT NONE
 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KLON 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KITT 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KTILE 
 INTEGER(KIND=JPIM),INTENT(IN)    :: K_VMASS
 LOGICAL           ,INTENT(IN)    :: LDINIT 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PUMLEV(:) 
@@ -265,6 +174,10 @@ REAL(KIND=JPRB) :: ZA, ZAUX1, ZAUX2, ZB, ZCDNH,&
  & ZL, ZPRH, ZPRH0, ZPRH1, ZPRM, ZPRM0, ZPRM1, &
  & ZPRQ, ZPRQ0, ZRIB1, ZRHO, ZUABS, ZWST2, &
  & ZX2, ZPRC0, ZPRC  
+
+! for snow sublimation due to wind blowing
+LOGICAL           :: LESNOWSUBL
+REAL(KIND=JPRB)   :: ZSUBLSNW,ZUT,ZUV,ZASUB, ZBSUB
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !             INCLUDE STABILITY FUNCTIONS
@@ -279,7 +192,8 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('VEXCS_MOD:VEXCS',0,ZHOOK_HANDLE)
 ASSOCIATE(RD=>YDCST%RD, RETV=>YDCST%RETV, RG=>YDCST%RG, &
- & REPDU2=>YDEXC%REPDU2, RKAP=>YDEXC%RKAP, RPARZI=>YDEXC%RPARZI)
+ & REPDU2=>YDEXC%REPDU2, RKAP=>YDEXC%RKAP, RPARZI=>YDEXC%RPARZI, &
+ & RETACONV=>YDEXC%RETACONV )
 
 ZCON1  =RVTMP2-RETV
 ZCON2  =2.0_JPRB/3._JPRB
@@ -289,6 +203,8 @@ ZCON3  =RKAP**2
 
 ZIPBL=RPARZI
 
+! Wind blowing snow sublimation is turned off by default
+LESNOWSUBL=.FALSE. 
 !     ------------------------------------------------------------------
 
 !*       2.   COMPUTATION OF BASIC QUANTITIES
@@ -499,7 +415,7 @@ DO JIT=1, KITT
 
 !             SAFETY PROVISION FOR DIVERGING ITERATIONS
 
-    IF (ZETA*ZETA3(JL)  <  0.0_JPRB) ZETA=ZETA3(JL)*0.5_JPRB
+    IF (ZETA*ZETA3(JL)  <  0.0_JPRB) ZETA=ZETA3(JL)*RETACONV
     ZETA2(JL)=ZETA3(JL)
     ZF2(JL)  =ZF3(JL)
     ZETA3(JL)=ZETA
@@ -587,6 +503,26 @@ DO JL=KIDIA,KFDIA
   PCFQ(JL)=ZAUX2/(ZPRM*ZPRQ)
   PKH(JL) =PCFH(JL)/ZRHO
   PKC(JL) =ZUABS*ZCON3/(ZPRM*ZPRC)
+
+! GA: snow sublimation due to wind blowing increases the transfer coefficient
+!       for moisture in exposed snow and forest snow
+        ! Also density always below 350
+  IF (LESNOWSUBL) THEN
+    IF (KTILE == 5 ) THEN
+      ZUT=6.98_JPRB+0.0033_JPRB*(PTMLEV(JL)-245.88_JPRB)**2._JPRB
+      ZUV=MIN(25._JPRB,SQRT(PUMLEV(JL)**2+PVMLEV(JL)**2)) ! Added a safety limiter to wind speed to avoid too large sublimation
+      ZASUB=0.0018_JPRB
+      ZBSUB=3.6_JPRB
+      !*IF (ZUV>ZUT .AND. PRSN(JL) <= 350._JPRB)THEN
+      IF (ZUV>ZUT)THEN
+        ZSUBLSNW=ZASUB*(273.16/PTMLEV(JL))**4._JPRB*(ZUV/ZUT)**(ZBSUB-1_JPRB)
+      ELSE
+        ZSUBLSNW=0._JPRB
+      ENDIF
+
+      PCFQ(JL)=PCFQ(JL) + ZUABS*ZRHO*ZSUBLSNW ! rho*|U|*Cq + rho*|U|*Cq_snsub
+    ENDIF
+  ENDIF
 
 ENDDO
 

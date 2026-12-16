@@ -86,7 +86,9 @@ SUBROUTINE FPCORPHY(YDRQCLI,YDNAMFPSCI,YDAFN,YDEPHY,YDPHY,YDPHY1,KST,KEND,KFPROM
 !      R. El Khatib 15-Jun-2018 Fix Tcls and RHcls if .not.ldfposhor and nfpcli >0
 !      R. Brozkova Sep-2018 Added mean radiant temperature
 !      R. El Khatib 12-May-2021 Specific fullpos descriptors (and FA names) for clim fields of Ts, Tp and snow depth
-!     R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
+!      R. Honnert  Dec-2021 Added thermal vertical velocity
+!      R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
+!      R. El Khatib 18-Jul-2022 Cleaning
 !     ------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -184,7 +186,7 @@ INTEGER(KIND=JPIM) :: ICOR, JF, JI, ICOD, IANO, IX, IA, IVTYPES
 
 LOGICAL :: LLALT, LLARG, LLCDSW, LLCSN, LLCSSW, LLD2, LLHMT, LLIVG, LLRHS,&
  & LLSAB, LLSM, LLSTDV, LLTS, LLDONE, LLVEG, LLLAI, LLRSM ,LLTCLS, LL, LLSST,&
- & LLRHCLS, LLTSA, LLAND, LLGST, LLGST2, LLDIAGH , LLTD
+ & LLRHCLS, LLTSA, LLAND, LLGST, LLGST2, LLTD
 
 REAL(KIND=JPRB) :: ZDELTA, ZPGLACE
 REAL(KIND=JPRB) :: ZDTSGDZ
@@ -1930,6 +1932,12 @@ DO JF=1,KFIELDS
     ICOR=4
     ZMIN(KST:KEND)=0.0_JPRB
 
+!     4.35e Height of the MF PBL
+!     UNNECESSARY
+!  ELSEIF (ICOD == GFP%XCLPHMF%ICOD) THEN
+!    ICOR=4
+!    ZMIN(KST:KEND)=0.0_JPRB
+
 !     4.36 Interception content 
 
   ELSEIF (ICOD == GFP%IC%ICOD) THEN
@@ -1992,8 +2000,6 @@ DO JF=1,KFIELDS
     IF (LLTCLS) THEN
       IF (IANO > 0) THEN
         PROW(KST:KEND,JF)=PROW(KST:KEND,JF)+ZTCLS(KST:KEND)
-      ELSE
-        PROW(KST:KEND,JF)=PROW(KST:KEND,JF)
       ENDIF
     ELSE
       CALL ABOR1('FPCORPHY : CAN T FIND CLS TEMPERATURE')

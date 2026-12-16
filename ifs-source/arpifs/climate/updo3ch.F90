@@ -29,7 +29,7 @@ SUBROUTINE UPDO3CH(YDGEOMETRY,YDDYNA,YDOZO,YDEPHY,YDDPHY,YDRIP)
 
 !     Reads the monthly values of the 7(8) ozone chemistry fields.
 !     For a given day, the value is interpolated linearly between the 15th
-!     of the nearest months. Values for all months are on unit NULCL1.
+!     of the nearest months.
 
 !     EXTERNALS.
 !     ----------
@@ -53,7 +53,9 @@ SUBROUTINE UPDO3CH(YDGEOMETRY,YDDYNA,YDOZO,YDEPHY,YDDPHY,YDRIP)
 !      K. Yessad (July 2014): Move some variables.
 !      F. Vana  05-Mar-2015  Support for single precision
 !      B. Monge-Sanz (Feb 2015): Modifications for new scheme version
-! ---------------------------------------------------------------------------
+!      T. Stockdale (Jun 2024): HLO coefficients are now read from netcdf, old 
+!                schemes unchanged for now but should be updated for ECMWF usage
+! ------------------------------------------------------------------------------
 
 USE GEOMETRY_MOD , ONLY : GEOMETRY
 USE PARKIND1 , ONLY : JPRD, JPIM, JPRB
@@ -88,13 +90,13 @@ INTEGER(KIND=JPIM) :: ILMOIS(12)
 CHARACTER :: CLNOMF*34,CLPREF*5,CLVERS*5
 
 INTEGER(KIND=JPIM) :: IA0, IAN, ICH, ICHF1, ICHF2, IJ0, IJOUR,&
- & IJT1, IJT2, ILATF1, ILATF2, ILEVF1, ILEVF2,&
+ & IANCL, IJT1, IJT2, ILATF1, ILATF2, ILEVF1, ILEVF2,&
  & IM0, IMOIS, IMONTH1, IMONTH2, IMT1,&
  & IMT2, IOMASTER, IPNCH1, IPNCH2, ITAG1,&
  & ITIME, IZT, ISTADD, JCH, JGL, JJ, JLEV, ISMAX, IDGLG, IERR 
 INTEGER(KIND=JPIM) :: IULTMP, IULTMP2
 
-REAL(KIND=JPRB) :: ZPOID1, ZPOID2
+REAL(KIND=JPRB) :: ZPOID1, ZPOID2, ZMONTH
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 LOGICAL :: LLGRID
 
@@ -147,7 +149,7 @@ ASSOCIATE(NDGLG=>YDDIM%NDGLG, NDLON=>YDDIM%NDLON, NSMAX=>YDDIM%NSMAX, &
  & NFLEVG=>YDDIMV%NFLEVG, &
  & NTOZ2D=>YDDPHY%NTOZ2D, NTOZ3D=>YDDPHY%NTOZ3D, NVCLIS=>YDDPHY%NVCLIS, &
  & LO3CH_BMS=>YDEPHY%LO3CH_BMS, LO3CH_HLO=>YDEPHY%LO3CH_HLO, CO3CHEM=>YDEPHY%CO3CHEM, LO3CH_OLDVER=>YDEPHY%LO3CH_OLDVER, &
- & NLOENG=>YDGEM%NLOENG, NSTTYP=>YDGEM%NSTTYP, &
+ & NOZOFORMAT=>YDEPHY%NOZOFORMAT, NLOENG=>YDGEM%NLOENG, NSTTYP=>YDGEM%NSTTYP, &
  & TEECL2=>YDOZO%TEECL2, &
  & NSTADD=>YDRIP%NSTADD, TSTEP=>YDRIP%TSTEP)
 ! ---------------------------------------------------------------------------
@@ -199,21 +201,48 @@ WRITE(NULOUT,*) ' ZPOID1=',ZPOID1,' ZPOID2=',ZPOID2
 
 !*    1.2 Set (equivalent chlorine content)**2 for the present year
 
-IF(IAN < 1950) IAN=1950
-IF(IAN > 2100) IAN=2100
+IANCL=IAN
+IF(IANCL < 1950) IANCL=1950
+IF(IANCL > 2100) IANCL=2100
 
 IF(LO3CH_OLDVER) THEN
 ! Scaling with 2ppbv/2.5ppbv=0.8 only needed for version 2.3
-  TEECL2 = (ZEECL(IAN)*0.8_JPRB)**2
+  TEECL2 = (ZEECL(IANCL)*0.8_JPRB)**2
 ELSE
 ! For version 2.9 the scaling with 0.8 is incorporated 
 ! in the coefficients.
-  TEECL2 = ZEECL(IAN)**2
+  TEECL2 = ZEECL(IANCL)**2
 ENDIF
 
 !*
-!       2. READING MONTHLY VALUES AND TIME INTERPOLATION 
-!       ------------------------------------------------
+!       2. READING MONTHLY VALUES AND TIME INTERPOLATION (NETCDF)
+!       ---------------------------------------------------------
+
+IF(NOZOFORMAT==1) THEN
+
+! If not already done, read in ozone data from file
+  IF(.NOT.YDOZO%IS_INITIALISED) CALL YDOZO%SETUP(YDGEOMETRY,YDEPHY)
+
+! For update, ZMONTH=1.0 should correspond to the 15th of January.
+! We use the above calculation of IMT1 and ZPOID2 for compatibility between data formats
+! ZMONTH must be compatible with IAN - if ZMONTH>12 and we are in January, rebase ZMONTH
+  ZMONTH=REAL(IMT1,JPRB)+ZPOID2
+  IF((IMOIS==1).AND.(ZMONTH>12.0_JPRB)) THEN
+    ZMONTH=ZMONTH-12.0_JPRB
+  ENDIF
+
+  CALL YDOZO%UPDATE(IAN,ZMONTH)
+
+
+ELSEIF(NOZOFORMAT==0) THEN
+
+!*
+!       3. READING MONTHLY VALUES AND TIME INTERPOLATION (OLD STYLE)
+!       ------------------------------------------------------------
+
+! Cariolle and BMS options still use old style unformatted data. Ideally we should
+! convert those files to netcdf, then we can remove this part of the code.
+! MF read their ozone files from climate/updcli.F90 so would not be affected by cleaning here.
 
 IF(LO3CH_OLDVER) THEN
   CLVERS=''
@@ -413,6 +442,10 @@ DEALLOCATE(ZFLD1)
 DEALLOCATE(ZFLD2)
 DEALLOCATE(ZFLD1_D)
 DEALLOCATE(ZFLD2_D)
+
+ELSE
+  CALL ABOR1('UPDO3CH: NOZOFORMAT not recognized')
+ENDIF   ! Non-indented test on NOZOFORMAT
 
 ! ---------------------------------------------------------------------------
 

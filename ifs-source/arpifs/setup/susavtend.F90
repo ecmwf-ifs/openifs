@@ -53,6 +53,7 @@ SUBROUTINE SUSAVTEND(KLEVDIM,LDSLPHY,YDSLPHY)
 !      F. Vana  23-Oct-2018: Cleaning
 !      F. Vana  11-Sep-2020: Vertical flexibility in implicitness
 !      F. Vana  January 2023: more flexibility to phys-dyn interface
+!      F. Vana  08-Aug-2024: SAVTEND_VD2 for 2D arrays
 !     ------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPRB, JPIM
@@ -78,7 +79,7 @@ ASSOCIATE(MT_SAVTEND=>YDSLPHY%MT_SAVTEND, MQ_SAVTEND=>YDSLPHY%MQ_SAVTEND, &
  & MSPPTCLEAR_SAVTEND=>YDSLPHY%MSPPTCLEAR_SAVTEND,&
  & M_RAD_SW=>YDSLPHY%M_RAD_SW    , M_RAD_LW=>YDSLPHY%M_RAD_LW    , &
  & M_CONV_MFD=>YDSLPHY%M_CONV_MFD, M_CONV_MFU=>YDSLPHY%M_CONV_MFU, &
- & M_CONV_LUDELI=>YDSLPHY%M_CONV_LUDELI)
+ & M_CONV_LUDELI=>YDSLPHY%M_CONV_LUDELI, MFUB_SC=>YDSLPHY%MFUB_SC)
 !     ------------------------------------------------------------------
 
 ! Set M.._SAVTEND look up table.
@@ -106,6 +107,9 @@ M_RAD_LW=6     ! LW tendency from radiation
 M_CONV_MFD=7   ! mass flux tendency from convection
 M_CONV_MFU=8   ! mass flux tendency from convection
 M_CONV_LUDELI(1:4)=(/9,10,11,12/) ! detrained liquid, ice, vapor & T
+
+! Pointers exclusive to SAVTEND_VD2 (2D arrays)
+MFUB_SC=1  ! Index for identification of StCu regime
 
 ! Allocate space to handle implicitness
 IF( LDSLPHY ) ALLOCATE(YDSLPHY%RSLWX(KLEVDIM))

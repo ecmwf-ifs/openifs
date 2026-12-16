@@ -70,7 +70,8 @@ TYPE(TGMV)           ,INTENT(IN)    :: YDGMV
 TYPE(TDYN)           ,INTENT(INOUT) :: YDDYN
 TYPE(MODEL_CHEM_TYPE),INTENT(INOUT) :: YDML_CHEM
 TYPE(TYPE_GFLD)      ,INTENT(INOUT) :: YGFL
-REAL(KIND=JPRB)      ,INTENT(IN)    :: PGMV(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG,YDGMV%NDIMGMV,YDGEOMETRY%YRDIM%NGPBLKS)
+REAL(KIND=JPRB)      ,INTENT(IN)    :: PGMV(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG,YDGMV%NDIMGMV,&
+ &                                     YDGEOMETRY%YRDIM%NGPBLKS)
 REAL(KIND=JPRB)      ,INTENT(IN)    :: PGMVS(YDGEOMETRY%YRDIM%NPROMA,YDGMV%NDIMGMVS,YDGEOMETRY%YRDIM%NGPBLKS) 
 REAL(KIND=JPRB)      ,INTENT(IN)    :: PGMVT1S(YDGEOMETRY%YRDIM%NPROMA,YDGMV%YT1%NDIMS,YDGEOMETRY%YRDIM%NGPBLKS) 
 REAL(KIND=JPRB)      ,INTENT(IN)    :: PGFL(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG,YGFL%NDIM, &
@@ -154,9 +155,9 @@ DO JKGLO=1,YDGEOMETRY%YRGEM%NGPTOT,YDGEOMETRY%YRDIM%NPROMA
     ZPRE1(JROF,YDGEOMETRY%YRDIMV%NFLEVG) = EXP(PGMVT1S(JROF,YDGMV%YT1%MSP,IBL))
   ENDDO
   CALL GPHPRE(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG,IST,IEND,&
-   & YDGEOMETRY%YRVAB,YDGEOMETRY%YRCVER,ZPRE0,PRESF=ZPRESF ) 
+   & YDGEOMETRY%YRVERT_GEOM%YRVAB,YDGEOMETRY%YRVERT_GEOM%YRCVER,ZPRE0,PRESF=ZPRESF ) 
   CALL GPHPRE(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG,IST,IEND, &
-   & YDGEOMETRY%YRVAB,YDGEOMETRY%YRCVER,ZPRE1)
+   & YDGEOMETRY%YRVERT_GEOM%YRVAB,YDGEOMETRY%YRVERT_GEOM%YRCVER,ZPRE1)
 
 ! pressure of top level for tracer budget  
   DO JROF=IST,IEND
@@ -165,7 +166,7 @@ DO JKGLO=1,YDGEOMETRY%YRGEM%NGPTOT,YDGEOMETRY%YRDIM%NPROMA
 ! set to tropopause pressure 
   IF (LLTROP) THEN  
     IF (YDML_CHEM%YRCOMPO%LCHEM_TROPO ) THEN
-      CALL TROPLEV(YDGEOMETRY%YRDIM%NPROMA, IST, IEND, YDGEOMETRY%YRDIMV%NFLEVG ,.FALSE.,&
+      CALL TROPLEV(YDGEOMETRY%YRDIM%NPROMA, IST, IEND, YDGEOMETRY%YRDIMV%NFLEVG ,1,&
          & PGMV(:,:,YDGMV%YPH9%MT,IBL), PGFLT1(:,:,YGFL%YCOMP(IQ)%MP,IBL), ZPRESF,ITROPL)
       DO JROF=IST,IEND
          ZPTROP(JROF,IBL)=ZPRESF(JROF,ITROPL(JROF))
@@ -218,19 +219,19 @@ ZAREA=4.0_JPRB*RPI*RA*RA*ZMASSADJ
 
 IF (MYPROC == 1.OR.NPROC == 1) THEN
   WRITE(NULOUT,*)
-  WRITE(NULOUT,*) '-----------------------  ' , CLDOMAIN, 'MASS BUDGETS before vs after SL ', CLT, ' ----------------------------'
-  WRITE(NULOUT,*) ' init MASS(kgr/m**2)     current MASS        total MASS(kgr)         mean PRESS(Pa)     '
-  WRITE(NULOUT,*) '----------------------------------------------------------------------------------------'
+  WRITE(NULOUT,*) '-----------  ' , CLDOMAIN, 'MASS BUDGETS before vs after SL ', CLT, ' -----------'
+  WRITE(NULOUT,*) ' init MASS(kgr/m**2)     current MASS        total MASS(kgr)     mean PRESS(Pa)'
+  WRITE(NULOUT,*) '-------------------------------------------------------------------------------'
   WRITE(NULOUT,'(2(F20.12,2X),E20.15,2X,F20.12)') YDDYN%GPMASSI,ZPNORMS(1,1),ZAREA*ZPNORMS(1,1),RG*ZPNORMS(1,1)
   WRITE(NULOUT,'(22X,F20.12,2X,E20.15,2X,F20.12)') ZPNORMS(1,2),ZAREA*ZPNORMS(1,2),RG*ZPNORMS(1,2)
-  WRITE(NULOUT,*) '----------------------------------------------------------------------------------------'
+  WRITE(NULOUT,*) '-------------------------------------------------------------------------------'
 ENDIF
 
 IGFLADV=0
 IGFLIND=0
 DO JGFL=1,YGFL%NUMFLDS
-  IF ( YGFL%YCOMP(JGFL)%LADV .AND. YGFL%YCOMP(JGFL)%LGP ) THEN ! .AND. &
-! &     (TRIM(ADJUSTL(YGFL%YCOMP(JGFL)%CNAME)) /= 'CLOUD FRACTION' ) ) THEN
+  IF ( ( YGFL%YCOMP(JGFL)%LADV .AND. YGFL%YCOMP(JGFL)%LGP ) .AND. &
+ &     (TRIM(ADJUSTL(YGFL%YCOMP(JGFL)%CNAME)) /= 'CLOUD FRACTION' ) ) THEN
     IGFLADV=IGFLADV+1
     IGFLIND(IGFLADV)=JGFL
   ENDIF
@@ -280,12 +281,12 @@ ENDDO
 IF (IGFLADV>0) THEN
   IF (NPROC==1.OR.MYPROC==1) THEN
   WRITE(NULOUT,*)
-  WRITE(NULOUT,*) '-----------------------  ' , CLDOMAIN, 'MASS BUDGETS before vs after SL ', CLT, ' ----------------------------'
+  WRITE(NULOUT,*) '------------  ' , CLDOMAIN, 'MASS BUDGETS before vs after SL ', CLT, '-----------'
   ENDIF
   CALL GPNORM1(YDGEOMETRY,ZWORK5,2*IGFLADV,.FALSE.,PNORMS=ZGFLNORMS)
   IF (NPROC==1.OR.MYPROC==1) THEN
-    WRITE(NULOUT,*) '        tracer NAME     mean MASS(kgr/m**2)   total MASS(kgr)       mean partial PRESS  '
-    WRITE(NULOUT,*) '----------------------------------------------------------------------------------------'
+    WRITE(NULOUT,*) '        tracer NAME     mean MASS(kgr/m**2)   total MASS(kgr)    mean PRESS(Pa)'
+    WRITE(NULOUT,*) '-------------------------------------------------------------------------------'
     DO JJ=1,IGFLADV
       JGFL=IGFLIND(JJ)
       IF (IOPT == 1 ) YDML_CHEM%YRCHEM%SMASSCOR(JGFL,3)=ZGFLNORMS(1,2*JJ)-ZGFLNORMS(1,2*JJ-1) ! store chemistry budget before MF 
@@ -295,7 +296,7 @@ IF (IGFLADV>0) THEN
       WRITE(NULOUT,'(22X,F20.12,2X,E20.15,2X,F20.12)') ZGFLNORMS(1,2*JJ),ZAREA*ZGFLNORMS(1,2*JJ),&
         & RG*ZGFLNORMS(1,2*JJ)
     ENDDO
-    WRITE(NULOUT,*) '----------------------------------------------------------------------------------------'
+    WRITE(NULOUT,*) '-------------------------------------------------------------------------------'
     WRITE(NULOUT,*)
   ENDIF
   DEALLOCATE(ZWORK5)
@@ -353,19 +354,19 @@ ENDDO
 
   IF (NPROC==1.OR.MYPROC==1) THEN
   WRITE(NULOUT,*)
-  WRITE(NULOUT,*) '-----------------------  ' , CLDOMAIN, 'MASS BUDGETS before vs after SL ', CLT, ' ----------------------------'
+  WRITE(NULOUT,*) '-----------  ' , CLDOMAIN, 'MASS BUDGETS before vs after SL ', CLT, ' -----------'
   ENDIF
   CALL GPNORM1(YDGEOMETRY,ZWORK5,2*IGFLADV,.FALSE.,PNORMS=ZGFLNORMS)
   IF (NPROC==1.OR.MYPROC==1) THEN
-    WRITE(NULOUT,*) '        DRY AIR     mean MASS(kgr/m**2)   total MASS(kgr)       mean partial PRESS  '
-    WRITE(NULOUT,*) '----------------------------------------------------------------------------------------'
+    WRITE(NULOUT,*) '        DRY AIR     mean MASS(kgr/m**2)   total MASS(kgr)    mean PRESS(Pa)    '
+    WRITE(NULOUT,*) '-------------------------------------------------------------------------------'
     DO JJ=1,IGFLADV
       WRITE(NULOUT,'(A20,2X,F20.12,2X,E20.15,2X,F20.12)') "DRY AIR", &
         & ZGFLNORMS(1,2*JJ-1),ZAREA*ZGFLNORMS(1,2*JJ-1),RG*ZGFLNORMS(1,2*JJ-1)
       WRITE(NULOUT,'(22X,F20.12,2X,E20.15,2X,F20.12)') ZGFLNORMS(1,2*JJ),ZAREA*ZGFLNORMS(1,2*JJ),&
         & RG*ZGFLNORMS(1,2*JJ)
     ENDDO
-    WRITE(NULOUT,*) '----------------------------------------------------------------------------------------'
+    WRITE(NULOUT,*) '-------------------------------------------------------------------------------'
     WRITE(NULOUT,*)
   ENDIF
   DEALLOCATE(ZWORK5)

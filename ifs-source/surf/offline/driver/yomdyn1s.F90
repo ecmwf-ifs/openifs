@@ -1,11 +1,12 @@
-MODULE YOMDYN1S
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE YOMDYN1S
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 
 IMPLICIT NONE
@@ -28,7 +29,7 @@ SAVE
 ! LSWINT   L : LOGICAL:  INTERPOLATE SOLAR DOWNWARD RADIATION FOLLOWING SOLAR ZENITH ANGLE, DEFAULT = FALSE 
 ! LPREINT  L : LOGICAL:  DISTRIBUTE PRECIPITATION, DEFAULT = FALSE
 ! LFLXINT  L : LOGICAL:  Linear Interpolation for solar rad and thermal rad (works for for NACCTYPE 0 and 2
-! TCOUPFREQ  : Frequency of coupling with Cama-flood (in seconds)
+! TCOUPFREQ  : Frequency of coupling with Cama-flood (in hours)
 
 INTEGER(KIND=JPIM) :: NSTEP
 REAL(KIND=JPRB) :: TSTEP

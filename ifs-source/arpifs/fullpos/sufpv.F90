@@ -86,7 +86,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 !-----------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('SUFPV',0,ZHOOK_HANDLE)
-ASSOCIATE(NFLEVG=>YDGEOMETRY%YRDIMV%NFLEVG, YDVAB=>YDGEOMETRY%YRVAB)
+ASSOCIATE(NFLEVG=>YDGEOMETRY%YRDIMV%NFLEVG, YDVAB=>YDGEOMETRY%YRVERT_GEOM%YRVAB)
 
 !-----------------------------------------------------------------------
 

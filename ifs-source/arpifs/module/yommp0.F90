@@ -74,7 +74,8 @@ SAVE
 !                 false - use old NPRGPNS x NPRGPEW partitioning
 !  lsplitout   :  output data provided in sequential files (.true.) or
 !                 in directories (.false.)
-!  lsync_slcom : true: activate a barrier in SL communications
+!  lsync_slcom : true: activate a barrier at the beginning of  SL communications
+!  LSYNC_POSTSLCOM2 : true: activate a barrier at the end of SL communications
 !  lsync_slcom2: true: activate a barrier in SL COMM2 communications
 !  lsync_calsl : true: activate a barrier at the end of SL_CALL
 !  lsync_trans : true: activate a barrier in spectral transforms
@@ -121,6 +122,8 @@ SAVE
 !  NSTRIN  : Number of processors required to perform input processing
 !  NSTROUT : Number of processors required to perform output processing
 
+!  NPROC_CMF : Number of processors for CaMa-Flood model 
+
 INTEGER(KIND=JPIM), ALLOCATABLE :: NPRCIDS(:)
 INTEGER(KIND=JPIM), ALLOCATABLE, TARGET :: NGPSET2PE(:,:)
 INTEGER(KIND=JPIM)              :: N_REGIONS_NS
@@ -130,6 +133,7 @@ LOGICAL :: LSPLIT
 LOGICAL :: LEQ_REGIONS
 LOGICAL :: LSPLITOUT
 LOGICAL :: LSYNC_SLCOM
+LOGICAL :: LSYNC_POSTSLCOM2
 LOGICAL :: LSYNC_SLCOM2
 LOGICAL :: LSYNC_CALSL
 LOGICAL :: LSYNC_TRANS
@@ -186,7 +190,8 @@ INTEGER(KIND=JPIM) :: NSTROUT
 
 REAL(KIND=JPRD) :: SLOWRANKS_DELAY
 REAL(KIND=JPRD) :: SLOWRANKS_FACTOR
-
+! Number of processes of CaMa-Flood
+INTEGER(KIND=JPIM) :: NPROC_CMF
 ! ----------------------------------------------------------------------
 
 !     -- for use by diwrgrid*.F90 routine(s) : Override this via nampar1.h

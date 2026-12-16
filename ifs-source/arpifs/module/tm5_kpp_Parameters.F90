@@ -24,7 +24,8 @@
 !        R. Sander, Max-Planck Institute for Chemistry, Mainz, Germany
 !     Variable naming changed to ECMWF conventions by V. Huijnen
 ! 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 
 
 
@@ -47,21 +48,21 @@ MODULE tm5_kpp_Parameters
 ! NFIX - Number of Fixed species
   INTEGER(KIND=JPIM), PARAMETER :: NFIX = 1 
 ! NREACT - Number of reactions
-  INTEGER(KIND=JPIM), PARAMETER :: NREACT = 160 
+  INTEGER(KIND=JPIM), PARAMETER :: NREACT = 164 
 ! NVARST - Starting of variables in conc. vect.
   INTEGER(KIND=JPIM), PARAMETER :: NVARST = 1 
 ! NFIXST - Starting of fixed in conc. vect.
   INTEGER(KIND=JPIM), PARAMETER :: NFIXST = 72 
 ! NONZERO - Number of nonzero entries in Jacobian
-  INTEGER(KIND=JPIM), PARAMETER :: NONZERO = 614 
+  INTEGER(KIND=JPIM), PARAMETER :: NONZERO = 615 
 ! LU_NONZERO - Number of nonzero entries in LU factoriz. of Jacobian
-  INTEGER(KIND=JPIM), PARAMETER :: LU_NONZERO = 700
+  INTEGER(KIND=JPIM), PARAMETER :: LU_NONZERO = 701 
 ! CNVAR - (NVAR+1) Number of elements in compressed row format
   INTEGER(KIND=JPIM), PARAMETER :: CNVAR = 72 
 ! CNEQN - (NREACT+1) Number stoicm elements in compressed col format
-  INTEGER(KIND=JPIM), PARAMETER :: CNEQN = 161 
+  INTEGER(KIND=JPIM), PARAMETER :: CNEQN = 165 
 ! NHESS - Length of Sparse Hessian
-  INTEGER(KIND=JPIM), PARAMETER :: NHESS = 524 
+  INTEGER(KIND=JPIM), PARAMETER :: NHESS = 525 
 ! NLOOKAT - Number of species to look at
   INTEGER(KIND=JPIM), PARAMETER :: NLOOKAT = 71 
 ! NMONITOR - Number of species to monitor
@@ -154,10 +155,10 @@ MODULE tm5_kpp_Parameters
 
 
 ! NJVRP - Length of sparse Jacobian JVRP
-  INTEGER(KIND=JPIM), PARAMETER :: NJVRP = 269 
+  INTEGER(KIND=JPIM), PARAMETER :: NJVRP = 273 
 
 ! NSTOICM - Length of Sparse Stoichiometric Matrix
-  INTEGER(KIND=JPIM), PARAMETER :: NSTOICM = 693 
+  INTEGER(KIND=JPIM), PARAMETER :: NSTOICM = 702 
 
 
 !~~~>  Statistics on the work performed by the Rosenbrock method

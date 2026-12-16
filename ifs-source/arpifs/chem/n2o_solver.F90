@@ -66,7 +66,7 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 
-TYPE(TYPE_GFLD)   ,INTENT(INOUT):: YGFL
+TYPE(TYPE_GFLD)   ,INTENT(IN) :: YGFL
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA , KFDIA , KLON , KN2O
 REAL(KIND=JPRB),INTENT(IN)    :: PDT
 REAL(KIND=JPRB),INTENT(IN)    :: PJ_VAL(KLON,2)   
@@ -101,7 +101,7 @@ IF (LHOOK) CALL DR_HOOK('N2O_SOLVER',0,ZHOOK_HANDLE )
 
        ! Air density (molec/cm3) 
        ZCFACTOR = 7.24291E16_JPRB*PRSF1(JL)/ZTEMP 
-       ZN2 = 0.781*ZCFACTOR    ! N2 number density
+       ZN2 = 0.781_JPRB*ZCFACTOR    ! N2 number density
 
        ! Compute reaction rate
        ZRR_O1D_N2   = TBODY(ZCFACTOR,2.8E-36_JPRB,0.9E0_JPRB,0.E0_JPRB,0.E0_JPRB) 

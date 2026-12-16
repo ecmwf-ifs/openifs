@@ -61,9 +61,9 @@ DO JL=KIDIA,KFDIA
   J1 = JTOP(JL)
   J2 = KTROPOP(JL) - 2
   J2 = MAX(J1+1,J2)
-  IF( ANY( PTP(JL,J1:J2) < 220. ) .AND. &
-&       ( PLAT(JL)<-50. .and. (KJULDAY>120 .and. KJULDAY<305) ) &
-&  .OR. ( PLAT(JL)> 50. .and. (KJULDAY>334 .or.  KJULDAY<121) ) &
+  IF( ANY( PTP(JL,J1:J2) < 220._JPRB ) .AND. &
+&       ( PLAT(JL)<-50._JPRB .and. (KJULDAY>120 .and. KJULDAY<305) ) &
+&  .OR. ( PLAT(JL)> 50._JPRB .and. (KJULDAY>334 .or.  KJULDAY<121) ) &
 &           ) THEN
     LD_PSC_POSSIBLE(JL) = .TRUE.
     KTOP_PSC(JL) = J1

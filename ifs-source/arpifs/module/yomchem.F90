@@ -60,8 +60,8 @@ TYPE :: TCHEM
      CHARACTER(LEN=20)    :: CHEM_SCHEME 
 !  mass diagnostics switch for specific chemistry budget  (OH PHOTO OH_TROP PHOTO_trop ) 
      LOGICAL    :: LCHEM_DIAC
-!  switch to use online J-rate ('J-ONline') computation for BASCOE chemistry, or alternatively LUT
-     LOGICAL    :: LCHEM_BASCOE_JON
+!  switch to select method to compute photolysis ('J') for BASCOE chemistry. LUT, Online, or vertical interp.
+     INTEGER(KIND=JPIM)   :: KCHEM_BASCOE_J
 !  switch to use heterogeneous chemistry in BASCOE-stratospheric chemistry. Default is true.
 !  Only set to false in case of an emergency.
      LOGICAL    :: LCHEM_BASCOE_HETCHEM
@@ -97,6 +97,8 @@ TYPE :: TCHEM
     LOGICAL     :: LCHEM_CONVSCAV
 !  apply C-SHAPE NOx LI profile   
     LOGICAL     :: LCHEM_CSHAPE 
+!  original C-SHAPE profile for LiNOx (from Pickering et al., 1998)
+    LOGICAL     :: LCHEM_CSHAPE98
 !  apply grid scaling in wet deposition   
     LOGICAL     :: LCHEM_WDFR 
 !  apply fixed CH4 concentrations for chemistry   
@@ -115,6 +117,13 @@ TYPE :: TCHEM
    LOGICAL  :: LCHEM_VSO2_COUPLE 
 ! variable use prognostic aersol for photolysis and heterogenous uptake
     LOGICAL :: LCHEM_AEROI
+! Online biogenic VOC emissions, computed through ECLand
+    LOGICAL :: LCHEM_ONLINE_BVOC
+! Number of days associated to previous LAI input
+   INTEGER(KIND=JPIM) :: DELTA_DAY_LAI_BVOC
+
+
+
 !   arrays with of unused fields in extra arrays for IEXTR_EM, IEXTR_DD and IEXTR_WD 
     INTEGER(KIND=JPIM) :: IEXTR_FREE(3,160) 
 
@@ -164,6 +173,8 @@ TYPE :: TCHEM
 
 !   apply ARPEGE-Climat chemistry specificities    
     LOGICAL             :: LCHEM_ARPCLIM
+!   Emission-driven mode for methane (else, default to concentration driven)
+    LOGICAL             :: LCHEM_EMICH4
     
 END TYPE TCHEM
 

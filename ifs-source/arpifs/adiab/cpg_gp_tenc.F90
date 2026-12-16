@@ -1,0 +1,61 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+SUBROUTINE CPG_GP_TENC (YDGEOMETRY, YDCPG_BNDS, YDCPG_OPTS, YDVARS, YDMODEL, YDFIELDS)
+
+!**** *CPG_GP_TENC*
+
+!     Author.
+!     -------
+!      Philippe Marguinaud *METEO-FRANCE*
+!      Original : 28-11-2022
+
+USE PARKIND1, ONLY : JPIM, JPRB
+USE YOMHOOK, ONLY : DR_HOOK, LHOOK, JPHOOK
+
+USE GEOMETRY_MOD       , ONLY : GEOMETRY
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_BNDS_TYPE, CPG_OPTS_TYPE
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_BNDS_TYPE, CPG_OPTS_TYPE
+USE FIELD_VARIABLES_MOD, ONLY : FIELD_VARIABLES
+USE TYPE_MODEL         , ONLY : MODEL
+USE FIELDS_MOD         , ONLY : FIELDS
+
+IMPLICIT NONE
+
+TYPE(GEOMETRY)               ,INTENT(IN)    :: YDGEOMETRY
+TYPE(CPG_BNDS_TYPE)          ,INTENT(IN)    :: YDCPG_BNDS
+TYPE(CPG_OPTS_TYPE)          ,INTENT(IN)    :: YDCPG_OPTS
+TYPE(FIELD_VARIABLES)        ,INTENT(INOUT) :: YDVARS
+TYPE(MODEL)                  ,INTENT(IN)    :: YDMODEL
+TYPE(FIELDS)                 ,INTENT(INOUT) :: YDFIELDS
+
+#include "abor1.intfb.h"
+#include "etenc.intfb.h"
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('CPG_GP_TENC',0,ZHOOK_HANDLE)
+
+!*     1.1  TENDENCY COUPLING FOR SURFACE PRESSURE.
+  
+IF (.NOT.YDMODEL%YRML_DYN%YRDYNA%LTWOTL) THEN
+  CALL ABOR1('CPG_GP: ABOR1 CALLED: LTENC.AND..NOT.LTWOTL')
+ENDIF
+
+IF (YDCPG_OPTS%NSTEP > 0) THEN
+  CALL ETENC(YDGEOMETRY, YDMODEL%YRML_GCONF%YRRIP, YDMODEL%YRML_LBC, YDFIELDS%YRELBC_FIELDS, YDCPG_OPTS%L_DFISTEP, &
+  & YDCPG_BNDS%KFDIE, YDCPG_BNDS%KSTGLO, YDVARS%SP%T0, YDVARS%SP%DL, YDVARS%SP%DM, YDVARS%SP%T9, YDVARS%SP%DL9, YDVARS%SP%DM9)
+ENDIF
+
+IF (LHOOK) CALL DR_HOOK('CPG_GP_TENC',1,ZHOOK_HANDLE)
+
+END SUBROUTINE CPG_GP_TENC
+

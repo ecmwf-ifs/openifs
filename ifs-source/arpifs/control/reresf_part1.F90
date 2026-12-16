@@ -89,7 +89,7 @@ USE YOMCT0             , ONLY : LNF
 USE YOMCT2             , ONLY : NSTAR2
 USE YOMIOS             , ONLY : CFRCF
 USE YOMRES             , ONLY : CTIME, CSTEP
-USE YOMGRIB            , ONLY : NSTEPLPP
+USE YOMGRIB            , ONLY : NSTEPLPP, NSTEPAC, NSTEPACML
 USE YOMMP0             , ONLY : MYPROC, NPRTRW, NPRTRV, NPRGPNS, NPRGPEW, MYSETV
 
 !     ------------------------------------------------------------------

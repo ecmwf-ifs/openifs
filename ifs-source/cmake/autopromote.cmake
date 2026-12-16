@@ -70,8 +70,7 @@ if( ENABLE_MANUAL_AUTOPROMOTE )
   # 1) Following files were found by parsing all files for REAL without its kind specified.
   #       These should get priority in fixing.
   list(APPEND autopromote_srcs
-      aeolus/support/lexer.F90
-      aeolus/support/numerics.F90
+      aeolus/Support/numerics.F90
       arpifs/chem/mo_jshort.F90
       arpifs/module/mo_mod_photo.F90
       ifsaux/module/xrd_unix_env.F90
@@ -208,6 +207,8 @@ else()
 
   endforeach()
 endif()
+
+
 
 if( autopromote_srcs )
   file(WRITE "${PROJECT_BINARY_DIR}/autopromoted_files" "")

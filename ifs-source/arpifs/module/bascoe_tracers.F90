@@ -91,13 +91,13 @@ SAVE
   ! Which currently don't feature emissions (!) 
   ! The list used for IFS(CB05BASCOE) experiments is in 'bascoetm5_module'
   ! Note that we also introduce BC for O3 and CH4, to prevent a blow-up in the troposphere
-  INTEGER(KIND=JPIM), PARAMETER  :: NBC = 21
+  INTEGER(KIND=JPIM), PARAMETER  :: NBC = 22
   INTEGER(KIND=JPIM),DIMENSION(NBC), PARAMETER ::BASCOE_BC=(/ &
   & IN2O  , ICFC11  , ICFC12 , ICFC113, ICFC114, &
   & ICFC115, ICH2BR2, ICCL4 , ICH3CCL3, IHCFC22, &
   & IHA1301, IHA1211, ICH3Br, ICHBR3  , ICH3CL , &
   & ICO2   , IO3    , ICH4  , IBRO    , IHBR   , &
-  & IOCS /)
+  & IOCS   , IH2 /)
   CHARACTER (LEN = 12), DIMENSION(NBC) :: BASCOE_BCNAME = &
      &      (/"n2o         " , &
      &        "cfc11       " , &
@@ -119,7 +119,8 @@ SAVE
      &        "ch4         " , &
      &        "bro         " , &
      &        "hbr         " , &
-     &        "ocs         " /)
+     &        "ocs         " , &
+     &        "h2          " /)
 
   ! Just a simple parameter, taken from BASCOE field for 1 April 2008
   ! Units in [mole/mole]
@@ -128,21 +129,21 @@ SAVE
   &  8.43E-12, 1.20E-12, 83.2E-12, 3.70E-12, 2.29E-10, &
   &  3.30E-12, 3.75E-12, 6.65E-12, 1.17E-12, 5.34E-10, &
   &  400.E-6 , 3.00E-8 , 1.74E-6 , 0.10E-12, 0.10E-12, &
-  &  266.E-12 /)
+  &  266.E-12, 5.5E-7 /)
   ! *WAERNING* o3 here is arbitrary !
   REAL(KIND=JPRB) , DIMENSION(NBC), PARAMETER ::BASCOE_BCVAL_1750=(/ &
   &  2.74E-7 , 0.00E-10, 0.00E-10, 0.00E-11, 0.00E-12, &
   &  0.00E-12, 1.20E-12, 2.94E-14, 0.00E-11, 0.00E-10, &
   &  0.00E-12, 0.00E-12, 5.30E-12, 1.20E-12, 4.57E-10, &
   &  277.E-6 , 3.00E-8 , 0.731E-6, 0.00E-12, 0.00E-12, &
-  &  266.E-12 /)
+  &  266.E-12, 4.0E-7 /)
 
   REAL(KIND=JPRB) , DIMENSION(NBC), PARAMETER ::BASCOE_BCVAL_1850=(/ &
   &  2.73E-7 , 0.00E-10, 0.00E-10, 0.00E-11, 0.00E-12, &
   &  0.00E-10, 1.20E-12, 2.94E-14, 0.00E-11, 0.00E-10, &
   &  0.00E-12, 0.00E-12, 5.30E-12, 1.20E-12, 4.57E-10, &
   &  284.E-6 , 3.00E-8 , 0.808E-6, 0.00E-12, 0.00E-12, &
-  &  266.E-12 /)
+  &  266.E-12, 4.5E-7 /)
 
 
 END MODULE BASCOE_TRACERS

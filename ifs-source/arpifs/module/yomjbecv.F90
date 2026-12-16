@@ -49,6 +49,7 @@ TYPE TECV_DATA
   !   CSETDESC          Description of each variable
   !   CECV_STD_STRINGS  Description for the errgrib files
   !   CECV_COR_STRINGS  Description of each variable in the wavelet file
+  !   CECV_CHCV         Name of the change of varaible if required
   !   NECV              Total number of ECV fields
   !   NECV_2D           Total number of 2D ECV 
   !   NECV_3D           Total number of 3D ECV 
@@ -60,11 +61,13 @@ TYPE TECV_DATA
   !   LECV_1D           True if in 1D 
   !   LECV_2D           True if 2D
   !   LECV_3D           True if 3D
+  !   LECVCHVAR         True if any change of variable
   !
   !   ------------------------------------------------------------------
   CHARACTER(LEN=20), ALLOCATABLE :: CSETDESC(:)
   CHARACTER(LEN=40), ALLOCATABLE :: CECV_STD_STRINGS(:)
   CHARACTER(LEN=40), ALLOCATABLE :: CECV_COR_STRINGS(:)
+  CHARACTER(LEN=8),  ALLOCATABLE :: CECV_CHCV(:)
   INTEGER(KIND=JPIM)             :: NECV
   INTEGER(KIND=JPIM)             :: NECV_1D
   INTEGER(KIND=JPIM)             :: NECV_2D
@@ -77,6 +80,7 @@ TYPE TECV_DATA
   LOGICAL, ALLOCATABLE           :: LECV_1D(:)
   LOGICAL, ALLOCATABLE           :: LECV_2D(:)
   LOGICAL, ALLOCATABLE           :: LECV_3D(:)
+  LOGICAL                        :: LECVCHVAR
 END TYPE TECV_DATA
 
 !     ------------------------------------------------------------------
@@ -87,6 +91,7 @@ END TYPE TECV_DATA
 !   LSKTECV             True if skin temperature in ECV
 !   LSSHECV             True if sea surface height in ECV
 !   LTSLECV             True if surface temperature in ECV
+!   LSICECV             True if sea ice concentraion in ECV
 !   NDIAECV             Level of output diagnostics
 !
 !   YRECVDATA           ECV data 
@@ -101,6 +106,8 @@ LOGICAL               :: LJB_ALPHA_CV
 LOGICAL               :: LSKTECV
 LOGICAL               :: LSSHECV
 LOGICAL               :: LTSLECV
+LOGICAL               :: LSICECV
+LOGICAL               :: LUSEXCOBS
 INTEGER(KIND=JPIM)    :: NDIAECV
 INTEGER(KIND=JPIM)    :: NINTERPTRAJ_ECV
 INTEGER(KIND=JPIM)    :: NINTERPINCR_ECV

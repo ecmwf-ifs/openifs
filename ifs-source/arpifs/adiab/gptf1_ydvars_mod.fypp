@@ -1,0 +1,290 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+MODULE GPTF1_YDVARS_MOD
+
+CONTAINS
+
+#:set config_file = os.path.dirname(_THIS_FILE_)+ '/field_config.yaml'
+#:set config = field_config.VariableConfiguration(config_file)
+#:set gmv = config.groups['GMV']
+#:set gmvs = config.groups['GMVS']
+
+SUBROUTINE GPTF1_YDVARS (YDGEOMETRY, YDML_GCONF, YDDYN, YDDYNA, YDVARS, &
+                       & LDTF1, YDCPG_BNDS, YDCPG_OPTS, LDLSTEP)
+
+!**** *GPTF1_YDVARS* - Timefilter part 1
+
+!     Purpose.
+!     --------
+!           Performs part 1 of the time-filtering for the t-dt array.
+!           Applies to variables and first-order derivatives.
+
+!           - leap-frog and ldlstep=false: px9=eps1*px9+(1-eps1-eps2)*px0
+!           - leap-frog and ldlstep=true : px9=0
+!           - sl2tl                      : px9=px0
+
+!**   Interface.
+!     ----------
+!        *CALL* *GPTF1_YDVARS(...)
+
+!        Explicit arguments :
+!        --------------------
+
+!        INPUT:
+!         KST          : start of work
+!         KEN          : depth of work
+!         LDLSTEP      : check on the last time step.
+
+!        INPUT/OUTPUT:
+
+!        Implicit arguments :  None
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.  None.
+!     ----------
+
+!     Reference.
+!     ----------
+!        ECMWF Research Department documentation of the IFS
+
+!     Author.
+!     -------
+!      Mats Hamrud  *ECMWF*
+!      Original : 92-02-01
+
+! Modifications
+! -------------
+!   Modified 15-10-01 D.Salmond FULLIMP mods
+!   J.Vivoda 03-2002 PC schemes for NH dynamics (LPC_XXXX keys)
+!   Modified 30-09-02 P.Smolikova : variable d4 in NH
+!   Modified 13-11-02 K. YESSAD : cleanings + improve vectorization.
+!   Modified 01-04-03 M.Hamrud : Revised data flow/GFL
+!   Modified 2003-07-17 C. Fischer - psvdauxt0* come from pgmv
+!   01-Oct-2003 M. Hamrud  CY28 Cleaning
+!   08-Jun-2004 J. Masek   NH cleaning (LVSLWBC, LFULLIMP)
+!   N. Wedi and K. Yessad (Jan 2008): different dev for NH model and PC scheme
+!   K. Yessad (Dec 2008): remove dummy CDLOCK
+!   K. Yessad (July 2014): Move some variables.
+!   R. El Khatib 05-Jul-2021 a bit of optimization
+! End Modifications
+!------------------------------------------------------------------
+
+USE MODEL_GENERAL_CONF_MOD , ONLY : MODEL_GENERAL_CONF_TYPE
+USE GEOMETRY_MOD           , ONLY : GEOMETRY
+USE YOMGMV                 , ONLY : TGMV
+USE PARKIND1               , ONLY : JPIM, JPRB
+USE YOMHOOK                , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMDYN                 , ONLY : TDYN
+USE YOMDYNA                , ONLY : TDYNA
+USE FIELD_VARIABLES_MOD    , ONLY : FIELD_VARIABLES
+USE CPG_OPTS_TYPE_MOD      , ONLY : CPG_BNDS_TYPE, CPG_OPTS_TYPE
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(GEOMETRY)                ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)                    ,INTENT(IN)    :: YDDYN
+TYPE(TDYNA)                   ,INTENT(IN)    :: YDDYNA
+TYPE(MODEL_GENERAL_CONF_TYPE) ,INTENT(IN)    :: YDML_GCONF
+TYPE(FIELD_VARIABLES)         ,INTENT(INOUT) :: YDVARS
+LOGICAL                       ,INTENT(IN)    :: LDTF1
+TYPE(CPG_BNDS_TYPE)           ,INTENT(IN)    :: YDCPG_BNDS
+TYPE(CPG_OPTS_TYPE)           ,INTENT(IN)    :: YDCPG_OPTS
+LOGICAL                       ,INTENT(IN)    :: LDLSTEP 
+!     ------------------------------------------------------------------
+REAL(KIND=JPRB) :: ZREST, ZRESTM
+INTEGER(KIND=JPIM) :: JGFL, JROF, JLEV, JFLD
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('GPTF1_YDVARS',0,ZHOOK_HANDLE)
+ASSOCIATE(YDDIM=>YDGEOMETRY%YRDIM,YDDIMV=>YDGEOMETRY%YRDIMV, YDDIMF=>YDML_GCONF%YRDIMF)
+ASSOCIATE(NFTHER=>YDDIMF%NFTHER, NFLEVG=>YDDIMV%NFLEVG, REPS1=>YDDYN%REPS1, REPS2=>YDDYN%REPS2, REPSM1=>YDDYN%REPSM1, REPSM2=>YDDYN%REPSM2)
+!     ------------------------------------------------------------------
+
+!*       1. PERFORM TIME FILTER (PART 1)
+!           ----------------------------
+
+IF (.NOT.LDLSTEP) THEN
+  ZREST  = 1.0_JPRB-(REPS1+REPS2)
+  ZRESTM = 1.0_JPRB-(REPSM1+REPSM2)
+ENDIF
+
+IF (LDTF1) THEN
+
+  IF (YDDYNA%LTWOTL) THEN
+
+!$ACDC PARALLEL, TARGET=OpenMP/OpenMPSingleColumn/OpenACCSingleColumn, NAME=LTWOTL {
+
+    YDVARS%U%T9=YDVARS%U%T0
+    YDVARS%V%T9=YDVARS%V%T0
+
+!$ACDC }
+
+    IF(YDDYNA%LGRADSP)THEN
+
+!$ACDC PARALLEL, TARGET=OpenMP/OpenMPSingleColumn/OpenACCSingleColumn, NAME=LGRADSP {
+
+      YDVARS%SGRTL%T9=YDVARS%SGRTL%T0
+      YDVARS%SGRTM%T9=YDVARS%SGRTM%T0
+
+!$ACDC }
+
+    ENDIF
+
+
+    IF(YDDYNA%LPC_FULL)THEN
+
+!$ACDC SKIP {
+
+      YDVARS%T%T9   = YDVARS%T%T0
+      YDVARS%SP%T9  = YDVARS%SP%T0
+      YDVARS%T%DL9  = YDVARS%T%DL
+      YDVARS%SP%DL9 = YDVARS%SP%DL
+      YDVARS%T%DM9  = YDVARS%T%DM
+      YDVARS%SP%DM9 = YDVARS%SP%DM
+
+      DO JGFL = 1, SIZE (YDVARS%GFL_PTR)
+        IF (YDVARS%GFL_PTR (JGFL)%YCOMP%LT9) THEN
+          YDVARS%GFL_PTR (JGFL)%T9=YDVARS%GFL_PTR (JGFL)%T0
+        ENDIF
+      ENDDO
+
+      IF (YDDYNA%LNHDYN) THEN
+        YDVARS%SPD%T9  = YDVARS%SPD%T0
+        YDVARS%SVD%T9  = YDVARS%SVD%T0
+        YDVARS%SPD%DL9 = YDVARS%SPD%DL
+        YDVARS%SVD%DL9 = YDVARS%SVD%DL
+        YDVARS%SPD%DM9 = YDVARS%SPD%DM
+        YDVARS%SVD%DM9 = YDVARS%SVD%DM
+      ENDIF
+
+!$ACDC }
+
+    ENDIF
+
+  ELSE ! LTWOTL
+
+!$ACDC SKIP {
+
+    IF (.NOT.LDLSTEP) THEN
+
+      DO JLEV = 1, NFLEVG
+        DO JROF = YDCPG_BNDS%KIDIA, YDCPG_BNDS%KFDIA
+          YDVARS%U%T9  (JROF,JLEV) = REPS1*YDVARS%U%T9  (JROF,JLEV)+ZREST*YDVARS%U%T0  (JROF,JLEV)
+          YDVARS%V%T9  (JROF,JLEV) = REPS1*YDVARS%V%T9  (JROF,JLEV)+ZREST*YDVARS%V%T0  (JROF,JLEV)
+          YDVARS%DIV%T9(JROF,JLEV) = REPS1*YDVARS%DIV%T9(JROF,JLEV)+ZREST*YDVARS%DIV%T0(JROF,JLEV)
+        ENDDO
+      ENDDO
+
+      DO JROF = YDCPG_BNDS%KIDIA, YDCPG_BNDS%KFDIA
+        YDVARS%SP%T9 (JROF) = REPS1*YDVARS%SP%T9 (JROF)+ZREST*YDVARS%SP%T0(JROF)
+        YDVARS%SP%DL9(JROF) = REPS1*YDVARS%SP%DL9(JROF)+ZREST*YDVARS%SP%DL(JROF)
+        YDVARS%SP%DM9(JROF) = REPS1*YDVARS%SP%DM9(JROF)+ZREST*YDVARS%SP%DM(JROF)
+      ENDDO
+
+      IF(NFTHER >= 1) THEN
+        DO JLEV = 1, NFLEVG
+          DO JROF = YDCPG_BNDS%KIDIA, YDCPG_BNDS%KFDIA
+            YDVARS%T%T9 (JROF,JLEV) = REPS1*YDVARS%T%T9 (JROF,JLEV)+ZREST*YDVARS%T%T0(JROF,JLEV)
+            YDVARS%T%DL9(JROF,JLEV) = REPS1*YDVARS%T%DL9(JROF,JLEV)+ZREST*YDVARS%T%DL(JROF,JLEV)
+            YDVARS%T%DM9(JROF,JLEV) = REPS1*YDVARS%T%DM9(JROF,JLEV)+ZREST*YDVARS%T%DM(JROF,JLEV)
+          ENDDO
+        ENDDO
+      ENDIF
+
+      IF(YDDYNA%LNHDYN) THEN
+        DO JLEV = 1, NFLEVG
+          DO JROF = YDCPG_BNDS%KIDIA, YDCPG_BNDS%KFDIA
+            YDVARS%SPD%T9 (JROF,JLEV) = REPS1*YDVARS%SPD%T9 (JROF,JLEV)+ZREST*YDVARS%SPD%T0(JROF,JLEV)
+            YDVARS%SVD%T9 (JROF,JLEV) = REPS1*YDVARS%SVD%T9 (JROF,JLEV)+ZREST*YDVARS%SVD%T0(JROF,JLEV)
+            YDVARS%SPD%DL9(JROF,JLEV) = REPS1*YDVARS%SPD%DL9(JROF,JLEV)+ZREST*YDVARS%SPD%DL(JROF,JLEV)
+            YDVARS%SVD%DL9(JROF,JLEV) = REPS1*YDVARS%SVD%DL9(JROF,JLEV)+ZREST*YDVARS%SVD%DL(JROF,JLEV)
+            YDVARS%SPD%DM9(JROF,JLEV) = REPS1*YDVARS%SPD%DM9(JROF,JLEV)+ZREST*YDVARS%SPD%DM(JROF,JLEV)
+            YDVARS%SVD%DM9(JROF,JLEV) = REPS1*YDVARS%SVD%DM9(JROF,JLEV)+ZREST*YDVARS%SVD%DM(JROF,JLEV)
+          ENDDO
+        ENDDO
+      ENDIF
+
+      DO JGFL = 1, SIZE (YDVARS%GFL_PTR)
+        IF (YDVARS%GFL_PTR (JGFL)%YCOMP%LT9) THEN
+          DO JLEV = 1, NFLEVG
+            DO JROF = YDCPG_BNDS%KIDIA, YDCPG_BNDS%KFDIA
+              YDVARS%GFL_PTR (JGFL)%T9(JROF,JLEV)=REPSM1*YDVARS%GFL_PTR (JGFL)%T9(JROF,JLEV)+ZRESTM*YDVARS%GFL_PTR (JGFL)%T0(JROF,JLEV)
+            ENDDO
+          ENDDO
+        ENDIF
+      ENDDO
+      
+    ELSE
+
+#:for v in gmv.variables
+      YDVARS%${v.name}$%T1  = 0.0_JPRB
+      YDVARS%${v.name}$%T9  = 0.0_JPRB
+      YDVARS%${v.name}$%PH9 = 0.0_JPRB
+      YDVARS%${v.name}$%DL  = 0.0_JPRB
+      YDVARS%${v.name}$%DM  = 0.0_JPRB
+      YDVARS%${v.name}$%DL9 = 0.0_JPRB
+      YDVARS%${v.name}$%DM9 = 0.0_JPRB
+#:endfor
+#:for v in gmvs.variables
+      YDVARS%${v.name}$%T1  = 0.0_JPRB
+      YDVARS%${v.name}$%T9  = 0.0_JPRB
+      YDVARS%${v.name}$%PH9 = 0.0_JPRB
+      YDVARS%${v.name}$%DL  = 0.0_JPRB
+      YDVARS%${v.name}$%DM  = 0.0_JPRB
+      YDVARS%${v.name}$%DL9 = 0.0_JPRB
+      YDVARS%${v.name}$%DM9 = 0.0_JPRB
+#:endfor
+
+
+      DO JGFL = 1, SIZE (YDVARS%GFL_PTR)
+        IF (YDVARS%GFL_PTR (JGFL)%YCOMP%LT9) THEN
+          YDVARS%GFL_PTR (JGFL)%T9=0.0_JPRB
+        ENDIF
+      ENDDO
+
+    ENDIF
+
+!$ACDC }
+
+  ENDIF ! LTWOTL
+
+ELSE ! LDTF1
+
+  IF (YDDYNA%LGRADSP)THEN
+
+!$ACDC PARALLEL, TARGET=OpenMP/OpenMPSingleColumn/OpenACCSingleColumn, NAME=NOTLDTF1 {
+
+    YDVARS%SGRTL%T9=YDVARS%SGRTL%T0
+    YDVARS%SGRTM%T9=YDVARS%SGRTM%T0
+
+!$ACDC }
+
+  ENDIF
+
+ENDIF ! LDTF1
+
+!     ------------------------------------------------------------------
+
+END ASSOCIATE
+END ASSOCIATE
+IF (LHOOK) CALL DR_HOOK('GPTF1_YDVARS',1,ZHOOK_HANDLE)
+END SUBROUTINE GPTF1_YDVARS
+
+END MODULE GPTF1_YDVARS_MOD

@@ -1,44 +1,10 @@
 ! (C) Copyright 1989- ECMWF.
-!
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!     ------------------------------------------------------------------
-
-!**   *SUVDF* IS THE SET-UP ROUTINE FOR COMMON BLOCK *YOEVDF*
-
-!     A.C.M. BELJAARS         E.C.M.W.F.       2/11/89
-
-!     PURPOSE
-!     -------
-
-!          THIS ROUTINE INITIALIZES THE CONSTANTS IN COMMON BLOCK
-!     *YOEVDF*
-
-!     INTERFACE.
-!     ----------
-
-!     CALL *SUVDF* FROM *SUPHEC*
-
-!     METHOD.
-!     -------
-
-!     EXTERNALS.
-!     ----------
-
-!     NONE.
-
-!     REFERENCE.
-!     ----------
-
-!     MODIFICATIONS
-!     -------------
-!     J.-J. MORCRETTE         E.C.M.W.F.      91/07/14
-!        M.Hamrud      01-Oct-2003 CY28 Cleaning
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUVDF(YDVDF)
 
@@ -109,8 +75,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 !                 --------------------------
 
 IF (LHOOK) CALL DR_HOOK('SUVDF',0,ZHOOK_HANDLE)
-ASSOCIATE(REPS1WDS=>YDVDF%REPS1WDS,REPS2WDS=>YDVDF%REPS2WDS,&
- & RETAWDS=>YDVDF%RETAWDS)
+ASSOCIATE(REPS1WDS=>YDVDF%REPS1WDS,REPS2WDS=>YDVDF%REPS2WDS,RETAWDS=>YDVDF%RETAWDS)
 RLAM => YDVDF%RLAM
 RVDIFTS => YDVDF%RVDIFTS
 RFAC_TWO_COEF => YDVDF%RFAC_TWO_COEF

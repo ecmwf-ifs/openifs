@@ -19,4 +19,4 @@
       IF (MM .GT. 2) IYYY=IYYY-1
       IF (IYYY .LE. 0) IYYY=IYYY-1
       RETURN
-      END
+      END SUBROUTINE INVJUL

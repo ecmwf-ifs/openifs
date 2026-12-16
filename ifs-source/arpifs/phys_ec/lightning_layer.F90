@@ -56,6 +56,7 @@ SUBROUTINE LIGHTNING_LAYER(&
 !     --------------
 !     P. Lopez 08/10/2015 : Added separate routine for lightning NOx computations.
 !     P. Lopez 25/03/2021 : Extended usage to the case of explicit convection (i.e. at very high resolutions).
+!     P. Bechtold 26/03/2024 : Extended usage to the case of strong convection handover to stratiform cloud scheme
 
 !-----------------------------------------------------------------------
 
@@ -66,7 +67,7 @@ USE YOECLDP   ,ONLY : NCLDQL, NCLDQI, NCLDQR, NCLDQS
 USE YOMCST    ,ONLY : RD
 USE YOMPHYDER ,ONLY : DIMENSION_TYPE, STATE_TYPE, AUX_TYPE, &
                     & AUX_DIAG_TYPE, KEYS_LOCAL_TYPE, FLUX_TYPE
-USE VARIABLE_MODULE, ONLY: VARIABLE_3D
+USE VARIABLE_MODULE, ONLY: VARIABLE_3RB
 USE YOMCST    , ONLY : TCST
 USE YOETHF    , ONLY : TTHF  
 USE YOMDYNCORE, ONLY : RPLDARE, RPLRG
@@ -82,7 +83,7 @@ TYPE (KEYS_LOCAL_TYPE)         , INTENT (IN)    :: LLKEYS
 TYPE (STATE_TYPE)              , INTENT (IN)    :: STATE
 TYPE (AUX_DIAG_TYPE)           , INTENT (INOUT) :: PDIAG
 TYPE (FLUX_TYPE)               , INTENT (IN)    :: FLUX
-TYPE (VARIABLE_3D)             , INTENT (INOUT) :: VNOEMI
+TYPE (VARIABLE_3RB)            , INTENT (INOUT) :: VNOEMI
 
 !-----------------------------------------------------------------------
 
@@ -108,19 +109,30 @@ LOGICAL :: LLLINOX(KDIM%KLON)
 IF (LHOOK) CALL DR_HOOK('LIGHTNING_LAYER',0,ZHOOK_HANDLE)
 
 ASSOCIATE(LCHEM_LIGHT=>YDMODEL%YRML_CHEM%YRCHEM%LCHEM_LIGHT, &
-        & LMFPEN=>YDMODEL%YRML_PHY_EC%YRECUMF%LMFPEN)
+        & LMFPEN=>YDMODEL%YRML_PHY_EC%YRECUMF%LMFPEN, RMFDPREC=>YDMODEL%YRML_PHY_EC%YRECUMF%RMFDPREC)
 
 !     ------------------------------------------------------------------
 
 ! Decide which precipitation fluxes and cloud condensate amounts 
 ! to use, depending on whether convection is treated explicitly or implicitly.
 IF (LMFPEN) THEN
-  DO JK = 0, KDIM%KLEV
-    DO JL = KDIM%KIDIA, KDIM%KFDIA
-      ZFPLCL(JL,JK) = FLUX%PFPLCL(JL,JK)
-      ZFPLCN(JL,JK) = FLUX%PFPLCN(JL,JK)
+  IF(RMFDPREC<0.05_JPRB) THEN
+    DO JK = 0, KDIM%KLEV
+      DO JL = KDIM%KIDIA, KDIM%KFDIA
+        ZFPLCL(JL,JK) = FLUX%PFPLCL(JL,JK)
+        ZFPLCN(JL,JK) = FLUX%PFPLCN(JL,JK)
+      ENDDO
     ENDDO
-  ENDDO
+  ELSE
+ ! In case of convective precip handover (detrainment) to stratiform scheme
+ ! use the "original"=non detrained convective fluxes to retain identical results
+    DO JK = 0, KDIM%KLEV
+      DO JL = KDIM%KIDIA, KDIM%KFDIA
+        ZFPLCL(JL,JK) = FLUX%PFPLCLO(JL,JK) 
+        ZFPLCN(JL,JK) = FLUX%PFPLCNO(JL,JK)
+      ENDDO
+    ENDDO
+  ENDIF
   DO JK = 1, KDIM%KLEV
     DO JL = KDIM%KIDIA, KDIM%KFDIA
       ZLU(JL,JK) = PDIAG%ZLU(JL,JK)

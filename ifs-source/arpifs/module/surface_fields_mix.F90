@@ -101,6 +101,12 @@ MODULE SURFACE_FIELDS_MIX
 !        P. Bechtold 11-Feb-2020 add -10C and more CAPE/CIN convection parameters
 !        M. Chrust 6/08/2021 Add a copy consructor (used in STEPX)
 !        R. Forbes 01-06-2022 Increased JPMAXSFLDS from 622 to 694 for 6*12 prectype freq/sev fields
+!        T. Becker   08-Mar-2022 Add vert.-int. vars for energy diag, VITHE, VIPIE, VIPILE, VIKE
+!        F. Vana     17-Oct-2022 Added 13 vars with divergence of vert. integrals
+!        P. Berrisford 21-Dec-2022 Added 25 parameters for vert.-int. mass, ozone, energy budgets
+!        I. Ayan-Miguez May 2023 Add VSURF2 and VSURF3 with calibrated surface spatially distributed fields
+!        E. Russo: Increased JPMAXSFLDS from 694 to 840  to allow the possibility to have tropospheric diagnostics for all chemical
+!        species
 !--------------------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -115,7 +121,7 @@ SAVE
 #include "abor1.intfb.h"
 !     -------------------------------------------------------------------------
 
-INTEGER(KIND=JPIM), PARAMETER :: JPMAXSFLDS=694 ! Max number of fields in individual group  !KPP
+INTEGER(KIND=JPIM), PARAMETER :: JPMAXSFLDS=840 ! Max number of fields in individual group  !KPP
 INTEGER(KIND=JPIM), PARAMETER :: JPMAXSTRAJ=100 ! Dimension of NSTRAJGRIB
 INTEGER(KIND=JPIM) :: NOFFTRAJ                  ! Offset in surf trajectory
 INTEGER(KIND=JPIM) :: NOFFTRAJ_CST              ! Offset in "constant" surf trajectory
@@ -300,6 +306,10 @@ TYPE TYPE_SFL_VARSF
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YLAN  =>NULL()  ! fraction of land
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YSST  =>NULL()  ! (open) sea surface temperature
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YSSS  =>NULL()  ! sea surface salinity
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YICALB=>NULL()  ! sea ice albedo
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YICTH =>NULL()  ! ice thickness
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YSNTH =>NULL()  ! snow on ice thickness
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YESIC =>NULL()  ! effective sea ice concentration
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YLZ0H =>NULL()  ! logarithm of roughness length for heat
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YCVL  =>NULL()  ! low vegetation cover
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YCO2TYP=>NULL() ! co2 photosynthesis type (c3/c4) for low vegetation cover
@@ -310,10 +320,15 @@ TYPE TYPE_SFL_VARSF
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YFWET =>NULL()  ! wetland fraction
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YLAIL =>NULL()  ! low vegetation LAI
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YLAIH =>NULL()  ! high vegetation LAI
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YLAILP=>NULL()  ! low vegetation LAI, previous time step
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YLAIHP=>NULL()  ! high vegetation LAI, previous time step
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YAVGPAR=>NULL() ! average PAR
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YISOP_EP=>NULL()! Isoprene emission potential
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YSOTY =>NULL()  ! soil type
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YCLK  =>NULL()  ! lake cover
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YDL   =>NULL()  ! lake depth
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YCI   =>NULL()  ! sea ice fraction
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YCIL  =>NULL()  ! land ice fraction
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YUCUR =>NULL()  ! U-component of the ocean current
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YVCUR =>NULL()  ! V-component of the ocean current
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YZ0RLF=>NULL()  ! gravity * vegetation roughness length
@@ -343,6 +358,8 @@ TYPE TYPE_SFL_VARSF
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YAERDEP=>NULL() ! dust emission potential
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YAERLTS=>NULL() ! dust lifting threshold speed
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YAERSCC=>NULL() ! dust soil clay content
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YAERHDD=>NULL() ! HDD Climatology
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YWORLDREGION=>NULL() ! socio-economic world region
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YDSF   =>NULL() ! dust source function
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YDSZ   =>NULL() ! dust size distribution modulation
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YCHEMFLXO(:)=>NULL() ! total chemistry flux (emissions + deposition)
@@ -354,6 +371,100 @@ TYPE TYPE_SFL_VARSF
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YNUDM=>NULL()   ! nudging mask
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YVF(:) => NULL()
 END TYPE TYPE_SFL_VARSF
+
+! * Group S2=VSURF2: 2D surface spatially distributed fields
+TYPE TYPE_SFL_VSURF2
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCOVH2D    =>NULL() ! Cover vegetation for high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCOVL2D    =>NULL() ! Cover vegetation for low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVHSTRH2D   =>NULL() ! Param. in humidity stress function high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVHSTRL2D   =>NULL() ! Param. in humidity stress function low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVLAMSKH2D  =>NULL() ! Unstable skin layer conduct. High veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVLAMSKL2D  =>NULL() ! Unstable skin layer conduct. Low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVLAMSKSH2D =>NULL() ! Stable skin layer conduct. High veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVLAMSKSL2D =>NULL() ! Stable skin layer conduct. Low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVRSMINH2D  =>NULL() ! Min. Stomatal resistance. High veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVRSMINL2D  =>NULL() ! Min. Stomatal resistance. Low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVZ0HH2D    =>NULL() ! Roughness length of heat high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVZ0HL2D    =>NULL() ! Roughness length of heat low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVZ0MH2D    =>NULL() ! Roughness length of momentum high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVZ0ML2D    =>NULL() ! Roughness length of momentum low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVAHL2D     =>NULL() ! Coef. herbaceous water stress response low veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVAMMAXH2D  =>NULL() ! Leaf photosynthetic capacity high veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVAMMAXL2D  =>NULL() ! Leaf photosynthetic capacity low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVBHL2D     =>NULL() ! Coef. herbaceous water stress response low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCEH2D     =>NULL() ! SLA sensitivity to nitrogen concentration high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCEL2D     =>NULL() ! SLA sensitivity to nitrogen concentration low veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCFH2D     =>NULL() ! Lethal min value of SLA high veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCFL2D     =>NULL() ! Lethal min value of SLA low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCNAH2D    =>NULL() ! Nitrogen concentration of active biomass high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVCNAL2D    =>NULL() ! Nitrogen concentration of active biomass low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVDMAXH2D   =>NULL() ! Max. especific humidity deficit tolerated by high veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVDMAXL2D   =>NULL() ! Max. especific humidity deficit tolerated by low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVEPSOH2D   =>NULL() ! Max. initial quantum use efficiency high veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVEPSOL2D   =>NULL() ! Max. initial quantum use efficiency low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVF2IH2D    =>NULL() ! Critical normalized swc for stress parameterisation high veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVF2IL2D    =>NULL() ! Critical normalized swc for stress parameterisation low veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVFZEROSTH2D=>NULL() !
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVFZEROSTL2D=>NULL() !
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVGAMMH2D   =>NULL() ! CO2 compensation concentration high veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVGAMML2D   =>NULL() ! CO2 compensation concentration low veg.  
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVGCH2D     =>NULL() ! Cuticular conductance high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVGCL2D     =>NULL() ! Cuticular conductance low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVGMESH2D   =>NULL() ! Mesophyll conductance high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVGMESL2D   =>NULL() ! Mesophyll conductance low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVLAIMINH2D =>NULL() ! Min. LAI high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVLAIMINL2D =>NULL() ! Min. LAI low veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVQDAMMAXH2D=>NULL() ! Q10 function leaf photosynt. capacity high veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVQDAMMAXL2D=>NULL() ! Q10 function leaf photosynt. capacity low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVQDGAMMH2D =>NULL() ! Q10 funct. CO2 compensation concentration high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVQDGAMML2D =>NULL() ! Q10 funct. CO2 compensation concentration low veg. 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVQDGMESH2D =>NULL() ! Q10 funct. mesophyll conductance high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVQDGMESL2D =>NULL() ! Q10 funct. mesophyll conductance low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVSEFOLDH2D =>NULL() ! E-folding time senescense high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVSEFOLDL2D =>NULL() ! E-folding time senescense low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT1AMMAXH2D=>NULL() ! Min. ref. temp. response funct. leaf photosynt. capacity high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT1AMMAXL2D=>NULL() ! Min. ref. temp. response funct. leaf photosynt. capacity low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT1GMESH2D =>NULL() ! Min. ref. temp. response funct. mesophyll conductance high veg
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT1GMESL2D =>NULL() ! Min. ref. temp. response funct. mesophyll conductance low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT2AMMAXH2D=>NULL() ! Max. ref. temp. response funct. leaf photosynt. capacity high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT2AMMAXL2D=>NULL() ! Max. ref. temp. response funct. leaf photosynt. capacity low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT2GMESH2D =>NULL() ! Max. ref. temp. response funct. mesophyll conductance high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVT2GMESL2D =>NULL() ! Max. ref. temp. response funct. mesophyll conductance low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVTOPTH2D   =>NULL() ! Optimum temp. compensation point high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVTOPTL2D   =>NULL() ! Optimum temp. compensation point low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRXBOMEGAMH2D=>NULL() ! Foliage scattering coeff. high veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRXBOMEGAML2D=>NULL() ! Foliage scattering coeff. low veg.
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVRSMINB2D  =>NULL() ! Bare soil minimum resistance
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVANMAXH2D  =>NULL() ! derived SDP
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVANMAXL2D  =>NULL() ! derived SDP
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVBSLAI_NITROH2D =>NULL() ! derived SDP
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YRVBSLAI_NITROL2D =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YS2(:)       =>NULL() 
+END TYPE TYPE_SFL_VSURF2
+
+! *Group S3=VSURF3: 3D surface spatially distributed fields
+TYPE TYPE_SFL_VSURF3
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRCGDRYM3D   => NULL() ! Heat capacity of soil 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRLAMBDAM3D  => NULL() ! Lambda factor for van Genuchten
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRMVGALPHA3D => NULL() ! Alpha in van Genuchten
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRNFACM3D    => NULL() ! N exponent in van Genuchten
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRWCONSM3D   => NULL() ! Water conductivity at saturation
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRWRESTM3D   => NULL() ! van Genuchten rwrst
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRWSATM3D    => NULL() ! Soil water content at saturation
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRVROOTSAH3D => NULL() ! Percentage of roots in each soil layer high veg.
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRVROOTSAL3D => NULL() ! Percentage of roots in each soil layer low veg.
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRLAMBDADRYM3D =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRLAMSAT1M3D =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRRCSOILM3D  =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRWCAPM3D    =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRWPWPM3D    =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRMFACM3D    =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRDMAXM3D    =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YRDMINM3D    =>NULL() ! derived SDP 
+  TYPE(TYPE_SURF_MTL_3D), POINTER :: YS3(:)       => NULL()
+END TYPE TYPE_SFL_VSURF3
+
+
 
 ! * Group VP=VCLIP: deep soil diagnostic fields:
 TYPE TYPE_SFL_VCLIP
@@ -384,6 +495,8 @@ TYPE TYPE_SFL_VCLIN
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YACPR  =>NULL() ! averaged convective precipitaion rate
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YACCPR =>NULL() ! accumulated total precipitaion for assimilation
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YACCPR5=>NULL() ! accumulated total precipitaion for assimilation (trajectory)
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YACCLITOT =>NULL()  ! accumulated total lightning for assimilation
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YACCLITOT5 =>NULL() ! accumulated total lightning for assimilation (trajectory)
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YVN(:) => NULL()
 END TYPE TYPE_SFL_VCLIN
 
@@ -485,6 +598,8 @@ TYPE TYPE_SFL_VDIAG
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YMSL      =>NULL()  ! Mean sea level pressure
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YSP       =>NULL()  ! Surface pressure
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YTCC      =>NULL()  ! Total cloud cover
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YSCF      =>NULL()  ! Snow cover fraction
+
   TYPE(TYPE_SURF_MTL_2D), POINTER :: Y10U      =>NULL()  ! U-wind at 10 m
   TYPE(TYPE_SURF_MTL_2D), POINTER :: Y10V      =>NULL()  ! V-wind at 10 m
   TYPE(TYPE_SURF_MTL_2D), POINTER :: Y2T       =>NULL()  ! Temperature at 2 m
@@ -565,6 +680,48 @@ TYPE TYPE_SFL_VDIAG
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YMXCAP6(:)=>NULL() ! Bins for maximum CAPE in last 6 hours
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YMXCAPS6(:)=>NULL()! Bins for maximum CAPE-Shear in last 6 hours
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YTROPOTP  =>NULL() ! Pressure of thermal tropopause
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YVITHE    =>NULL() ! vertically-integrated thermal energy
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YVIPIE    =>NULL() ! vert.-int. potential+internal energy
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YVIPILE   =>NULL() ! vert.-int. potential+internal+latent energy
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YVIKE     =>NULL() ! vert.-int. kinetic energy       
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YVITOE    =>NULL() ! vert.-int. total energy       
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YVIWEN    =>NULL() ! vert.-int. water enthalpy       
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIEM   => NULL() ! time-int. vert.-int. eastward mass flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINM   => NULL() ! time-int. vert.-int. northward mass flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIEWV  => NULL() ! time-int. vert.-int. eastward water vapour flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINWV  => NULL() ! time-int. vert.-int. northward water vapour flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIELW  => NULL() ! time-int. vert.-int. eastward cloud liquid water flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINLW  => NULL() ! time-int. vert.-int. northward cloud liquid water flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIEIW  => NULL() ! time-int. vert.-int. eastward cloud ice water flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINIW  => NULL() ! time-int. vert.-int. northward cloud ice water flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIER   => NULL() ! time-int. vert.-int. eastward rain flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINR   => NULL() ! time-int. vert.-int. northward rain flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIES   => NULL() ! time-int. vert.-int. eastward snow flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINS   => NULL() ! time-int. vert.-int. northward snow flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIEOZ  => NULL() ! time-int. vert.-int. eastward ozone flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINOZ  => NULL() ! time-int. vert.-int. northward ozone flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVISOZ  => NULL() ! time-int. vert.-int. net source of ozone
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIEEN  => NULL() ! time-int. vert.-int. eastward enthalpy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINEN  => NULL() ! time-int. vert.-int. northward enthalpy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIEG   => NULL() ! time-int. vert.-int. eastward geopotential flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVING   => NULL() ! time-int. vert.-int. northward geopotential flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIEKE  => NULL() ! time-int. vert.-int. eastward kinetic energy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINKE  => NULL() ! time-int. vert.-int. northward kinetic energy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVIETE  => NULL() ! time-int. vert.-int. eastward total energy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIVINTE  => NULL() ! time-int. vert.-int. northward total energy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIM  => NULL() ! time-int. divergence of vert.-int. mass flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIWV => NULL() ! time-int. divergence of vert.-int. water vapour flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVILW => NULL() ! time-int. divergence of vert.-int. cloud liquid water flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIIW => NULL() ! time-int. divergence of vert.-int. cloud ice water flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIR  => NULL() ! time-int. divergence of vert.-int. rain flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIS  => NULL() ! time-int. divergence of vert.-int. snow flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIOZ => NULL() ! time-int. divergence of vert.-int. ozone flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIEN => NULL() ! time-int. divergence of vert.-int. enthalpy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIG  => NULL() ! time-int. divergence of vert.-int. geopotential flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIKE => NULL() ! time-int. divergence of vert.-int. kinetic energy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVITE => NULL() ! time-int. divergence of vert.-int. total energy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIWEN => NULL() ! time-int. divergence of vert.-int. water enthalpy flux
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTIDVIWG => NULL() ! time-int. divergence of vert.-int. water geopotential flux
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YTSRC     =>NULL() ! Top solar radiation clear sky
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YTTRC     =>NULL() ! Top thermal radiation clear sky
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YSSRC     =>NULL() ! Surface solar radiation clear sky
@@ -595,6 +752,7 @@ TYPE TYPE_SFL_VDIAG
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YZTWETB1  =>NULL() ! Height of 1 deg wet bulb temperature
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YTCGHG(:) =>NULL() ! Total column greenhouse gases
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YTCCHEM(:)=>NULL() ! Total column chemistry
+  TYPE(TYPE_SURF_MTL_2D), POINTER :: YTRCCHEM(:)=>NULL() ! Tropospheric column chemistry
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YAERODIAG(:,:)=>NULL()! Per-aerosol-type diagnostics
   TYPE(TYPE_SURF_MTL_2D), POINTER :: YAERO_WVL_DIAG(:,:)=>NULL()! Per-wavelength aerosol optical diagnostics
   TYPE(TYPE_SURF_MTL_2D), POINTER :: Y100U     =>NULL() ! 100m zonal wind
@@ -741,6 +899,7 @@ TYPE TYPE_SFL_OCE
   TYPE (TYPE_SURF_MTL_2D), POINTER :: YSSS  =>NULL()  ! sea surface salinity
   TYPE (TYPE_SURF_MTL_2D), POINTER :: YTEM3 =>NULL()  ! pottemp avg 300m
   TYPE (TYPE_SURF_MTL_2D), POINTER :: YSAL3 =>NULL()  ! salt avg 300m
+  TYPE (TYPE_SURF_MTL_2D), POINTER :: YSSHIB  =>NULL()  ! sea level + inverse barameter
   TYPE (TYPE_SURF_MTL_2D), POINTER :: YOC(:) => NULL()
 END TYPE TYPE_SFL_OCE
 
@@ -827,6 +986,16 @@ TYPE :: TSURF
   TYPE(TYPE_SURF_GEN)          :: YSD_VFD
   TYPE(TYPE_SFL_VARSF)         :: YSD_VF
   
+! Vsurf2 (2D surface spatially distributed fields)
+REAL(KIND=JPRB), ALLOCATABLE :: SD_S2 (:,:,:)
+TYPE(TYPE_SURF_GEN)          :: YSD_S2D
+TYPE(TYPE_SFL_VSURF2)        :: YSD_S2
+
+! Vsurf3 (3D surface spatially distributed fields)
+REAL(KIND=JPRB), ALLOCATABLE :: SD_S3 (:,:,:,:)
+TYPE(TYPE_SURF_GEN)          :: YSD_S3D
+TYPE(TYPE_SFL_VSURF3)         :: YSD_S3
+
   ! Vclip
   REAL(KIND=JPRB), ALLOCATABLE :: SD_VP (:,:,:)
   TYPE(TYPE_SURF_GEN)          :: YSD_VPD
@@ -1427,7 +1596,11 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('SURFACE_FIELDS_MIX:GPPOPER',0,ZHOOK_HANDLE)
 IF(PRESENT(KBL)) THEN
-  CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_SB(:,:,:,KBL),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM)
+  IF (YDSURF%YSP_SBD%NLEVS > 4)THEN 
+    CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_SB(:,:,:,KBL),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM,K3D=1)
+  ELSE
+    CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_SB(:,:,:,KBL),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM)
+  ENDIF
   CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_SG(:,:,:,KBL),YDSURF%YSP_SGD,YDSURF%YSP_SG%YSG,YDCOM,K3D=1)
   CALL GPOPER_2(YDDYN,CDACT,YDSURF%SP_SL(:,:,KBL)  ,YDSURF%YSP_SLD,YDSURF%YSP_SL%YSL,YDCOM)
   CALL GPOPER_2(YDDYN,CDACT,YDSURF%SP_RR(:,:,KBL)  ,YDSURF%YSP_RRD,YDSURF%YSP_RR%YRR,YDCOM)
@@ -1436,7 +1609,11 @@ IF(PRESENT(KBL)) THEN
   CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_EP(:,:,:,KBL),YDSURF%YSP_EPD,YDSURF%YSP_EP%YEP,YDCOM)
   CALL GPOPER_2(YDDYN,CDACT,YDSURF%SP_X2(:,:,KBL)  ,YDSURF%YSP_X2D,YDSURF%YSP_X2%YX2,YDCOM)
 ELSE
-  IF(PRESENT(PSP_SB)) CALL GPOPER_3(YDDYN,CDACT,PSP_SB(:,:,:),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM)
+  IF (YDSURF%YSP_SBD%NLEVS > 4)THEN
+   IF(PRESENT(PSP_SB)) CALL GPOPER_3(YDDYN,CDACT,PSP_SB(:,:,:),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM,K3D=1)
+  ELSE
+   IF(PRESENT(PSP_SB)) CALL GPOPER_3(YDDYN,CDACT,PSP_SB(:,:,:),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM)
+  ENDIF
   IF(PRESENT(PSP_SG)) CALL GPOPER_3(YDDYN,CDACT,PSP_SG(:,:,:),YDSURF%YSP_SGD,YDSURF%YSP_SG%YSG,YDCOM,K3D=1)
   IF(PRESENT(PSP_SL)) CALL GPOPER_2(YDDYN,CDACT,PSP_SL(:,:)  ,YDSURF%YSP_SLD,YDSURF%YSP_SL%YSL,YDCOM)
   IF(PRESENT(PSP_RR)) CALL GPOPER_2(YDDYN,CDACT,PSP_RR(:,:)  ,YDSURF%YSP_RRD,YDSURF%YSP_RR%YRR,YDCOM)
@@ -1451,7 +1628,7 @@ END SUBROUTINE GPPOPER
 !=========================================================================
 
 SUBROUTINE GPOPER(YDDIM,YDDYN,CDACT,YDSURF,KBL,K2D,PSP_SB,PSP_SG,PSP_SL,PSP_RR,PSP_CL,PSP_OM,&
- & PSD_VF,PSD_VD,PSD_SM,PSD_VV,PSD_WS,PSD_V2,PSD_V3,PSD_OC,YDCOM,PFIELD,PFIELD2)
+ & PSD_VF,PSD_S2,PSD_S3,PSD_VD,PSD_SM,PSD_VV,PSD_WS,PSD_V2,PSD_V3,PSD_OC,YDCOM,PFIELD,PFIELD2)
 
 !Operations on ALL surface groups
 
@@ -1471,6 +1648,8 @@ REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSP_CL(:,:)
 REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSP_OM(:,:,:)
 ! diagnostic groups:
 REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSD_VF(:,:)
+REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSD_S2(:,:)
+REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSD_S3(:,:,:)
 REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSD_VD(:,:)
 REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSD_SM(:,:,:)
 REAL(KIND=JPRB),    OPTIONAL,INTENT(INOUT) :: PSD_VV(:,:)
@@ -1513,7 +1692,11 @@ NPTRSURF = 0
 IF(PRESENT(KBL)) THEN
   ! pronostic groups:
   IF(YDSURF%YSP_SBD%NDIM > 0) THEN
-    CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_SB(:,:,:,KBL),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM,PFIELD,PFIELD2)
+    IF (YDSURF%YSP_SBD%NLEVS > 4)THEN
+      CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_SB(:,:,:,KBL),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM,PFIELD,PFIELD2,K3D=1)
+    ELSE
+      CALL GPOPER_3(YDDYN,CDACT,YDSURF%SP_SB(:,:,:,KBL),YDSURF%YSP_SBD,YDSURF%YSP_SB%YSB,YDCOM,PFIELD,PFIELD2)
+    ENDIF
   ENDIF
   IF(YDSURF%YSP_SGD%NDIM > 0) THEN
     IF (.NOT.PRESENT(K2D))THEN
@@ -1543,6 +1726,14 @@ IF(PRESENT(KBL)) THEN
   ! diagnostic groups:
   IF(YDSURF%YSD_VFD%NDIM > 0) THEN
     CALL GPOPER_2(YDDYN,CDACT,YDSURF%SD_VF(:,:,KBL)  ,YDSURF%YSD_VFD,YDSURF%YSD_VF%YVF,YDCOM,PFIELD,PFIELD2)
+  ENDIF
+  IF ( CDACT /= 'GRIBIN' ) THEN
+     IF(YDSURF%YSD_S2D%NDIM > 0) THEN
+       CALL GPOPER_2(YDDYN,CDACT,YDSURF%SD_S2(:,:,KBL),YDSURF%YSD_S2D,YDSURF%YSD_S2%YS2,YDCOM,PFIELD,PFIELD2)
+     ENDIF
+     IF(YDSURF%YSD_S3D%NDIM > 0) THEN
+        CALL GPOPER_3(YDDYN,CDACT,YDSURF%SD_S3(:,:,:,KBL),YDSURF%YSD_S3D,YDSURF%YSD_S3%YS3,YDCOM,PFIELD,PFIELD2,K3D=1)
+     ENDIF
   ENDIF
   IF(YDSURF%YSD_VPD%NDIM > 0) THEN
     CALL GPOPER_2(YDDYN,CDACT,YDSURF%SD_VP(:,:,KBL)  ,YDSURF%YSD_VPD,YDSURF%YSD_VP%YVP,YDCOM,PFIELD,PFIELD2)
@@ -1646,6 +1837,14 @@ ELSE
   IF(YDSURF%YSD_VFD%NDIM > 0) THEN
     IF(PRESENT(PSD_VF))&
      & CALL GPOPER_2(YDDYN,CDACT,PSD_VF,YDSURF%YSD_VFD,YDSURF%YSD_VF%YVF,YDCOM,PFIELD,PFIELD2)
+  ENDIF
+  IF(YDSURF%YSD_S2D%NDIM > 0) THEN
+    IF(PRESENT(PSD_S2))&
+     & CALL GPOPER_2(YDDYN,CDACT,PSD_S2,YDSURF%YSD_S2D,YDSURF%YSD_S2%YS2,YDCOM,PFIELD,PFIELD2)
+  ENDIF
+  IF(YDSURF%YSD_S3D%NDIM > 0) THEN
+    IF(PRESENT(PSD_S3))&
+     & CALL GPOPER_3(YDDYN,CDACT,PSD_S3,YDSURF%YSD_S3D,YDSURF%YSD_S3%YS3,YDCOM,PFIELD,PFIELD2,K3D=1)
   ENDIF
   IF(YDSURF%YSD_VVD%NDIM > 0) THEN
     IF(PRESENT(PSD_VV))&
@@ -1876,7 +2075,7 @@ TYPE(TYPE_SURF_MTL_3D),INTENT(IN)          :: YD(:)
 TYPE(TYPE_SFL_COMM),OPTIONAL,INTENT(INOUT) :: YDCOM
 REAL(KIND=JPRB),OPTIONAL,INTENT(INOUT)     :: PFIELD(:,:)
 REAL(KIND=JPRB),OPTIONAL,INTENT(INOUT)     :: PFIELD2(:,:)
-INTEGER,        OPTIONAL,INTENT(IN)        :: K3D
+INTEGER(KIND=JPIM),OPTIONAL,INTENT(IN)    :: K3D
 
 INTEGER(KIND=JPIM) :: J,JLEV,IPTR,IPTR2
 REAL(KIND=JPRB) :: ZZPHY
@@ -2161,6 +2360,8 @@ ALLOCATE(YDSURF%SP_X2(NPROMA,YDSURF%YSP_X2D%NDIM,NGPBLKS))
 ALLOCATE(YDSURF%SP_CI(NPROMA,YDSURF%YSP_CID%NDIM,NGPBLKS))
 ! diagnostic groups:
 ALLOCATE(YDSURF%SD_VF(NPROMA,YDSURF%YSD_VFD%NDIM,NGPBLKS))
+ALLOCATE(YDSURF%SD_S2(NPROMA,YDSURF%YSD_S2D%NDIM,NGPBLKS))
+ALLOCATE(YDSURF%SD_S3(NPROMA,YDSURF%YSD_S3D%NLEVS,YDSURF%YSD_S3D%NDIM,NGPBLKS))
 ALLOCATE(YDSURF%SD_VP(NPROMA,YDSURF%YSD_VPD%NDIM,NGPBLKS))
 ALLOCATE(YDSURF%SD_VV(NPROMA,YDSURF%YSD_VVD%NDIM,NGPBLKS))
 ALLOCATE(YDSURF%SD_VN(NPROMA,YDSURF%YSD_VND%NDIM,NGPBLKS))
@@ -2190,6 +2391,7 @@ IF(ALLOCATED(YDSURF%SP_SL)) YDSURF%SP_SL = 0.0_JPRB
 IF(ALLOCATED(YDSURF%SP_RR)) YDSURF%SP_RR = 0.0_JPRB
 IF(ALLOCATED(YDSURF%SP_SG)) YDSURF%SP_SG = 0.0_JPRB
 IF(ALLOCATED(YDSURF%SD_VF)) YDSURF%SD_VF = 0.0_JPRB
+IF(ALLOCATED(YDSURF%SP_CL)) YDSURF%SP_CL = 0.0_JPRB
 
 END ASSOCIATE
 IF (LHOOK) CALL DR_HOOK('SURFACE_FIELDS_MIX:ALLO_SURF',1,ZHOOK_HANDLE)
@@ -2220,6 +2422,8 @@ IF (ALLOCATED(YDSURF%SP_SB)) THEN
   DEALLOCATE(YDSURF%SP_CI)
 ! diagnostic groups:
   DEALLOCATE(YDSURF%SD_VF)
+  DEALLOCATE(YDSURF%SD_S2)
+  DEALLOCATE(YDSURF%SD_S3)
   DEALLOCATE(YDSURF%SD_VP)
   DEALLOCATE(YDSURF%SD_VV)
   DEALLOCATE(YDSURF%SD_VN)
@@ -2310,6 +2514,8 @@ IF (ALLOCATED(SELF%SP_CI))  SELF%SP_CI  = 0.0_JPRB
 
 ! diagnostic groups:
 IF (ALLOCATED(SELF%SD_VF))  SELF%SD_VF  = 0.0_JPRB
+IF (ALLOCATED(SELF%SD_S2))  SELF%SD_S2  = 0.0_JPRB
+IF (ALLOCATED(SELF%SD_S3))  SELF%SD_S3  = 0.0_JPRB
 IF (ALLOCATED(SELF%SD_VP))  SELF%SD_VP  = 0.0_JPRB
 IF (ALLOCATED(SELF%SD_VV))  SELF%SD_VV  = 0.0_JPRB
 IF (ALLOCATED(SELF%SD_VN))  SELF%SD_VN  = 0.0_JPRB
@@ -2342,6 +2548,9 @@ END SUBROUTINE ZERO_SURF
 !=========================================================================
 
 SUBROUTINE COPY_CTOR_SURF(SELF,RHS)
+! COPY construCTOR SURF:
+!  - only used by ini_phys, SP_CL/SD_XP/SD_XP2 groups excluded
+!  - checking with COPY_SURF hereafter when necessary (if used as "reverse" operation)
 
 IMPLICIT NONE
 TYPE(TSURF), INTENT(INOUT) :: SELF
@@ -2374,9 +2583,12 @@ IF (ALLOCATED(RHS%SP_RR)) THEN
   SELF%SP_RR = RHS%SP_RR
 ENDIF
 
-IF (ALLOCATED(RHS%SP_CL)) THEN
-  SELF%SP_CL = RHS%SP_CL
-ENDIF
+!CP: 4DVar assimilation with an external surface modele 
+! (SURFEX) needs to store the stepx timestep result in SP_CL,
+! so the temporay copy of SP_CL (before rewriting) is exluded here. 
+!IF (ALLOCATED(RHS%SP_CL)) THEN
+!  SELF%SP_CL = RHS%SP_CL
+!ENDIF
 
 IF (ALLOCATED(RHS%SP_OM)) THEN
   SELF%SP_OM = RHS%SP_OM
@@ -2397,6 +2609,14 @@ ENDIF
 ! diagnostic groups:
 IF (ALLOCATED(RHS%SD_VF)) THEN
   SELF%SD_VF= RHS%SD_VF
+ENDIF
+
+IF (ALLOCATED(RHS%SD_S2)) THEN
+  SELF%SD_S2= RHS%SD_S2
+ENDIF
+
+IF (ALLOCATED(RHS%SD_S3)) THEN
+  SELF%SD_S3= RHS%SD_S3
 ENDIF
 
 IF (ALLOCATED(RHS%SD_VP)) THEN
@@ -2586,6 +2806,22 @@ IF (ALLOCATED(SELF%SD_VF) .AND. ALLOCATED(RHS%SD_VF)) THEN
     SELF%SD_VF= RHS%SD_VF
   ELSE
     CALL ABOR1("SURFACE_FIELDS_MIX:COPY SD_VF different shapes")
+  ENDIF
+ENDIF
+
+IF (ALLOCATED(SELF%SD_S2) .AND. ALLOCATED(RHS%SD_S2)) THEN
+  IF (ALL(SHAPE(SELF%SD_S2) == SHAPE(RHS%SD_S2))) THEN
+    SELF%SD_S2= RHS%SD_S2
+  ELSE
+    CALL ABOR1("SURFACE_FIELDS_MIX:COPY SD_S2 different shapes")
+  ENDIF
+ENDIF
+
+IF (ALLOCATED(SELF%SD_S3) .AND. ALLOCATED(RHS%SD_S3)) THEN
+  IF (ALL(SHAPE(SELF%SD_S3) == SHAPE(RHS%SD_S3))) THEN
+    SELF%SD_S3= RHS%SD_S3
+  ELSE
+    CALL ABOR1("SURFACE_FIELDS_MIX:COPY SD_S3 different shapes")
   ENDIF
 ENDIF
 
@@ -2874,6 +3110,22 @@ IF (ALLOCATED(SELF%SD_VF) .AND. ALLOCATED(RHS%SD_VF)) THEN
   ENDIF
 ENDIF
 
+IF (ALLOCATED(SELF%SD_S2) .AND. ALLOCATED(RHS%SD_S2)) THEN
+  IF (ALL(SHAPE(SELF%SD_S2) == SHAPE(RHS%SD_S2))) THEN
+    SELF%SD_S2= PA*SELF%SD_S2 + PB*RHS%SD_S2
+  ELSE
+    CALL ABOR1("SURFACE_FIELDS_MIX:ADD SD_S2 different shapes")
+  ENDIF
+ENDIF
+
+IF (ALLOCATED(SELF%SD_S3) .AND. ALLOCATED(RHS%SD_S3)) THEN
+  IF (ALL(SHAPE(SELF%SD_S3) == SHAPE(RHS%SD_S3))) THEN
+    SELF%SD_S3= PA*SELF%SD_S3 + PB*RHS%SD_S3
+  ELSE
+    CALL ABOR1("SURFACE_FIELDS_MIX:ADD SD_S3 different shapes")
+  ENDIF
+ENDIF
+
 IF (ALLOCATED(SELF%SD_VP) .AND. ALLOCATED(RHS%SD_VP)) THEN
   IF (ALL(SHAPE(SELF%SD_VP) == SHAPE(RHS%SD_VP))) THEN
     SELF%SD_VP= PA*SELF%SD_VP + PB*RHS%SD_VP
@@ -3104,6 +3356,8 @@ DIFF%SP_EP  = SELF%SP_EP  - RHS%SP_EP
 DIFF%SP_X2  = SELF%SP_X2  - RHS%SP_X2
 DIFF%SP_CI  = SELF%SP_CI  - RHS%SP_CI
 DIFF%SD_VF  = SELF%SD_VF  - RHS%SD_VF
+DIFF%SD_S2  = SELF%SD_S2  - RHS%SD_S2
+DIFF%SD_S3  = SELF%SD_S3  - RHS%SD_S3
 DIFF%SD_VP  = SELF%SD_VP  - RHS%SD_VP
 DIFF%SD_VV  = SELF%SD_VV  - RHS%SD_VV
 DIFF%SD_VN  = SELF%SD_VN  - RHS%SD_VN
@@ -3156,6 +3410,8 @@ ALLOCATE(YDCLONE%SP_X2(NPROMA,YDSURF%YSP_X2D%NDIM,NGPBLKS))
 ALLOCATE(YDCLONE%SP_CI(NPROMA,YDSURF%YSP_CID%NDIM,NGPBLKS))
 ! diagnostic groups:
 ALLOCATE(YDCLONE%SD_VF(NPROMA,YDSURF%YSD_VFD%NDIM,NGPBLKS))
+ALLOCATE(YDCLONE%SD_S2(NPROMA,YDSURF%YSD_S2D%NDIM,NGPBLKS))
+ALLOCATE(YDCLONE%SD_S3(NPROMA,YDSURF%YSD_S3D%NLEVS,YDSURF%YSD_S3D%NDIM,NGPBLKS))
 ALLOCATE(YDCLONE%SD_VP(NPROMA,YDSURF%YSD_VPD%NDIM,NGPBLKS))
 ALLOCATE(YDCLONE%SD_VV(NPROMA,YDSURF%YSD_VVD%NDIM,NGPBLKS))
 ALLOCATE(YDCLONE%SD_VN(NPROMA,YDSURF%YSD_VND%NDIM,NGPBLKS))
@@ -3194,7 +3450,7 @@ USE GEOMETRY_MOD       , ONLY : GEOMETRY
 
 TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
 TYPE(TSURF), INTENT(IN) :: YDSURF
-INTEGER(KIND=JPIM) :: JV, ICLI ,J
+INTEGER(KIND=JPIM) :: JV, J
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 #include "gpnorm2.intfb.h"
@@ -3202,13 +3458,13 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('SURFACE_FIELDS_MIX:SURF_NORM',0,ZHOOK_HANDLE)
 ASSOCIATE( &
- & SD_VA=>YDSURF%SD_VA, SD_VC=>YDSURF%SD_VC, SD_VF=>YDSURF%SD_VF, &
- & SD_VV=>YDSURF%SD_VV, SD_WS=>YDSURF%SD_WS, SD_WW=>YDSURF%SD_WW, &
+ & SD_VA=>YDSURF%SD_VA, SD_VC=>YDSURF%SD_VC, SD_VF=>YDSURF%SD_VF, SD_S2=>YDSURF%SD_S2, &
+ & SD_S3=>YDSURF%SD_S3, SD_VV=>YDSURF%SD_VV, SD_WS=>YDSURF%SD_WS, SD_WW=>YDSURF%SD_WW, &
  & SP_RR=>YDSURF%SP_RR, SP_SB=>YDSURF%SP_SB, SP_SG=>YDSURF%SP_SG, &
  & SP_SL=>YDSURF%SP_SL, SP_CI=>YDSURF%SP_CI, SP_CL=>YDSURF%SP_CL, &
  & SP_X2=>YDSURF%SP_X2, SD_VX=>YDSURF%SD_VX, &
- & YSD_VAD=>YDSURF%YSD_VAD, YSD_VCD=>YDSURF%YSD_VCD, &
- & YSD_VFD=>YDSURF%YSD_VFD, YSD_VVD=>YDSURF%YSD_VVD, YSD_VXD=>YDSURF%YSD_VXD, &
+ & YSD_VAD=>YDSURF%YSD_VAD, YSD_VCD=>YDSURF%YSD_VCD, YSD_VFD=>YDSURF%YSD_VFD, &
+ & YSD_S2D=>YDSURF%YSD_S2D, YSD_S3D=>YDSURF%YSD_S3D, YSD_VVD=>YDSURF%YSD_VVD, YSD_VXD=>YDSURF%YSD_VXD, &
  & YSD_WSD=>YDSURF%YSD_WSD, YSD_WWD=>YDSURF%YSD_WWD, YSP_RRD=>YDSURF%YSP_RRD, &
  & YSP_SBD=>YDSURF%YSP_SBD, YSP_SGD=>YDSURF%YSP_SGD, YSP_SLD=>YDSURF%YSP_SLD, &
  & YSP_CID=>YDSURF%YSP_CID, YSP_CLD=>YDSURF%YSP_CLD, YSP_X2D=>YDSURF%YSP_X2D )
@@ -3259,6 +3515,16 @@ ENDIF
 IF (YSD_VFD%NUMFLDS > 0) THEN
   WRITE(NULOUT,'(A)') ' VARSF'
   CALL GPNORM2(YDGEOMETRY,YSD_VFD%NUMFLDS,1,SD_VF)
+ENDIF
+IF (YSD_S2D%NUMFLDS > 0) THEN
+  WRITE(NULOUT,'(A)') ' VSURF2'
+  CALL GPNORM2(YDGEOMETRY,YSD_S2D%NUMFLDS,1,SD_S2)
+ENDIF
+IF (YSD_S3D%NUMFLDS > 0) THEN
+  WRITE(NULOUT,'(A,I1,A)') ' VSURF3   ',YSD_S3D%NUMFLDS,' FIELDS '
+  DO JV=1,YSD_S3D%NUMFLDS
+    CALL GPNORM3(YDGEOMETRY,SD_S3,YSD_S3D%NUMFLDS,JV,KLEVS=YSD_S3D%NLEVS,LDLEVELS=.TRUE.)
+  ENDDO
 ENDIF
 IF (YSD_VVD%NUMFLDS > 0) THEN
   WRITE(NULOUT,'(A)') ' VCLIV'

@@ -347,6 +347,11 @@ def run_openifs_tests(container, config, ci_reports, label):
     cb_cmd, t_cmd = ci_lib.build_test_commands(
         runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
     )
+    if 'test_stack_kib' in config:
+        stack_kib = config['test_stack_kib']
+        if type(stack_kib) is not int or stack_kib <= 0:
+            raise ValueError("test_stack_kib must be a positive integer")
+        t_cmd = f"ulimit -Ss {stack_kib} && {{ {t_cmd}; }}"
 
     try:
         logger.info(f"Configure + build in '{container}'")

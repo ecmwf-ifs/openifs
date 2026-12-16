@@ -9,7 +9,8 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLEVSN,&
+SUBROUTINE CPEDIA(YDGEOMETRY,YDECUMF,YDML_GCONF,YDEPHY, &
+ & KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLEVSN,&
  & LDFSTEP,LDMLPP,LDRS6,LDRSACC,LDACCRS,&
  & PGELAM ,PGELAT ,PFPLCL ,PFPLCN ,PFPLSL ,PFPLSN ,&
  & PFRSO  ,PFRSOD ,PFRSODC,PFRTH  ,PFRTHD ,PFRTHDC,PUVDF ,PPARF ,&
@@ -22,10 +23,10 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
  & PTRENU ,PQLINU ,PLSM   ,PCI    ,PISUND,&
  & PVDIS  ,PVDISG ,PUSTRG,&
  & PVSTRG ,PRUISS ,PRUISP,&
- & PINEE  ,PIGPP  ,PIREC, PICH4, &
- & PRESH  ,PRESF  ,PDELP,&
- & PU     ,PV     ,PT     ,PQ     ,PO3    ,PGHG   ,PCHEM ,PAERO,&
- & PA     ,PL     ,PR     ,PI     ,PS     ,PTENQ ,POROG,&
+ & PINEE  ,PIGPP  ,PIREC, PICH4,&
+ & PRESH  ,PRESF  ,PAPHIF,&
+ & PU     ,PV     ,PT     ,PQ     ,PO3    ,PGHG   ,PCHEM , PTRCHEM, PAERO,&
+ & PA     ,PL     ,PR     ,PI     ,PS     ,PTENQ , PTENO3,POROG,&
  & PDLSP  ,PDCP   ,PDSF   ,PDFZRA ,PDBLD  ,PSUND,&
  & PITTRC ,PITSRC ,PISTRC ,PISSRC ,PIES   ,PISMLT,PI10FG, PILSPF,&
  & PPRECTYPE      ,PFZRA  ,PIVIMD ,PEVAPMU,&
@@ -39,6 +40,20 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
  & PDCBASE,PD0DEGL,PDM10DEGL,PDVISIH,PDCIN ,PDKINDEX,PDTTINDEX,&
  & PDPDEPL,PDMUCAPE,PDMLCAPE50,PDMLCAPE100,PDMLCIN50,PDMLCIN100,&
  & PDCBASEA,PDCTOPC,PDTROPOTP, PDZTWETB0, PDZTWETB1,&
+ & PDVITHE,PDVIPIE,PDVIPILE,PDVIKE,PDVITOE,PDVIWEN,&
+ & PIVIEM,PIVINM,&
+ & PIVIEWV,PIVINWV,PIVIELW,PIVINLW,PIVIEIW,PIVINIW,&
+ & PIVIER,PIVINR,PIVIES,PIVINS,&
+ & PIVIEOZ,PIVINOZ,&
+ & PIVIEEN,PIVINEN,PIVIEG,PIVING,&
+ & PIVIEKE,PIVINKE,PIVIETE,PIVINTE,&
+ & PIVIEWEN,PIVINWEN,PIVIEWG,PIVINWG,&
+ & PVTIVIEM, PVTIVINM,&
+ & PVTIVIEWV,PVTIVINWV,PVTIVIELW,PVTIVINLW,PVTIVIEIW,PVTIVINIW,&
+ & PVTIVIER,PVTIVINR,PVTIVIES,PVTIVINS,&
+ & PVTIVIEOZ,PVTIVINOZ,PVTIVISOZ,&
+ & PVTIVIEEN,PVTIVINEN,PVTIVIEG,PVTIVING,&
+ & PVTIVIEKE,PVTIVINKE,PVTIVIETE,PVTIVINTE,&
  & PDEWSS ,PDNSSS ,PDE    ,PDPEV   ,PDLGWS,&
  & PDMGWS ,PDGWD  ,PDMX2T ,PDMN2T ,PDMX2T6,PDMN2T6,PDRO,PDSSRO,PDSRO,&
  & PDNEE  ,PDGPP  ,PDREC, PDACH4, &
@@ -46,7 +61,7 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
  & PDTPR  ,PDLSRR ,PDCRR  ,PDLSSFR,PDCSFR,PDPTYPE,PVILSPF,&
  & PDIEWSS,PDINSSS,PDISSHF,PDIE   ,PDVIWVE,PDVIWVN,&
  & PDTCW  ,PDTCWV ,PDTCLW ,PDTCIW ,PDTCRW ,PDTCSW ,PDTCSLW, PDTCO3,&
- & PDTCGHG,PDTCCHEM,PDTCAERO,&
+ & PDTCGHG,PDTCCHEM,PDTRTCCHEM,PDTCAERO,&
  & PDLITOTI,PDLITOTA6,PDLICGI,PDLICGA6,&
  & PDPTYPEOCC6, PDCLBT ,PDCSBT, PDCDRFL, PDCRRFL)
 
@@ -63,7 +78,7 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
 
 !        Explicit arguments :
 !        --------------------
-!        YDVAB    : vertical geometry
+!        YDGEOMETRY    : model geometry
 !        KPROMA   : dimension
 !        KIDIA    : start of horizontal loop
 !        KFDIA    : end of horizontal loop
@@ -126,7 +141,7 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
 !        PCI      : Sea ice
 !        PRESH    : half level pressure
 !        PRESF    : full level pressure
-!        PDELP    : pressure difference across layers
+!        PAPHIF   : full level geopotential
 !        PU       : zonal wind
 !        PV       : meridional wind
 !        PT       : temperature
@@ -134,6 +149,7 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
 !        PO3      : ozone mixing ratio
 !        PGHG(NGHG): GHG mixing ratio
 !        PCHEM(NCHEM_TC): CHEM mixing ratio
+!        PTRCHEM(NCHEM_TRC): Tropospheric Mixing Ration
 !        PAERO(NACTAERO): AERO mixing ratio
 !        PL       : Cloud liquid water
 !        PR       : Rain liquid water
@@ -244,6 +260,7 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
 !        PDTCO3   : total column ozone                    (output)
 !        PDTCGHG  : total column GHG fields               (output)
 !        PDTCCHEM : total column CHEM fields              (output)
+!        PDTRTCCHEM: tropospheric column CHEM fields      (output) 
 !        PDTCAERO : total column AERO fields              (output)
 !        PDLITOTI : inst. total lightning flash density   (output)
 !        PDLITOTA6: average total lightning flash density (output)
@@ -263,6 +280,68 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
 !        PVVIMD   : vertically-integrated mass divergence (output)
 !        PDCLBT   : Cloudy brightness temperature         (output)
 !        PDSLBT   : Clear-sky brightness temperature      (output)
+! Vert.-int. mass, ozone and energy budget terms
+!        PDVITHE   : vert.-int. thermal energy (enthalpy) (output)
+!        PDVIPIE   : vert.-int. potential+internal energy  (output)
+!        PDVIPILE  : vert.-int. potential+internal+latent energy (output)
+!        PDVIKE    : vert.-int. kinetic energy             (output)
+!        PDVITOE   : vert.-int. total energy                                    (output)
+!        PDVIWEN   : vert.-int. water enthalpy                                  (output)
+! Instantaneous contributions to time-int. vert.-int. eastward and northward mass, ozone and energy fluxes
+! Pass these out in order to calculate their divergence
+!        PIVIEM  : vert.-int. eastward mass flux                                (output)
+!        PIVINM  : vert.-int. northward mass flux                               (output)
+!        PIVIEWV : vert.-int. eastward water vapour flux                        (output)
+!        PIVINWV : vert.-int. northward water vapour flux                       (output)
+!        PIVIELW : vert.-int. eastward cloud liquid water flux                  (output)
+!        PIVINLW : vert.-int. northward cloud liquid water flux                 (output)
+!        PIVIEIW : vert.-int. eastward cloud ice water flux                     (output)
+!        PIVINIW : vert.-int. northward cloud ice water flux                    (output)
+!        PIVIER  : vert.-int. eastward rain flux                                (output)
+!        PIVINR  : vert.-int. northward rain flux                               (output)
+!        PIVIES  : vert.-int. eastward snow flux                                (output)
+!        PIVINS  : vert.-int. northward snow flux                               (output)
+!        PIVIEOZ : vert.-int. eastward ozone flux                               (output)
+!        PIVINOZ : vert.-int. northward ozone flux                              (output)
+!        PIVIEEN : vert.-int. eastward enthalpy flux                            (output)
+!        PIVINEN : vert.-int. northward enthalpy flux                           (output)
+!        PIVIEG  : vert.-int. eastward geopotential flux                        (output)
+!        PIVING  : vert.-int. northward geopotential flux                       (output)
+!        PIVIEKE : vert.-int. eastward kinetic energy flux                      (output)
+!        PIVINKE : vert.-int. northward kinetic energy flux                     (output)
+!        PIVIETE : vert.-int. eastward total energy flux                        (output)
+!        PIVINTE : vert.-int. northward total energy flux                       (output)
+!        PIVIEWEN : vert.-int. eastward water enthalpy flux                     (output)
+!        PIVINWEN : vert.-int. northward water enthalpy flux                    (output)
+!        PIVIEWG : vert.-int. eastward water geopotential flux                  (output)
+!        PIVINWG : vert.-int. northward water geopotential flux                 (output)
+! Time-int. vert.-int. mass, ozone and energy budget terms
+!        PVTIVIEM  : time-int. vert.-int. eastward mass flux                    (output)
+!        PVTIVINM  : time-int. vert.-int. northward mass flux                   (output)
+!        PVTIVIEWV : time-int. vert.-int. eastward water vapour flux            (output)
+!        PVTIVINWV : time-int. vert.-int. northward water vapour flux           (output)
+!        PVTIVIELW : time-int. vert.-int. eastward cloud liquid water flux      (output)
+!        PVTIVINLW : time-int. vert.-int. northward cloud liquid water flux     (output)
+!        PVTIVIEIW : time-int. vert.-int. eastward cloud ice water flux         (output)
+!        PVTIVINIW : time-int. vert.-int. northward cloud ice water flux        (output)
+!        PVTIVIER  : time-int. vert.-int. eastward rain flux                    (output)
+!        PVTIVINR  : time-int. vert.-int. northward rain flux                   (output)
+!        PVTIVIES  : time-int. vert.-int. eastward snow flux                    (output)
+!        PVTIVINS  : time-int. vert.-int. northward snow flux                   (output)
+!        PVTIVIEOZ : time-int. vert.-int. eastward ozone flux                   (output)
+!        PVTIVINOZ : time-int. vert.-int. northward ozone flux                  (output)
+!        PVTIVISOZ : time-int. vert.-int. net source of ozone                   (output)
+!        PVTIVIEEN : time-int. vert.-int. eastward enthalpy flux                (output)
+!        PVTIVINEN : time-int. vert.-int. northward enthalpy flux               (output)
+!        PVTIVIEG  : time-int. vert.-int. eastward geopotential flux            (output)
+!        PVTIVING  : time-int. vert.-int. northward geopotential flux           (output)
+!        PVTIVIEKE : time-int. vert.-int. eastward kinetic energy flux          (output)
+!        PVTIVINKE : time-int. vert.-int. northward kinetic energy flux         (output)
+!        PVTIVIETE : time-int. vert.-int. eastward total energy flux            (output)
+!        PVTIVINTE : time-int. vert.-int. northward total energy flux           (output)
+
+! Internal
+!        ZIVISOZ : instantaneous vert.-int. net source of ozone
 !        PDCDRFL  : Cloudy reflectance                    (output)
 !        PDCRRFL  : Clear-sky reflectance                 (output)  
 !        --------------------
@@ -314,17 +393,23 @@ SUBROUTINE CPEDIA(YDVAB,YDECUMF,YDML_GCONF,KPROMA,KIDIA,KFDIA,KFLEVG,KSATSIM,KLE
 !      P. Bechtold  : 29-Apr-2017 Add MXCAP6, MXCAPS6
 !      P. Bechtold  : 26-Mar-2021 Add TROPOTP
 !      R. Forbes    : May-2022    Add precip type occurrence frequency PTYPEOCC6
+!      R. Forbes    : 15-Nov-2021 Added calculation of vert.-int. energy diagnostics
+!      T. Becker    : 08-Mar-2022 Add vert.-int. vars for energy diag, VITHE, VIPIE, VIPILE, VIKE
+!      P. Berrisford: 11-Aug-2022 Add parameters for vert.-int. mass, ozone and energy budgets
+!      F. Vana      : 17-Oct-2022 Vertical integral by VFE
 !      P. Lopez     : July-2023   Add ground snow fields for SATSIM visible simulator
+!      E. Russo     : Apr-2025    Add Tropospheric column diagnostics for chemistry
 !     ------------------------------------------------------------------
 
 USE MODEL_GENERAL_CONF_MOD , ONLY : MODEL_GENERAL_CONF_TYPE
 USE YOMSTA                 , ONLY : NLEXTRAP
-USE YOMVERT                , ONLY : TVAB
+USE GEOMETRY_MOD           , ONLY : GEOMETRY
+USE YOEPHY                 , ONLY : TEPHY
 USE PARKIND1               , ONLY : JPIM, JPRB
 USE YOMHOOK                , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMPPC                 , ONLY : M2DGGP ,NO2DGG, MFPPHY ,NFPPHY
 USE YOMCT0                 , ONLY : LECFPOS
-USE YOMCST                 , ONLY : RTT
+USE YOMCST                 , ONLY : RTT, RG, RCPD, RLVTT, RLMLT
 USE YOECUMF                , ONLY : TECUMF
 USE IOSTREAM_MIX           , ONLY : RMDI
 USE YOECLDP                , ONLY : NPRECTYPES
@@ -332,14 +417,16 @@ USE YOM_GRIB_CODES         , ONLY : NGRBMX2T, NGRBMN2T, NGRB10FG, NGRBMXTPR, NGR
  &                                  NGRBCLBT, NGRBCSBT, NGRBCAPES, NGRBMXCAPS6, NGRBCDRFL, NGRBCRRFL
 USE YOMRIP0                , ONLY : NINDAT, NSSSSS
 USE YOMCT3                 , ONLY : NSTEP
+USE YOEPHY                 , ONLY : TEPHY
 
 !     ------------------------------------------------------------------
 
 IMPLICIT NONE
 
-TYPE(TVAB)        ,INTENT(IN)    :: YDVAB
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
 TYPE(TECUMF)      ,INTENT(IN)    :: YDECUMF
 TYPE(MODEL_GENERAL_CONF_TYPE),INTENT(IN):: YDML_GCONF
+TYPE(TEPHY)       ,INTENT(INOUT) :: YDEPHY
 INTEGER(KIND=JPIM),INTENT(IN)    :: KPROMA
 INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
@@ -405,7 +492,7 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PIREC(KPROMA)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PICH4(KPROMA)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRESH(KPROMA,0:KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRESF(KPROMA,KFLEVG)
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PDELP(KPROMA,KFLEVG)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PAPHIF(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PU(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PV(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PT(KPROMA,KFLEVG)
@@ -413,8 +500,10 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PQ(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PO3(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PGHG(KPROMA,KFLEVG,YDML_GCONF%YGFL%NGHG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCHEM(KPROMA,KFLEVG,YDML_GCONF%YGFL%NCHEM_TC)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PTRCHEM(KPROMA,KFLEVG,YDML_GCONF%YGFL%NCHEM_TRC)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PAERO(KPROMA,KFLEVG,YDML_GCONF%YGFL%NACTAERO)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTENQ(KPROMA,KFLEVG)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PTENO3(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PA(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PL(KPROMA,KFLEVG)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PR(KPROMA,KFLEVG)
@@ -533,6 +622,7 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDTCSLW(KPROMA)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDTCO3(KPROMA)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDTCGHG(KPROMA,YDML_GCONF%YGFL%NGHG)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDTCCHEM(KPROMA,YDML_GCONF%YGFL%NCHEM_TC)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDTRTCCHEM(KPROMA,YDML_GCONF%YGFL%NCHEM_TRC) 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDTCAERO(KPROMA,YDML_GCONF%YGFL%NACTAERO)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDLITOTI(KPROMA)
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDLITOTA6(KPROMA)
@@ -541,6 +631,61 @@ REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDLICGA6(KPROMA)
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDPTYPEOCC6(KPROMA,NPRECTYPES)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDCLBT(KPROMA,KSATSIM)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDCSBT(KPROMA,KSATSIM)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDVITHE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDVIPIE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDVIPILE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDVIKE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDVITOE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDVIWEN(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEM(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINM(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEWV(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINWV(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIELW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINLW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEIW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINIW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIER(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINR(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIES(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINS(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEOZ(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINOZ(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEEN(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINEN(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEG(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVING(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEKE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINKE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIETE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINTE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEWEN(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINWEN(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVIEWG(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PIVINWG(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIEM(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINM(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIEWV(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINWV(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIELW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINLW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIEIW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINIW(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIER(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINR(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIES(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINS(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIEOZ(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINOZ(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVISOZ(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIEEN(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINEN(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIEG(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVING(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIEKE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINKE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVIETE(KPROMA)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PVTIVINTE(KPROMA)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDCDRFL(KPROMA,KSATSIM)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDCRRFL(KPROMA,KSATSIM)
 
@@ -557,7 +702,8 @@ REAL(KIND=JPRB) :: ZCLD(KPROMA,KFLEVG)
 REAL(KIND=JPRB) :: ZTOTPREC
 INTEGER(KIND=JPIM) :: IMN2T, IMX2T, I10FG, IMNTPR, IMXTPR, ICAPES, IMXCAPS6
 INTEGER(KIND=JPIM) :: ICLBT, ICSBT, IPRECTYPE, ICDRFL, ICRRFL
-INTEGER(KIND=JPIM) :: JK, JROF, JGHG, JCHEM, JAERO
+REAL(KIND=JPRB) :: ZIVISOZ(KPROMA)
+INTEGER(KIND=JPIM) :: JK, JROF, JGHG, JCHEM, JTRCHEM, JAERO
 REAL(KIND=JPRB) :: ZEPSILON, ZSNMASS, ZSNDEPT
 INTEGER(KIND=JPIM) :: IDATE_NOW, ISEC_NOW
 
@@ -566,144 +712,34 @@ LOGICAL :: LLMN2TPP, LLMX2TPP, LL10FGPP, LLMNTPRPP, LLMXTPRPP, LLCAPES
 REAL(KIND=JPRB) :: ZTSTEP,ZTSTEP_IN_HOURS
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
+INTEGER(KIND=JPIM) :: KLEVTROP(KPROMA)
 !     ------------------------------------------------------------------
 
 #include "capeshear.intfb.h"
 #include "ctstar.intfb.h"
 #include "gppwc.intfb.h"
-#include "gptco3.intfb.h"
+#include "gppwcvfe.intfb.h"
 #include "pppmer.intfb.h"
 #include "satsim.intfb.h"
 
 !     ------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('CPEDIA',0,ZHOOK_HANDLE)
-ASSOCIATE(NACTAERO=>YDML_GCONF%YGFL%NACTAERO, NCHEM_TC=>YDML_GCONF%YGFL%NCHEM_TC, NGHG=>YDML_GCONF%YGFL%NGHG, &
+ASSOCIATE(NACTAERO=>YDML_GCONF%YGFL%NACTAERO, NCHEM_TC=>YDML_GCONF%YGFL%NCHEM_TC, NCHEM_TRC=>YDML_GCONF%YGFL%NCHEM_TRC, &
+ & NGHG=>YDML_GCONF%YGFL%NGHG, &
  & YAERO=>YDML_GCONF%YGFL%YAERO, YCHEM=>YDML_GCONF%YGFL%YCHEM, YGHG=>YDML_GCONF%YGFL%YGHG, &
  & YI=>YDML_GCONF%YGFL%YI, YL=>YDML_GCONF%YGFL%YL, YO3=>YDML_GCONF%YGFL%YO3, YR=>YDML_GCONF%YGFL%YR, &
- & YS=>YDML_GCONF%YGFL%YS, &
+ & YS=>YDML_GCONF%YGFL%YS, NOPTVFE=>YDML_GCONF%YGFL%NOPTVFE, &
  & RBASE0=>YDECUMF%RBASE0, RMINCIN=>YDECUMF%RMINCIN, &
- & TSTEP=>YDML_GCONF%YRRIP%TSTEP )
+ & LEVIMOE=>YDEPHY%LEVIMOE, &
+ & TSTEP=>YDML_GCONF%YRRIP%TSTEP, LRESET_ACC_FLUX=>YDEPHY%LRESET_ACC_FLUX )
 !     ------------------------------------------------------------------
 
 !*       1.    COMPUTE DIAGNOSTIC QUANTITIES.
 !              ------------------------------
 
-!*       1.1  ACCUMULATED FIELDS
-
 ZTSTEP=TSTEP
 ZTSTEP_IN_HOURS=TSTEP / 3600._JPRB
-
-! Vertically-integrated mass divergence
-
-CALL GPTCO3(KPROMA,KIDIA,KFDIA,KFLEVG,PDELP,PTENQ,PIVIMD)
-
-IF((LDRSACC.AND.(LDFSTEP.OR.LDMLPP)).OR.LDACCRS) THEN
-!        reset accumulated fluxes
-  DO JROF=KIDIA,KFDIA
-    PDCP  (JROF)=(PFPLCL(JROF,KFLEVG)+PFPLCN(JROF,KFLEVG))*ZTSTEP
-    PDLSP (JROF)=(PFPLSL(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
-    PDSF  (JROF)=(PFPLCN(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
-    PDFZRA(JROF)= PFZRA(JROF)*ZTSTEP
-    PDCSF (JROF)= PFPLCN(JROF,KFLEVG)*ZTSTEP
-    PDLSSF(JROF)= PFPLSN(JROF,KFLEVG)*ZTSTEP
-    PDSLHF(JROF)=(PFCLL (JROF)+PFCLN(JROF))*ZTSTEP
-    PDSSHF(JROF)= PDIFTS(JROF,KFLEVG)*ZTSTEP
-    PDE   (JROF)= PDIFTQ(JROF,KFLEVG)*ZTSTEP
-    PDPEV (JROF)= PEVAPMU(JROF)      *ZTSTEP
-    PDBLD (JROF)= PVDIS (JROF)       *ZTSTEP
-    PDEWSS(JROF)= PSTRTU(JROF,KFLEVG)*ZTSTEP
-    PDNSSS(JROF)= PSTRTV(JROF,KFLEVG)*ZTSTEP
-    PDGWD (JROF)= PVDISG(JROF)       *ZTSTEP
-    PDLGWS(JROF)= PUSTRG(JROF)       *ZTSTEP
-    PDMGWS(JROF)= PVSTRG(JROF)       *ZTSTEP
-    PDRO  (JROF)=(PRUISS(JROF) + PRUISP(JROF)      )*ZTSTEP
-    PDSSRO(JROF)=(PRUISP(JROF)       )*ZTSTEP
-    PDSRO (JROF)=(PRUISS(JROF)       )*ZTSTEP
-    PDNEE (JROF)=(PINEE (JROF)       )*ZTSTEP
-    PDGPP (JROF)=(PIGPP (JROF)       )*ZTSTEP
-    PDREC (JROF)=(PIREC (JROF)       )*ZTSTEP
-    PDACH4(JROF)=(PICH4 (JROF)       )*ZTSTEP    
-    PDSSR (JROF)= PFRSO (JROF,KFLEVG)*ZTSTEP
-    PDSSRD(JROF)= PFRSOD(JROF)       *ZTSTEP
-    PDSSRDC(JROF)=PFRSODC(JROF)      *ZTSTEP
-    PDSTR (JROF)= PFRTH (JROF,KFLEVG)*ZTSTEP
-    PDSTRD(JROF)= PFRTHD(JROF)       *ZTSTEP
-    PDSTRDC(JROF)=PFRTHDC(JROF)      *ZTSTEP
-    PDTSR (JROF)= PFRSO (JROF,0     )*ZTSTEP
-    PDTTR (JROF)= PFRTH (JROF,0     )*ZTSTEP
-    PSUND (JROF)= PISUND(JROF)       *ZTSTEP
-    PDUVDF(JROF)= PUVDF (JROF)       *ZTSTEP
-    PDPARF(JROF)= PPARF (JROF)       *ZTSTEP
-    PDPARCF(JROF)=PPARCF(JROF)       *ZTSTEP
-    PDTINCF(JROF)=PTINCF(JROF)       *ZTSTEP
-    PDFDIR(JROF)= PFDIR(JROF)        *ZTSTEP
-    PDCDIR(JROF)= PCDIR(JROF)        *ZTSTEP
-    PDDSRP(JROF)= PDSRP(JROF)        *ZTSTEP
-    PVTTRC(JROF)= PITTRC(JROF)       *ZTSTEP
-    PVTSRC(JROF)= PITSRC(JROF)       *ZTSTEP
-    PVSTRC(JROF)= PISTRC(JROF)       *ZTSTEP
-    PVSSRC(JROF)= PISSRC(JROF)       *ZTSTEP
-    PVES  (JROF)= PIES  (JROF)       *ZTSTEP
-    PVSMLT(JROF)= PISMLT(JROF)       *ZTSTEP
-    PVLSPF(JROF)= PILSPF(JROF)       *ZTSTEP
-    PVVIMD(JROF)= PIVIMD(JROF)       *ZTSTEP
-
-  ENDDO
-ELSE
-
-  DO JROF=KIDIA,KFDIA
-    PDCP  (JROF)=PDCP  (JROF)+(PFPLCL(JROF,KFLEVG)+PFPLCN(JROF,KFLEVG))*ZTSTEP
-    PDLSP (JROF)=PDLSP (JROF)+(PFPLSL(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
-    PDSF  (JROF)=PDSF  (JROF)+(PFPLCN(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
-    PDFZRA(JROF)=PDFZRA(JROF)+ PFZRA(JROF)*ZTSTEP
-    PDCSF (JROF)=PDCSF (JROF)+ PFPLCN(JROF,KFLEVG)*ZTSTEP
-    PDLSSF(JROF)=PDLSSF(JROF)+ PFPLSN(JROF,KFLEVG)*ZTSTEP
-    PDSLHF(JROF)=PDSLHF(JROF)+(PFCLL (JROF)+PFCLN(JROF))*ZTSTEP
-    PDSSHF(JROF)=PDSSHF(JROF)+ PDIFTS(JROF,KFLEVG)*ZTSTEP
-    PDE   (JROF)=PDE   (JROF)+ PDIFTQ(JROF,KFLEVG)*ZTSTEP
-    PDPEV (JROF)=PDPEV (JROF)+ PEVAPMU(JROF)      *ZTSTEP
-    PDBLD (JROF)=PDBLD (JROF)+ PVDIS (JROF)       *ZTSTEP
-    PDEWSS(JROF)=PDEWSS(JROF)+ PSTRTU(JROF,KFLEVG)*ZTSTEP
-    PDNSSS(JROF)=PDNSSS(JROF)+ PSTRTV(JROF,KFLEVG)*ZTSTEP
-    PDGWD (JROF)=PDGWD (JROF)+ PVDISG(JROF)       *ZTSTEP
-    PDLGWS(JROF)=PDLGWS(JROF)+ PUSTRG(JROF)       *ZTSTEP
-    PDMGWS(JROF)=PDMGWS(JROF)+ PVSTRG(JROF)       *ZTSTEP
-    PDRO  (JROF)=PDRO  (JROF)+(PRUISS(JROF)+ PRUISP(JROF)      )*ZTSTEP
-    PDSSRO(JROF)=PDSSRO(JROF)+(PRUISP(JROF)      )*ZTSTEP
-    PDSRO (JROF)=PDSRO (JROF)+(PRUISS(JROF)      )*ZTSTEP
-    PDNEE (JROF)=PDNEE (JROF)+(PINEE (JROF)      )*ZTSTEP
-    PDGPP (JROF)=PDGPP (JROF)+(PIGPP (JROF)      )*ZTSTEP
-    PDREC (JROF)=PDREC (JROF)+(PIREC (JROF)      )*ZTSTEP
-    PDACH4(JROF)=PDACH4(JROF)+(PICH4 (JROF)      )*ZTSTEP    
-    PDSSR (JROF)=PDSSR (JROF)+ PFRSO (JROF,KFLEVG)*ZTSTEP
-    PDSSRD(JROF)=PDSSRD(JROF)+ PFRSOD(JROF)       *ZTSTEP
-    PDSSRDC(JROF)=PDSSRDC(JROF)+PFRSODC(JROF)     *ZTSTEP
-    PDSTR (JROF)=PDSTR (JROF)+ PFRTH (JROF,KFLEVG)*ZTSTEP
-    PDSTRD(JROF)=PDSTRD(JROF)+ PFRTHD(JROF)       *ZTSTEP
-    PDSTRDC(JROF)=PDSTRDC(JROF)+PFRTHDC(JROF)     *ZTSTEP
-    PDTSR (JROF)=PDTSR (JROF)+ PFRSO (JROF,0     )*ZTSTEP
-    PDTTR (JROF)=PDTTR (JROF)+ PFRTH (JROF,0     )*ZTSTEP
-    PSUND (JROF)=PSUND (JROF)+ PISUND(JROF)       *ZTSTEP
-    PDUVDF(JROF)=PDUVDF(JROF)+ PUVDF (JROF)       *ZTSTEP
-    PDPARF(JROF)=PDPARF(JROF)+ PPARF (JROF)       *ZTSTEP
-    PDPARCF(JROF)=PDPARCF(JROF)+PPARCF(JROF)      *ZTSTEP
-    PDTINCF(JROF)=PDTINCF(JROF)+PTINCF(JROF)      *ZTSTEP
-    PDFDIR(JROF)=PDFDIR(JROF)+ PFDIR(JROF)        *ZTSTEP
-    PDCDIR(JROF)=PDCDIR(JROF)+ PCDIR(JROF)        *ZTSTEP
-    PDDSRP(JROF)=PDDSRP(JROF)+ PDSRP(JROF)        *ZTSTEP
-    PVTTRC(JROF)=PVTTRC(JROF)+ PITTRC(JROF)       *ZTSTEP
-    PVTSRC(JROF)=PVTSRC(JROF)+ PITSRC(JROF)       *ZTSTEP
-    PVSTRC(JROF)=PVSTRC(JROF)+ PISTRC(JROF)       *ZTSTEP
-    PVSSRC(JROF)=PVSSRC(JROF)+ PISSRC(JROF)       *ZTSTEP
-    PVES  (JROF)=PVES  (JROF)+ PIES  (JROF)       *ZTSTEP
-    PVSMLT(JROF)=PVSMLT(JROF)+ PISMLT(JROF)       *ZTSTEP
-    PVLSPF(JROF)=PVLSPF(JROF)+ PILSPF(JROF)       *ZTSTEP
-    PVVIMD(JROF)=PVVIMD(JROF)+ PIVIMD(JROF)       *ZTSTEP
-
-  ENDDO
-
-ENDIF
 
 !*       1.2  INSTANTANEOUS FIELDS
 
@@ -846,7 +882,7 @@ CALL PPPMER(KPROMA,KIDIA,KFDIA,ZPRESBH,POROG,ZTSTAR,ZT0,PDMSL)
 !                                         CIN, KINDEX    ,TTINDEX
 
 IF (LLCAPES) THEN
-   CALL CAPESHEAR(YDVAB,KPROMA,KIDIA,KFDIA,KFLEVG,PRESH,PRESF,PU,PV,PCAPE(:,2),ZCAPES)
+   CALL CAPESHEAR(YDGEOMETRY%YRVERT_GEOM%YRVAB,KPROMA,KIDIA,KFDIA,KFLEVG,PRESH,PRESF,PU,PV,PCAPE(:,2),ZCAPES)
 ELSE
    ZCAPES(:)=0._JPRB
 ENDIF
@@ -862,7 +898,11 @@ DO JROF=KIDIA,KFDIA
 ENDDO
 
 IF(LDMLPP ) THEN
-  CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PQ,PRESH)
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PQ,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PQ,PRESH)
+  ENDIF
   DO JROF=KIDIA,KFDIA
     PDTCWV (JROF)=ZWCH(JROF,KFLEVG)
     PDCAPE (JROF)=PCAPE(JROF,1)
@@ -903,7 +943,11 @@ IF(LDMLPP ) THEN
       ZCLD(JROF,JK)=PQ(JROF,JK)*PU(JROF,JK)
     ENDDO
   ENDDO
-  CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
   DO JROF=KIDIA,KFDIA
     PDVIWVE(JROF)=ZWCH(JROF,KFLEVG)
   ENDDO
@@ -914,11 +958,14 @@ IF(LDMLPP ) THEN
       ZCLD(JROF,JK)=PQ(JROF,JK)*PV(JROF,JK)
     ENDDO
   ENDDO
-  CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
   DO JROF=KIDIA,KFDIA
     PDVIWVN(JROF)=ZWCH(JROF,KFLEVG)
   ENDDO
-
 
   ! Total column liquid water content
   IF (YL%LACTIVE) THEN
@@ -928,7 +975,11 @@ IF(LDMLPP ) THEN
         IF (ZCLD(JROF,JK)<1.E-12_JPRB) ZCLD(JROF,JK)=0.0_JPRB
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
     DO JROF=KIDIA,KFDIA
       PDTCLW(JROF)=ZWCH(JROF,KFLEVG)
     ENDDO
@@ -942,7 +993,11 @@ IF(LDMLPP ) THEN
         IF (ZCLD(JROF,JK)<1.E-12_JPRB) ZCLD(JROF,JK)=0.0_JPRB
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
     DO JROF=KIDIA,KFDIA
       PDTCRW(JROF)=ZWCH(JROF,KFLEVG)
     ENDDO
@@ -956,7 +1011,11 @@ IF(LDMLPP ) THEN
         IF (ZCLD(JROF,JK)<1.E-12_JPRB) ZCLD(JROF,JK)=0.0_JPRB
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
     DO JROF=KIDIA,KFDIA
       PDTCIW(JROF)=ZWCH(JROF,KFLEVG)
     ENDDO
@@ -970,7 +1029,11 @@ IF(LDMLPP ) THEN
         IF (ZCLD(JROF,JK)<1.E-12_JPRB) ZCLD(JROF,JK)=0.0_JPRB
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
     DO JROF=KIDIA,KFDIA
       PDTCSW(JROF)=ZWCH(JROF,KFLEVG)
     ENDDO
@@ -984,7 +1047,11 @@ IF(LDMLPP ) THEN
         IF (ZCLD(JROF,JK)<1.E-12_JPRB .OR. PT(JROF,JK)>RTT) ZCLD(JROF,JK)=0.0_JPRB
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
     DO JROF=KIDIA,KFDIA
       PDTCSLW(JROF)=ZWCH(JROF,KFLEVG)
     ENDDO
@@ -998,7 +1065,11 @@ IF(LDMLPP ) THEN
         ZWVLI(JROF,JK)=((PI(JROF,JK))+PL(JROF,JK))+PQ(JROF,JK)
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    ENDIF
   ENDIF
 
   IF (YL%LACTIVE .AND. YI%LACTIVE .AND. YS%LACTIVE .AND. .NOT. YR%LACTIVE) THEN
@@ -1007,7 +1078,11 @@ IF(LDMLPP ) THEN
         ZWVLI(JROF,JK)=(((PI(JROF,JK))+PS(JROF,JK))+PL(JROF,JK))+PQ(JROF,JK)
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    ENDIF
   ENDIF
 
   IF (YL%LACTIVE .AND. YI%LACTIVE .AND. YS%LACTIVE .AND. YR%LACTIVE) THEN
@@ -1017,61 +1092,641 @@ IF(LDMLPP ) THEN
         &                  PR(JROF,JK))+PQ(JROF,JK)
       ENDDO
     ENDDO
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZWVLI,PRESH)
+    ENDIF
   ENDIF
+
+! Don't overwrite ZWVLI - used below for Instantanteous vertically integrated water enthalpy
 
   DO JROF=KIDIA,KFDIA
     PDTCW(JROF)=ZWCH(JROF,KFLEVG)
   ENDDO
 
+ IF(LEVIMOE) THEN
+  !*******************************************************************
+  ! Vert.-int. energy terms
+  !*******************************************************************
+
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PT(JROF,JK)*RCPD
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    ! Instantanteous vertically-integrated thermal energy = int(cp*T)
+    PDVITHE(JROF) = ZWCH(JROF,KFLEVG)
+    ! Instantanteous vertically-integrated potential+internal energy
+    PDVIPIE(JROF) = ZWCH(JROF,KFLEVG) + PDSP(JROF)*POROG(JROF)/RG
+    ! (same but including latent energy) 
+    PDVIPILE(JROF)= ZWCH(JROF,KFLEVG) + PDSP(JROF)*POROG(JROF)/RG &
+                  &               + RLVTT*PDTCWV(JROF) &
+                  &               - RLMLT*(PDTCIW(JROF)+PDTCSW(JROF))
+  ENDDO 
+
+  ! Instantanteous vertically integrated kinetic energy
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = 0.5*(PU(JROF,JK)**2 + PV(JROF,JK)**2)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PDVIKE(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+  ! Instantanteous vertically integrated total energy
+  DO JROF=KIDIA,KFDIA
+    PDVITOE(JROF) = PDVIPILE(JROF) + PDVIKE(JROF)
+  ENDDO
+ 
+  ! Instantanteous vertically integrated water enthalpy
+! Re-use ZWVLI, preserved from previous calculation, above
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = ZWVLI(JROF,JK)*PT(JROF,JK)*RCPD
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PDVIWEN(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+ ELSE
+! Set vert.-int. energy terms to zero
+  DO JROF=KIDIA,KFDIA
+    PDVITHE(JROF)=0._JPRB
+    PDVIPIE(JROF)=0._JPRB
+    PDVIPILE(JROF)=0._JPRB
+    PDVIKE(JROF)=0._JPRB
+    PDVITOE(JROF)=0._JPRB
+    PDVIWEN(JROF)=0._JPRB
+  ENDDO
+ ENDIF
+ENDIF
+
+IF(LEVIMOE) THEN
+  !*******************************************************************
+  ! Instantaneous contributions to
+  ! time-int. vert.-int. mass, ozone and energy budget terms
+  !*******************************************************************
+
+! Vertically-integrated mass flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEM(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated mass flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINM(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated water vapour flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PQ(JROF,JK)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEWV(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated water vapour flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PQ(JROF,JK)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINWV(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated cloud liquid water flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PL(JROF,JK)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIELW(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated cloud liquid water flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PL(JROF,JK)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINLW(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated cloud ice water flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PI(JROF,JK)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEIW(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated cloud ice water flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PI(JROF,JK)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINIW(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated rain flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PR(JROF,JK)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIER(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated rain flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PR(JROF,JK)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINR(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated snow flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PS(JROF,JK)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIES(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated snow flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PS(JROF,JK)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINS(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated ozone flux: eastward
+  IF(YO3%LACTIVE) THEN
+    DO JK=1,KFLEVG
+      DO JROF=KIDIA,KFDIA
+        ZCLD(JROF,JK) = PO3(JROF,JK)*PU(JROF,JK)
+      ENDDO
+    ENDDO
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
+    DO JROF=KIDIA,KFDIA
+      PIVIEOZ(JROF)=ZWCH(JROF,KFLEVG)  
+    ENDDO
+  ELSE
+    DO JROF=KIDIA,KFDIA
+      PIVIEOZ(JROF)=0._JPRB
+    ENDDO
+  ENDIF
+ 
+! Vertically-integrated ozone flux: northward
+  IF(YO3%LACTIVE) THEN
+    DO JK=1,KFLEVG
+      DO JROF=KIDIA,KFDIA
+        ZCLD(JROF,JK) = PO3(JROF,JK)*PV(JROF,JK)
+      ENDDO
+    ENDDO
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
+    DO JROF=KIDIA,KFDIA
+      PIVINOZ(JROF)=ZWCH(JROF,KFLEVG)  
+    ENDDO
+  ELSE
+    DO JROF=KIDIA,KFDIA
+      PIVINOZ(JROF)=0._JPRB
+    ENDDO
+  ENDIF
+ 
+! Vertically-integrated net source of ozone
+  IF(YO3%LACTIVE) THEN
+    DO JK=1,KFLEVG
+      DO JROF=KIDIA,KFDIA
+        ZCLD(JROF,JK) = PTENO3(JROF,JK)
+      ENDDO
+    ENDDO
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+    ENDIF
+    DO JROF=KIDIA,KFDIA
+      ZIVISOZ(JROF)=ZWCH(JROF,KFLEVG)  
+    ENDDO
+  ELSE
+    DO JROF=KIDIA,KFDIA
+      ZIVISOZ(JROF)=0._JPRB
+    ENDDO
+  ENDIF
+ 
+! Vertically-integrated enthalpy flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PT(JROF,JK)*PU(JROF,JK)*RCPD
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEEN(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated enthalpy flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PT(JROF,JK)*PV(JROF,JK)*RCPD
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINEN(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated geopotential flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PAPHIF(JROF,JK)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEG(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated geopotential flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = PAPHIF(JROF,JK)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVING(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated kinetic energy flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = 0.5*(PU(JROF,JK)**2 + PV(JROF,JK)**2)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEKE(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated kinetic energy flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = 0.5*(PU(JROF,JK)**2 + PV(JROF,JK)**2)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINKE(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated total energy flux: eastward
+! Vertically-integrated total energy flux: northward
+! Sum the constituents
+  DO JROF=KIDIA,KFDIA
+    PIVIETE(JROF) = PIVIEEN(JROF) + PIVIEG(JROF) &
+    &             + RLVTT*PIVIEWV(JROF) &
+    &             - RLMLT*(PIVIEIW(JROF) + PIVIES(JROF)) &
+    &             + PIVIEKE(JROF)
+    PIVINTE(JROF) = PIVINEN(JROF) + PIVING(JROF) &
+    &             + RLVTT*PIVINWV(JROF) &
+    &             - RLMLT*(PIVINIW(JROF) + PIVINS(JROF)) &
+    &             + PIVINKE(JROF)
+  ENDDO
+ 
+! Vertically-integrated water enthalpy flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = (PQ(JROF,JK) &
+      &             + PI(JROF,JK) + PS(JROF,JK) &
+      &             + PL(JROF,JK) + PR(JROF,JK))*PT(JROF,JK)*PU(JROF,JK)*RCPD
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEWEN(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated water enthalpy flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = (PQ(JROF,JK) &
+      &             + PI(JROF,JK) + PS(JROF,JK) &
+      &             + PL(JROF,JK) + PR(JROF,JK))*PT(JROF,JK)*PV(JROF,JK)*RCPD
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINWEN(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+! Vertically-integrated water geopotential flux: eastward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = (PQ(JROF,JK) &
+      &             + PI(JROF,JK) + PS(JROF,JK) &
+      &             + PL(JROF,JK) + PR(JROF,JK))*PAPHIF(JROF,JK)*PU(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVIEWG(JROF)=ZWCH(JROF,KFLEVG)
+  ENDDO
+ 
+! Vertically-integrated water geopotential flux: northward
+  DO JK=1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      ZCLD(JROF,JK) = (PQ(JROF,JK) &
+      &             + PI(JROF,JK) + PS(JROF,JK) &
+      &             + PL(JROF,JK) + PR(JROF,JK))*PAPHIF(JROF,JK)*PV(JROF,JK)
+    ENDDO
+  ENDDO
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,ZCLD,PRESH)
+  ENDIF
+  DO JROF=KIDIA,KFDIA
+    PIVINWG(JROF)=ZWCH(JROF,KFLEVG)  
+  ENDDO
+ 
+ELSE
+! Set vert.-int. mass, ozone and energy budget terms to zero
+  DO JROF=KIDIA,KFDIA
+    PIVIEM(JROF)=0._JPRB
+    PIVINM(JROF)=0._JPRB
+    PIVIEWV(JROF)=0._JPRB
+    PIVINWV(JROF)=0._JPRB
+    PIVIELW(JROF)=0._JPRB
+    PIVINLW(JROF)=0._JPRB
+    PIVIEIW(JROF)=0._JPRB
+    PIVINIW(JROF)=0._JPRB
+    PIVIER(JROF)=0._JPRB
+    PIVINR(JROF)=0._JPRB
+    PIVIES(JROF)=0._JPRB
+    PIVINS(JROF)=0._JPRB
+    PIVIEOZ(JROF)=0._JPRB
+    PIVINOZ(JROF)=0._JPRB
+    PIVIEEN(JROF)=0._JPRB
+    PIVINEN(JROF)=0._JPRB
+    PIVIEG(JROF)=0._JPRB
+    PIVING(JROF)=0._JPRB
+    PIVIEKE(JROF)=0._JPRB
+    PIVINKE(JROF)=0._JPRB
+    PIVIETE(JROF)=0._JPRB
+    PIVINTE(JROF)=0._JPRB
+    PIVIEWEN(JROF)=0._JPRB
+    PIVINWEN(JROF)=0._JPRB
+    PIVIEWG(JROF)=0._JPRB
+    PIVINWG(JROF)=0._JPRB
+  ENDDO
+ENDIF
+  
+IF(LDMLPP ) THEN
   DO JROF=KIDIA,KFDIA
     ! Instantaneous lightning flash densities (total and cloud-to-ground).
     PDLITOTI(JROF)=PLIGH_TOT(JROF)
     PDLICGI (JROF)=PLIGH_CTG(JROF)
   ENDDO
-
 ENDIF
 
 !*       1.6  TOTAL COLUMN OZONE
 
 IF(LDMLPP .AND. YO3%LACTIVE) THEN
-  CALL GPTCO3(KPROMA,KIDIA,KFDIA,KFLEVG,PDELP,PO3,PDTCO3)
+  IF (NOPTVFE==1) THEN
+    CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PO3,PRESH)
+  ELSE
+    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PO3,PRESH)
+  ENDIF
+  PDTCO3(KIDIA:KFDIA)=ZWCH(KIDIA:KFDIA,KFLEVG)
 ENDIF
 
 !*       1.7  TOTAL COLUMN GHG fields
 
+!!!!!!!!!!!!!!!! Why is LDMLPP not tested?
 DO JGHG=1,NGHG
   IF(YGHG(JGHG)%LACTIVE) THEN
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PGHG(:,:,JGHG),PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PGHG(:,:,JGHG),PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PGHG(:,:,JGHG),PRESH)
+    ENDIF
+    DO JROF=KIDIA,KFDIA
+      PDTCGHG(JROF,JGHG)=ZWCH(JROF,KFLEVG)
+    ENDDO
   ENDIF
-  DO JROF=KIDIA,KFDIA
-    PDTCGHG(JROF,JGHG)=ZWCH(JROF,KFLEVG)
-  ENDDO
 ENDDO
 
 !*       1.8  TOTAL COLUMN CHEM fields
-
-DO JCHEM=1,NCHEM_TC
-  IF(YCHEM(JCHEM)%LACTIVE) THEN
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PCHEM(:,:,JCHEM),PRESH)
-  ENDIF
-  DO JROF=KIDIA,KFDIA
-    PDTCCHEM(JROF,JCHEM)=ZWCH(JROF,KFLEVG)
+IF (NCHEM_TC > 0 .AND. LDMLPP  ) THEN
+  DO JCHEM=1,NCHEM_TC
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PCHEM(:,:,JCHEM),PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PCHEM(:,:,JCHEM),PRESH)
+    ENDIF
+    DO JROF=KIDIA,KFDIA
+      PDTCCHEM(JROF,JCHEM)=ZWCH(JROF,KFLEVG)
+    ENDDO
   ENDDO
-ENDDO
+ENDIF 
 
-!*       1.9  TOTAL COLUMN AERO fields
+!*       1.9  Tropospheric column Chem fields
+! calculate tropopause height using the tropopause pressure already available
+IF (NCHEM_TRC > 0 .AND. LDMLPP  ) THEN
+  KLEVTROP(:) = KFLEVG
+  DO JK = 1,KFLEVG
+    DO JROF=KIDIA,KFDIA
+      IF (PRESF(JROF,JK) < PTROPOTP(JROF)) THEN
+        KLEVTROP(JROF) = JK
+      ELSE
+    ! level found; exit this loop
+        CYCLE
+      ENDIF
+    ENDDO 
+  ENDDO
+  DO JTRCHEM=1,NCHEM_TRC
+    IF (NOPTVFE==1) THEN
+       CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PTRCHEM(:,:,JTRCHEM),PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PTRCHEM(:,:,JTRCHEM),PRESH)
+    ENDIF
+    DO JROF=KIDIA,KFDIA
+      ! tropospheric concentration is the difference of ZWCH at the different levels
+      PDTRTCCHEM(JROF,JTRCHEM)=ZWCH(JROF,KFLEVG) -ZWCH(JROF,KLEVTROP(JROF))
+    ENDDO
+  ENDDO
+ENDIF
 
+
+!*       1.10  TOTAL COLUMN AERO fields
+
+!!!!!!!!!!!!!!!! Why is LDMLPP not tested?
 DO JAERO=1,NACTAERO
   IF(YAERO(JAERO)%LACTIVE) THEN
-    CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PAERO(:,:,JAERO),PRESH)
+    IF (NOPTVFE==1) THEN
+      CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PAERO(:,:,JAERO),PRESH)
+    ELSE
+      CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PAERO(:,:,JAERO),PRESH)
+    ENDIF
+    DO JROF=KIDIA,KFDIA
+      PDTCAERO(JROF,JAERO)=ZWCH(JROF,KFLEVG)
+    ENDDO
   ENDIF
-  DO JROF=KIDIA,KFDIA
-    PDTCAERO(JROF,JAERO)=ZWCH(JROF,KFLEVG)
-  ENDDO
 ENDDO
 
-!*       1.10  SIMULATED SATELLITE images
+!*       1.11  SIMULATED SATELLITE images
 
 IF (LDMLPP) THEN
   ICLBT = ISRCHEQ(NFPPHY,MFPPHY,1,NGRBCLBT)
@@ -1099,12 +1754,218 @@ IF (LDMLPP) THEN
     CALL DATE_INCR(NINDAT, NSSSSS + NSTEP * INT(ZTSTEP), IDATE_NOW, ISEC_NOW)
 
     CALL SATSIM(YDML_GCONF%YGFL,KPROMA,KIDIA,KFDIA,KSATSIM,KFLEVG,&
-      & PGELAT,PGELAM,POROG,PLSM,PCI,PTRENU,PQLINU,PCAPE(:,2),PTCLS,PQCLS,PUCLS,PVCLS,PDSP,&
-      & PRESF,PT,PQ,PO3,PA,PL,PI,PR,PS,&
+      & PGELAT,PGELAM,POROG,PLSM,PCI,PTRENU,PQLINU,PCAPE(:,2),PTCLS,PQCLS,PUCLS,PVCLS,&
+      & PRESF,PRESH,PT,PQ,PO3,PA,PL,PI,PR,PS,&
       & PDCLBT,PDCSBT,PDCDRFL,PDCRRFL,PSNFRAC=ZSNFRAC,PHVFRAC=PVFCVH,KDATE_NOW=IDATE_NOW)
   ENDIF
 ENDIF
 
+! Vertically-integrated mass divergence
+
+IF (NOPTVFE==1) THEN
+  CALL GPPWCVFE(YDGEOMETRY,KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PTENQ,PRESH)
+ELSE
+  CALL GPPWC(KPROMA,KIDIA,KFDIA,KFLEVG,ZWCH,PTENQ,PRESH)
+ENDIF
+PIVIMD(KIDIA:KFDIA)=ZWCH(KIDIA:KFDIA,KFLEVG)
+
+!     ------------------------------------------------------------------
+
+!*       1.1  ACCUMULATED FIELDS
+
+IF(LDFSTEP.OR.(LDRSACC.AND.LDMLPP).OR.LDACCRS) THEN
+! The following line cannot be correct - shouldn't the accumulations always be re-set at the first step?
+!IF((LDRSACC.AND.(LDFSTEP.OR.LDMLPP)).OR.LDACCRS) THEN
+!        reset accumulated fluxes
+  LRESET_ACC_FLUX = .TRUE.
+  DO JROF=KIDIA,KFDIA
+    PDCP  (JROF)=(PFPLCL(JROF,KFLEVG)+PFPLCN(JROF,KFLEVG))*ZTSTEP
+    PDLSP (JROF)=(PFPLSL(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
+    PDSF  (JROF)=(PFPLCN(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
+    PDFZRA(JROF)= PFZRA(JROF)*ZTSTEP
+    PDCSF (JROF)= PFPLCN(JROF,KFLEVG)*ZTSTEP
+    PDLSSF(JROF)= PFPLSN(JROF,KFLEVG)*ZTSTEP
+    PDSLHF(JROF)=(PFCLL (JROF)+PFCLN(JROF))*ZTSTEP
+    PDSSHF(JROF)= PDIFTS(JROF,KFLEVG)*ZTSTEP
+    PDE   (JROF)= PDIFTQ(JROF,KFLEVG)*ZTSTEP
+    PDPEV (JROF)= PEVAPMU(JROF)      *ZTSTEP
+    PDBLD (JROF)= PVDIS (JROF)       *ZTSTEP
+    PDEWSS(JROF)= PSTRTU(JROF,KFLEVG)*ZTSTEP
+    PDNSSS(JROF)= PSTRTV(JROF,KFLEVG)*ZTSTEP
+    PDGWD (JROF)= PVDISG(JROF)       *ZTSTEP
+    PDLGWS(JROF)= PUSTRG(JROF)       *ZTSTEP
+    PDMGWS(JROF)= PVSTRG(JROF)       *ZTSTEP
+    PDRO  (JROF)=(PRUISS(JROF) + PRUISP(JROF)      )*ZTSTEP
+    PDSSRO(JROF)=(PRUISP(JROF)       )*ZTSTEP
+    PDSRO (JROF)=(PRUISS(JROF)       )*ZTSTEP
+    PDNEE (JROF)=(PINEE (JROF)       )*ZTSTEP
+    PDGPP (JROF)=(PIGPP (JROF)       )*ZTSTEP
+    PDREC (JROF)=(PIREC (JROF)       )*ZTSTEP
+    PDACH4(JROF)=(PICH4 (JROF)       )*ZTSTEP    
+    PDSSR (JROF)= PFRSO (JROF,KFLEVG)*ZTSTEP
+    PDSSRD(JROF)= PFRSOD(JROF)       *ZTSTEP
+    PDSSRDC(JROF)=PFRSODC(JROF)      *ZTSTEP
+    PDSTR (JROF)= PFRTH (JROF,KFLEVG)*ZTSTEP
+    PDSTRD(JROF)= PFRTHD(JROF)       *ZTSTEP
+    PDSTRDC(JROF)=PFRTHDC(JROF)      *ZTSTEP
+    PDTSR (JROF)= PFRSO (JROF,0     )*ZTSTEP
+    PDTTR (JROF)= PFRTH (JROF,0     )*ZTSTEP
+    PSUND (JROF)= PISUND(JROF)       *ZTSTEP
+    PDUVDF(JROF)= PUVDF (JROF)       *ZTSTEP
+    PDPARF(JROF)= PPARF (JROF)       *ZTSTEP
+    PDPARCF(JROF)=PPARCF(JROF)       *ZTSTEP
+    PDTINCF(JROF)=PTINCF(JROF)       *ZTSTEP
+    PDFDIR(JROF)= PFDIR(JROF)        *ZTSTEP
+    PDCDIR(JROF)= PCDIR(JROF)        *ZTSTEP
+    PDDSRP(JROF)= PDSRP(JROF)        *ZTSTEP
+    PVTTRC(JROF)= PITTRC(JROF)       *ZTSTEP
+    PVTSRC(JROF)= PITSRC(JROF)       *ZTSTEP
+    PVSTRC(JROF)= PISTRC(JROF)       *ZTSTEP
+    PVSSRC(JROF)= PISSRC(JROF)       *ZTSTEP
+    PVES  (JROF)= PIES  (JROF)       *ZTSTEP
+    PVSMLT(JROF)= PISMLT(JROF)       *ZTSTEP
+    PVLSPF(JROF)= PILSPF(JROF)       *ZTSTEP
+    PVVIMD(JROF)= PIVIMD(JROF)       *ZTSTEP
+  ENDDO
+
+  IF(LEVIMOE) THEN
+! Re-set time-int. vert.-int. mass, ozone and energy budget terms
+    DO JROF=KIDIA,KFDIA
+      PVTIVIEM(JROF)=  PIVIEM(JROF)    *ZTSTEP
+      PVTIVINM(JROF)=  PIVINM(JROF)    *ZTSTEP
+      PVTIVIEWV(JROF)= PIVIEWV(JROF)   *ZTSTEP
+      PVTIVINWV(JROF)= PIVINWV(JROF)   *ZTSTEP
+      PVTIVIELW(JROF)= PIVIELW(JROF)   *ZTSTEP
+      PVTIVINLW(JROF)= PIVINLW(JROF)   *ZTSTEP
+      PVTIVIEIW(JROF)= PIVIEIW(JROF)   *ZTSTEP
+      PVTIVINIW(JROF)= PIVINIW(JROF)   *ZTSTEP
+      PVTIVIER(JROF)=  PIVIER(JROF)    *ZTSTEP
+      PVTIVINR(JROF)=  PIVINR(JROF)    *ZTSTEP
+      PVTIVIES(JROF)=  PIVIES(JROF)    *ZTSTEP
+      PVTIVINS(JROF)=  PIVINS(JROF)    *ZTSTEP
+      PVTIVIEOZ(JROF)= PIVIEOZ(JROF)   *ZTSTEP
+      PVTIVINOZ(JROF)= PIVINOZ(JROF)   *ZTSTEP
+      PVTIVISOZ(JROF)= ZIVISOZ(JROF)   *ZTSTEP
+      PVTIVIEEN(JROF)= PIVIEEN(JROF)   *ZTSTEP
+      PVTIVINEN(JROF)= PIVINEN(JROF)   *ZTSTEP
+      PVTIVIEG(JROF)=  PIVIEG(JROF)    *ZTSTEP
+      PVTIVING(JROF)=  PIVING(JROF)    *ZTSTEP
+      PVTIVIEKE(JROF)= PIVIEKE(JROF)   *ZTSTEP
+      PVTIVINKE(JROF)= PIVINKE(JROF)   *ZTSTEP
+      PVTIVIETE(JROF)= PIVIETE(JROF)   *ZTSTEP
+      PVTIVINTE(JROF)= PIVINTE(JROF)   *ZTSTEP
+    ENDDO
+  ELSE
+! Set time-int. vert.-int. mass, ozone and energy budget terms to zero
+    DO JROF=KIDIA,KFDIA
+      PVTIVIEM(JROF)=0._JPRB
+      PVTIVINM(JROF)=0._JPRB
+      PVTIVIEWV(JROF)=0._JPRB
+      PVTIVINWV(JROF)=0._JPRB
+      PVTIVIELW(JROF)=0._JPRB
+      PVTIVINLW(JROF)=0._JPRB
+      PVTIVIEIW(JROF)=0._JPRB
+      PVTIVINIW(JROF)=0._JPRB
+      PVTIVIER(JROF)=0._JPRB
+      PVTIVINR(JROF)=0._JPRB
+      PVTIVIES(JROF)=0._JPRB
+      PVTIVINS(JROF)=0._JPRB
+      PVTIVIEOZ(JROF)=0._JPRB
+      PVTIVINOZ(JROF)=0._JPRB
+      PVTIVISOZ(JROF)=0._JPRB
+      PVTIVIEEN(JROF)=0._JPRB
+      PVTIVINEN(JROF)=0._JPRB
+      PVTIVIEG(JROF)=0._JPRB
+      PVTIVING(JROF)=0._JPRB
+      PVTIVIEKE(JROF)=0._JPRB
+      PVTIVINKE(JROF)=0._JPRB
+      PVTIVIETE(JROF)=0._JPRB
+      PVTIVINTE(JROF)=0._JPRB
+    ENDDO
+  ENDIF
+
+ELSE
+
+  DO JROF=KIDIA,KFDIA
+    PDCP  (JROF)=PDCP  (JROF)+(PFPLCL(JROF,KFLEVG)+PFPLCN(JROF,KFLEVG))*ZTSTEP
+    PDLSP (JROF)=PDLSP (JROF)+(PFPLSL(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
+    PDSF  (JROF)=PDSF  (JROF)+(PFPLCN(JROF,KFLEVG)+PFPLSN(JROF,KFLEVG))*ZTSTEP
+    PDFZRA(JROF)=PDFZRA(JROF)+ PFZRA(JROF)*ZTSTEP
+    PDCSF (JROF)=PDCSF (JROF)+ PFPLCN(JROF,KFLEVG)*ZTSTEP
+    PDLSSF(JROF)=PDLSSF(JROF)+ PFPLSN(JROF,KFLEVG)*ZTSTEP
+    PDSLHF(JROF)=PDSLHF(JROF)+(PFCLL (JROF)+PFCLN(JROF))*ZTSTEP
+    PDSSHF(JROF)=PDSSHF(JROF)+ PDIFTS(JROF,KFLEVG)*ZTSTEP
+    PDE   (JROF)=PDE   (JROF)+ PDIFTQ(JROF,KFLEVG)*ZTSTEP
+    PDPEV (JROF)=PDPEV (JROF)+ PEVAPMU(JROF)      *ZTSTEP
+    PDBLD (JROF)=PDBLD (JROF)+ PVDIS (JROF)       *ZTSTEP
+    PDEWSS(JROF)=PDEWSS(JROF)+ PSTRTU(JROF,KFLEVG)*ZTSTEP
+    PDNSSS(JROF)=PDNSSS(JROF)+ PSTRTV(JROF,KFLEVG)*ZTSTEP
+    PDGWD (JROF)=PDGWD (JROF)+ PVDISG(JROF)       *ZTSTEP
+    PDLGWS(JROF)=PDLGWS(JROF)+ PUSTRG(JROF)       *ZTSTEP
+    PDMGWS(JROF)=PDMGWS(JROF)+ PVSTRG(JROF)       *ZTSTEP
+    PDRO  (JROF)=PDRO  (JROF)+(PRUISS(JROF)+ PRUISP(JROF)      )*ZTSTEP
+    PDSSRO(JROF)=PDSSRO(JROF)+(PRUISP(JROF)      )*ZTSTEP
+    PDSRO (JROF)=PDSRO (JROF)+(PRUISS(JROF)      )*ZTSTEP
+    PDNEE (JROF)=PDNEE (JROF)+(PINEE (JROF)      )*ZTSTEP
+    PDGPP (JROF)=PDGPP (JROF)+(PIGPP (JROF)      )*ZTSTEP
+    PDREC (JROF)=PDREC (JROF)+(PIREC (JROF)      )*ZTSTEP
+    PDACH4(JROF)=PDACH4(JROF)+(PICH4 (JROF)      )*ZTSTEP
+    PDSSR (JROF)=PDSSR (JROF)+ PFRSO (JROF,KFLEVG)*ZTSTEP
+    PDSSRD(JROF)=PDSSRD(JROF)+ PFRSOD(JROF)       *ZTSTEP
+    PDSSRDC(JROF)=PDSSRDC(JROF)+PFRSODC(JROF)     *ZTSTEP
+    PDSTR (JROF)=PDSTR (JROF)+ PFRTH (JROF,KFLEVG)*ZTSTEP
+    PDSTRD(JROF)=PDSTRD(JROF)+ PFRTHD(JROF)       *ZTSTEP
+    PDSTRDC(JROF)=PDSTRDC(JROF)+PFRTHDC(JROF)     *ZTSTEP
+    PDTSR (JROF)=PDTSR (JROF)+ PFRSO (JROF,0     )*ZTSTEP
+    PDTTR (JROF)=PDTTR (JROF)+ PFRTH (JROF,0     )*ZTSTEP
+    PSUND (JROF)=PSUND (JROF)+ PISUND(JROF)       *ZTSTEP
+    PDUVDF(JROF)=PDUVDF(JROF)+ PUVDF (JROF)       *ZTSTEP
+    PDPARF(JROF)=PDPARF(JROF)+ PPARF (JROF)       *ZTSTEP
+    PDPARCF(JROF)=PDPARCF(JROF)+PPARCF(JROF)      *ZTSTEP
+    PDTINCF(JROF)=PDTINCF(JROF)+PTINCF(JROF)      *ZTSTEP
+    PDFDIR(JROF)=PDFDIR(JROF)+ PFDIR(JROF)        *ZTSTEP
+    PDCDIR(JROF)=PDCDIR(JROF)+ PCDIR(JROF)        *ZTSTEP
+    PDDSRP(JROF)=PDDSRP(JROF)+ PDSRP(JROF)        *ZTSTEP
+    PVTTRC(JROF)=PVTTRC(JROF)+ PITTRC(JROF)       *ZTSTEP
+    PVTSRC(JROF)=PVTSRC(JROF)+ PITSRC(JROF)       *ZTSTEP
+    PVSTRC(JROF)=PVSTRC(JROF)+ PISTRC(JROF)       *ZTSTEP
+    PVSSRC(JROF)=PVSSRC(JROF)+ PISSRC(JROF)       *ZTSTEP
+    PVES  (JROF)=PVES  (JROF)+ PIES  (JROF)       *ZTSTEP
+    PVSMLT(JROF)=PVSMLT(JROF)+ PISMLT(JROF)       *ZTSTEP
+    PVLSPF(JROF)=PVLSPF(JROF)+ PILSPF(JROF)       *ZTSTEP
+    PVVIMD(JROF)=PVVIMD(JROF)+ PIVIMD(JROF)       *ZTSTEP
+  ENDDO
+
+  IF(LEVIMOE) THEN
+! Time-int. vert.-int. mass, ozone and energy budget terms
+    DO JROF=KIDIA,KFDIA
+      PVTIVIEM(JROF)=  PVTIVIEM(JROF)+ PIVIEM(JROF)    *ZTSTEP
+      PVTIVINM(JROF)=  PVTIVINM(JROF)+ PIVINM(JROF)    *ZTSTEP
+      PVTIVIEWV(JROF)= PVTIVIEWV(JROF)+PIVIEWV(JROF)   *ZTSTEP
+      PVTIVINWV(JROF)= PVTIVINWV(JROF)+PIVINWV(JROF)   *ZTSTEP
+      PVTIVIELW(JROF)= PVTIVIELW(JROF)+PIVIELW(JROF)   *ZTSTEP
+      PVTIVINLW(JROF)= PVTIVINLW(JROF)+PIVINLW(JROF)   *ZTSTEP
+      PVTIVIEIW(JROF)= PVTIVIEIW(JROF)+PIVIEIW(JROF)   *ZTSTEP
+      PVTIVINIW(JROF)= PVTIVINIW(JROF)+PIVINIW(JROF)   *ZTSTEP
+      PVTIVIER(JROF)=  PVTIVIER(JROF)+ PIVIER(JROF)    *ZTSTEP
+      PVTIVINR(JROF)=  PVTIVINR(JROF)+ PIVINR(JROF)    *ZTSTEP
+      PVTIVIES(JROF)=  PVTIVIES(JROF)+ PIVIES(JROF)    *ZTSTEP
+      PVTIVINS(JROF)=  PVTIVINS(JROF)+ PIVINS(JROF)    *ZTSTEP
+      PVTIVIEOZ(JROF)= PVTIVIEOZ(JROF)+PIVIEOZ(JROF)   *ZTSTEP
+      PVTIVINOZ(JROF)= PVTIVINOZ(JROF)+PIVINOZ(JROF)   *ZTSTEP
+      PVTIVISOZ(JROF)= PVTIVISOZ(JROF)+ZIVISOZ(JROF)   *ZTSTEP
+      PVTIVIEEN(JROF)= PVTIVIEEN(JROF)+PIVIEEN(JROF)   *ZTSTEP
+      PVTIVINEN(JROF)= PVTIVINEN(JROF)+PIVINEN(JROF)   *ZTSTEP
+      PVTIVIEG(JROF)=  PVTIVIEG(JROF)+ PIVIEG(JROF)    *ZTSTEP
+      PVTIVING(JROF)=  PVTIVING(JROF)+ PIVING(JROF)    *ZTSTEP
+      PVTIVIEKE(JROF)= PVTIVIEKE(JROF)+PIVIEKE(JROF)   *ZTSTEP
+      PVTIVINKE(JROF)= PVTIVINKE(JROF)+PIVINKE(JROF)   *ZTSTEP
+      PVTIVIETE(JROF)= PVTIVIETE(JROF)+PIVIETE(JROF)   *ZTSTEP
+      PVTIVINTE(JROF)= PVTIVINTE(JROF)+PIVINTE(JROF)   *ZTSTEP
+    ENDDO
+  ENDIF
+
+ENDIF
 
 !     ------------------------------------------------------------------
 

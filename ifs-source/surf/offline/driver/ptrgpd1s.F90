@@ -1,12 +1,12 @@
-MODULE PTRGPD1S
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
 
+MODULE PTRGPD1S
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 
 IMPLICIT NONE
@@ -33,12 +33,16 @@ INTEGER(KIND=JPIM) :: MVFZ0H
 INTEGER(KIND=JPIM) :: MVFCVL
 INTEGER(KIND=JPIM) :: MVFCVH
 INTEGER(KIND=JPIM) :: MVFFWET
+INTEGER(KIND=JPIM) :: MVFAVGPAR
+INTEGER(KIND=JPIM) :: MVFISOP_EP
 INTEGER(KIND=JPIM) :: MVFCUR
 INTEGER(KIND=JPIM) :: MVFTVL
 INTEGER(KIND=JPIM) :: MVFCO2TYP
 INTEGER(KIND=JPIM) :: MVFTVH
 INTEGER(KIND=JPIM) :: MVFLAIL
+INTEGER(KIND=JPIM) :: MVFBVOCLAIL
 INTEGER(KIND=JPIM) :: MVFLAIH
+INTEGER(KIND=JPIM) :: MVFBVOCLAIH
 
 INTEGER(KIND=JPIM) :: MVFBCL !CTESSEL (may be not needed)
 INTEGER(KIND=JPIM) :: MVFBCH !CTESSEL (may be not needed)
@@ -60,6 +64,7 @@ INTEGER(KIND=JPIM) :: MVFSOTY
 INTEGER(KIND=JPIM) :: MVFSDOR
 INTEGER(KIND=JPIM) :: MVFSST
 INTEGER(KIND=JPIM) :: MVFCI
+INTEGER(KIND=JPIM) :: MVFCIL
 INTEGER(KIND=JPIM) :: MVDLSP
 INTEGER(KIND=JPIM) :: MVDCP
 INTEGER(KIND=JPIM) :: MVDSF

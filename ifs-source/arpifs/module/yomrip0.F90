@@ -10,7 +10,7 @@
 
 MODULE YOMRIP0
 
-USE PARKIND1  ,ONLY : JPIM     ,JPRB
+USE PARKIND1  ,ONLY : JPIM     ,JPRB, JPRD
 
 IMPLICIT NONE
 
@@ -27,7 +27,9 @@ SAVE
 
 INTEGER(KIND=JPIM) :: NINDAT
 INTEGER(KIND=JPIM) :: NSSSSS
-REAL(KIND=JPRB) :: RTIMST
+
+! Warning: JPRD mandatory for simple precision.
+REAL(KIND=JPRD) :: RTIMST
 
 !     ------------------------------------------------------------------
 !     LASTRF : Keep insolation as for years around 2000, used to prevent any drift

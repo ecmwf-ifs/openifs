@@ -64,6 +64,7 @@ SUBROUTINE CHEM_SCAV &
 !        values for H+ over ocean and continent, re-evaporation following De
 !        Bruine et al. 2018, GMD
 !        R. El Khatib 08-Jul-2022 Contribution to the encapsulation of YOMCST and YOETHF
+!        M. Michou + M. Cussac   : modifications to account for names in REPROBUS and RELACS 
 !-----------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB, JPRD
@@ -84,11 +85,11 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 TYPE(TEAERATM)    ,INTENT(IN)  :: YDEAERATM
-TYPE(TCHEM)       ,INTENT(INOUT):: YDCHEM
-TYPE(TCOMPO)      ,INTENT(INOUT):: YDCOMPO
-TYPE(TECLDP)      ,INTENT(INOUT):: YDECLDP
-TYPE(TEDBUG)      ,INTENT(INOUT):: YDEDBUG
-TYPE(TYPE_GFLD)   ,INTENT(INOUT):: YGFL
+TYPE(TCHEM)       ,INTENT(IN) :: YDCHEM
+TYPE(TECLDP)      ,INTENT(IN) :: YDECLDP
+TYPE(TCOMPO)      ,INTENT(IN) :: YDCOMPO
+TYPE(TEDBUG)      ,INTENT(IN) :: YDEDBUG
+TYPE(TYPE_GFLD)   ,INTENT(IN) :: YGFL
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA, KFDIA, KLON, KLEV, KTRAC, KTRAC_SCAV, KSTEP, KCHEM_WETDEP
 LOGICAL, INTENT(IN)           :: LDAER
 
@@ -129,8 +130,8 @@ REAL(KIND=JPRB) :: ZPRCOV, ZCLCOV, ZFLXR, ZFLXS,ZFLXRB, ZFLXSB,  ZCLWAT, ZCLICE,
 REAL(KIND=JPRB) :: ZCLWAT2, ZCLICE2,ZCLTOTW,ZCLTOTI, ZF, ZKNEW, ZKMIN,ZKMINICE, ZCLTOT2
 
  ! Interstitial Fraction: 30% of aerosol remains in atmosphere
-REAL(KIND=JPRB),PARAMETER  :: ZDGHNO3 = 0.136      ! viscosity of HNO3 in [cm2/s] 
-REAL(KIND=JPRB),PARAMETER  :: ZDGAIR  = 0.133      ! viscosity of air in [cm2/s] 
+REAL(KIND=JPRB),PARAMETER  :: ZDGHNO3 = 0.136_JPRB      ! viscosity of HNO3 in [cm2/s] 
+REAL(KIND=JPRB),PARAMETER  :: ZDGAIR  = 0.133_JPRB      ! viscosity of air in [cm2/s] 
 REAL(KIND=JPRB),PARAMETER  :: ZXMHNO3    =1.008_JPRB + 14.007_JPRB + 3*16.0_JPRB ! HNO3 tracer mass
 REAL(KIND=JPRB)           :: ZHPLUS
 REAL(KIND=JPRB),PARAMETER :: ZHPLUS_OCEAN =2.51188E-6_JPRB ! [H+] corresponding to rain water pH=5.6 over oceans
@@ -177,13 +178,13 @@ ITRAC(:) = INOTUSED
 IF (.NOT. LDAER .AND. NCHEM > 0) THEN
   DO JT=1,KTRAC
     SELECT CASE (TRIM(YCHEM(JT)%CNAME))
-      CASE ("H2O2")
+      CASE ("H2O2","H_2O_2")
         ITRAC(JT) = IH2O2
-      CASE ("HNO3")
+      CASE ("HNO3","HNO_3")
         ITRAC(JT) = IHNO3
-      CASE ("NH3")
+      CASE ("NH3","NH_3")
         ITRAC(JT) = INH3
-      CASE ("SO2")
+      CASE ("SO2","SO_2")
         ITRAC(JT) = ISO2
       CASE ("SO4", "NH4", "Pb", "NO3_A", "PM10", "PM25")
         ITRAC(JT) = IAERO
@@ -270,8 +271,8 @@ DO JK=1,KLEV
         ZPRCOV = MIN(MAX(RCOVPMIN,PPRCOV(JL,JK)),1.0_JPRB)  ! grid scale precip
         ZCLCOV = MIN(1.0_JPRB,MAX(0.0_JPRB,PCLCOV(JL,JK)))
       ELSE
-        ZPRCOV = 0.05    ! convective precip  
-        ZCLCOV = 0.05    ! convective precip  
+        ZPRCOV = 0.05_JPRB    ! convective precip  
+        ZCLCOV = 0.05_JPRB    ! convective precip  
       ENDIF  
 
       IF (ZPRCOV >= ZMINPRCOV) THEN
@@ -372,7 +373,7 @@ DO JK=1,KLEV
         IF (ITRAC(JT) == ISO2) THEN
            ZKSO2=1.3E-2_JPRB*EXP(2090.0_JPRB*ZTR)     ! Aq. equi. const. so2<=>hso3m+hplus
            ZKHSO3=6.6E-8_JPRB*EXP(1510.0_JPRB*ZTR)    ! Aq. equi. const. hso3m<=>so3-- + hplus
-           ZFACTSO2=1.0 + ZKSO2 / ZHPLUS  + (ZKSO2*ZKHSO3)/(ZHPLUS**2.0_JPRB)
+           ZFACTSO2=1.0_JPRB + ZKSO2 / ZHPLUS  + (ZKSO2*ZKHSO3)/(ZHPLUS**2.0_JPRB)
            ZHNRYEFT=ZFACTSO2 * 1.23_JPRB * EXP ( 3000.0_JPRB * ZTR)
         ELSEIF (ITRAC(JT) == INH3) THEN
 ! Effective Henry coeff for NH3 (Seinfeld and Pandis, p. 353 / Table 6.4)
@@ -497,7 +498,7 @@ DO JK=1,KLEV
           !-- partial reevaporation, following De Bruine et al. 2018, GMD
           ZBETAR=MIN(MAX(0._JPRB, -ZBETAR), 1._JPRB)        ! N.D.
           ZBETAR=ZBETAR*(1._JPRB-EXP(-2._JPRB*ZBETAR**0.5_JPRB)* &
-             & (1._JPRB + 2._JPRB*ZBETAR**0.5_JPRB + 2._JPRB*ZBETAR+1.33_JPRB*ZBETAR**1.5))* &
+             & (1._JPRB + 2._JPRB*ZBETAR**0.5_JPRB + 2._JPRB*ZBETAR+1.33_JPRB*ZBETAR**1.5_JPRB))* &
              & (1._JPRB-ZBETAR) + ZBETAR**2._JPRB
         ENDIF
         ZDX = (ZBETAR*PWLOSS(JL,IWETDEP) * (RG/ZDP) *PTSPHY)
@@ -534,7 +535,7 @@ DO JK=1,KLEV
           ZDX = ZDX + PCEN(JL,JK,JT)*(ZFUNC - 1._JPRB)*ZPRCOV   ! in kg kg-1
         ELSEIF ( LLWDAER .AND. .NOT. LDAER) THEN
            ! Rain: Croft09 derived coefficients
-          ZSCAV = ZFLXR * 1E-3 *(ZFLXR/2.77E-3_JPRB)
+          ZSCAV = ZFLXR * 1E-3_JPRB *(ZFLXR/2.77E-3_JPRB)
           ZFUNC=EXP(-ZSCAV*PTSPHY)                     ! N.D.       (N.D.)
           ZFUNC=MAX(0.75_JPRB,ZFUNC)
           ZDX = PCEN(JL,JK,JT)*(ZFUNC - 1._JPRB)*ZPRCOV   ! in kg kg-1

@@ -1,41 +1,10 @@
-! (C) Copyright 1990- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!     ------------------------------------------------------------------
-
-!     *FCVDFS** CONTAINS STATEMENT FUNCTIONS DESCRIBING STAB. FUNCT.
-
-!     A.C.M. BELJAARS    E.C.M.W.F.      26/03/90.
-
-!     ------------------------------------------------------------------
-
-!          *THE STABILITY FUNCTIONS ARE THE SO-CALLED *PHI* AND
-!     *PSI*-FUNCTIONS. THE *PSI*-FUNCTIONS GIVE THE STABILITY
-!     CORRECTIONS IN THE LOGARITHMIC PROFILES FOR
-!     WIND, DRY STATIC ENERGY AND SPECIFIC HUMIDITY. THE FUNCTIONS
-!     DEPEND ON THE RATIO OF HEIGHT AND *OBUKHOV LENGTH (*ETA*).
-!          FOR THE UNSTABLE BOUNDARY LAYER, THE *DYER AND *HICKS
-!     FORMULATIONS ARE USED (CF. *DYER, 1974; *HOGSTROM, 1988). IN
-!     STABLE SITUATIONS, THE EMPIRICAL FORMS, PROPOSED BY *HOLTSLAG
-!     AND *DEBRUIN ARE USED WITH A MODIFICATION TO SATISFY A CRITICAL
-!     FLUX-*RICHARDSON NUMBER FOR LARGE *ETA*.
-!          THE *PHI* AND *PSI* FUNCTIONS ARE INTERRELATED. THE *PSI*
-!     FUNCTIONS CAN BE DERIVED FROM THE *PHI* FUNCTIONS BY INTEGRATION
-!     OF (1.-PHI)/ETA OR *PHI* FROM *PSI* BY COMPUTING
-!     (1.-ETA*DPSI/DETA) (SEE ALSO *HAUGEN, 1973; WORKSHOP ON
-!     MICROMETEOROLOGY, P. 77).
-
-
-!     ------------------------------------------------------------------
-
-!        *PHI AND *PSI FUNCTIONS FOR UNSTABLE SITUATIONS ACCORDING
-!        TO *DYER AND *HICKS
-!        3/2/03 Modification, J.Hague  X**1.5 -> X*SQRT(X)
+! nor does it submit to any jurisdiction
 
 
 !     ------------------------------------------------------------------

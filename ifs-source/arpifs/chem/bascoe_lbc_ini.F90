@@ -177,9 +177,10 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_LBC_INI',0,ZHOOK_HANDLE)
     DO JBC = 1,KNBC
       IF (JDBNAME_READ(JBC) == 0_JPIM) THEN
           ! explicit special treatment for tracers that may currently be missing:
-          IF ((TRIM(CDBCNAME(JBC)) == "ocs") .OR.(TRIM(CDBCNAME(JBC)) == "ch2br2")  &
-        & .OR.(TRIM(CDBCNAME(JBC)) == "bro") .OR.(TRIM(CDBCNAME(JBC)) == "hbr"   )  &
-        & .OR.(TRIM(CDBCNAME(JBC)) == "chbr3")) THEN
+          IF ((TRIM(CDBCNAME(JBC)) == "ocs")  .OR.(TRIM(CDBCNAME(JBC)) == "ch2br2")  &
+        & .OR.(TRIM(CDBCNAME(JBC)) == "bro")  .OR.(TRIM(CDBCNAME(JBC)) == "hbr"   )  &
+        & .OR.(TRIM(CDBCNAME(JBC)) == "chbr3").OR.(TRIM(CDBCNAME(JBC)) == "h2"    )  &
+        & .OR.(TRIM(CDBCNAME(JBC)) == "o3")) THEN
             VALUES_LBC(JBC,1:NMONTH_LBC,1:NLATBOUND_LBC-1)= PBCVAL(JBC)
           ELSE
             CALL ABOR1('BASCOE_LBC_INI'//' No LBC available for '//TRIM(CDBCNAME(JBC)))

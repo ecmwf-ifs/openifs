@@ -72,6 +72,8 @@ SUBROUTINE SUFPTR2(YDRQPHY,YDRQAUX,KFPINPHY,YDNAMFPSCI,YDAFN,LDPHYS,LDHPOS,LDFPO
 !      R. Brozkova Jul-2018 Added convective temperature
 !      R. El Khatib 16-Apr-2020 Bugfix for KFPINPHY=0
 !      R. El Khatib 08-03-2021 Bugfix for interpoperability Tessel->ISBA
+!      R. El Khatib 18-Jul-2022 Fix computation of T'w at 2 m.
+!      O. Jaron and R. El Khatib 23-03-2022 Bugfix to activate vegetation under LFPCAPEX=F
 !     ------------------------------------------------------------------
 
 USE PARKIND1  , ONLY : JPIM     ,JPRB
@@ -113,6 +115,7 @@ LOGICAL :: LLPBL  ! Recomputation of PBL fields
 LOGICAL :: LLCAPE ! Computation of cape
 LOGICAL :: LLDY2D ! any dynamical surface-dependant 2D-fields
 LOGICAL :: LLFPSX1! Fullpos to Surfex fields
+LOGICAL :: LLSET_VEG ! Vegetation is needed
 
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -296,13 +299,14 @@ IF (LDPHYS) THEN
     CALL SET_NEXT(GFP%SST%ICOD)
   ENDIF
 
-! Cls temperature needed for XFU extreme temperatures, gmv-to-cls option and sometimes CAPE
+! Cls temperature needed for XFU extreme temperatures, T'w at 2m, gmv-to-cls option and sometimes CAPE
   LLTCLS=(LLCAPE.AND.LFPCAPEX).OR.LFPCLSTOGMV
   IF (NFPCLI > 0 .OR. LDFPOSHOR) THEN
     IF (IFPSEARCH(YDRQPHY,GFP%XX2T%ICOD) /= 0 .OR. IFPSEARCH(YDRQPHY,GFP%XN2T%ICOD) /= 0) THEN
       LLTCLS=.TRUE.
     ENDIF
   ENDIF
+  LLTCLS=LLTCLS .OR. (IFPSEARCH(YDRQPHY,GFP%X2TPW%ICOD) /= 0)
   IF (LLTCLS) THEN
     CALL SET_NEXT(GFP%X2T%ICOD)
   ENDIF
@@ -424,13 +428,22 @@ IF (LDPHYS) THEN
   IF (LLCAPE.AND.KFPINPHY==0.AND.NFPCLI==0) THEN
     CALL SET_NEXT(GFP%IVEG%ICOD)
   ENDIF
+  LLSET_VEG=.FALSE.
+  IF (LLCAPE.AND.KFPINPHY==0.AND.NFPCLI==0) THEN
+    LLSET_VEG=.TRUE.
+  ENDIF
 ! if no climatology, vegetation is needed for Interception content
   IF (NFPCLI <= 1 .AND. LDFPOSHOR) THEN
     IF (IFPSEARCH(YDRQPHY,GFP%IC%ICOD) /= 0 .OR. (LLCAPE.AND.KFPINPHY==0.AND.NFPCLI==0)) THEN
-      CALL SET_NEXT(GFP%VEG%ICOD)
+      LLSET_VEG=.TRUE.
     ENDIF
   ENDIF
-
+  IF (LLCAPE .AND..NOT.LFPCAPEX) THEN
+    LLSET_VEG=.TRUE.
+  ENDIF
+  IF (LLSET_VEG) THEN
+    CALL SET_NEXT(GFP%VEG%ICOD)
+  ENDIF
 ! Other preparatory fields for Surfex or CAPE under certain conditions (no interpolations) :
   IF (LLFPSX1.OR.(LLCAPE.AND.KFPINPHY==0.AND.NFPCLI==0)) THEN
     CALL SET_NEXT(GFP%LSM%ICOD)

@@ -1,11 +1,25 @@
-
-! (C) Copyright 2015- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE SRFSN_RSN_MOD
+CONTAINS
+SUBROUTINE SRFSN_RSN(KIDIA,KFDIA,KLON,KLEVSN,PTMST,LLNOSNOW,PCIL,LDLAND,&
+                    &PFRSN,PRSNM1M,PSSNM1M,PTSNM1M,PWSNM1M,PWSN,&
+                    &PSNOWF,PUSRF,PVSRF,PTSRF,&
+                    &YDSOIL,YDCST,PRSN,PDHTSS)
+
+
+USE PARKIND1 , ONLY : JPIM, JPRB
+USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE YOS_SOIL , ONLY : TSOIL 
+USE YOS_CST  , ONLY : TCST
+
 !**** *SRFSN_RSN* - Snow density
 !     PURPOSE.
 !     --------
@@ -66,78 +80,6 @@
 !     Modified   G. Arduini    ECMWF     Sept 2024    snow over land-ice
 !     ------------------------------------------------------------------
 
-MODULE SRFSN_RSN_MOD
-CONTAINS
-SUBROUTINE SRFSN_RSN(KIDIA,KFDIA,KLON,KLEVSN,PTMST,LLNOSNOW,PFRSN,&
-                    &PRSNM1M,PSSNM1M,PTSNM1M,PWSNM1M,PWSN,&
-                    &PSNOWF,PUSRF,PVSRF,PTSRF,&
-                    &YDSOIL,YDCST,PRSN,PDHTSS)
-
-
-USE PARKIND1 , ONLY : JPIM, JPRB
-USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
-
-USE YOS_SOIL , ONLY : TSOIL 
-USE YOS_CST  , ONLY : TCST
-
-!**** *SRFSN_RSN* - Snow density
-!     PURPOSE.
-!     --------
-!          THIS ROUTINE COMPUTES THE SNOW DENSITY
-
-!**   INTERFACE.
-!     ----------
-!          *SRFSN_RSN* IS CALLED FROM *SRFSN_DRIVER*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF GRID POINTS PER PACKET
-!    *KLEVSN*     VERTICAL SNOW LAYERS
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP                                      S
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LLNOSNOW*   NO-SNOW/SNOW MASK (TRUE IF NO-SNOW)
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PSSNM1M*    TOTAL SNOW MASS IN EACH LAYER (per unit area) kg/m**2
-!    *PWSNM1M*    LIQUID WATER CONTENT IN SNOW                 kg/m**2
-!    *PRSNM1M*    SNOW DENSITY in each layer                   kg/m**3
-!    *PTSNM1M*    TEMPERATURE OF SNOW LAYER                    K
-!    *PSNOWF*     TOTAL SNOW FLUX AT THE SURFACE              KG/M**2/S
-!    *PUSRF*      U-WIND COMPONENT LOWER MODEL LEVEL           m/s
-!    *PVSRF*     V-WIND COMPONENT LOWER MODEL LEVEL            m/s
-!    *PTSRF*      TEMPERATURE LOWER MODEL LEVEL                 K
-
-!     INPUT PARAMETERS AT T
-!    *PWSN* LIQUID WATER CONTENT IN SNOW                 kg/m**2
-
-!     OUTPUT PARAMETERS AT T+1 (UNFILTERED,REAL):
-!    *PRSN*       SNOW DENSITY in each layer                   kg/m**3
-
-!     METHOD.
-!     -------
-!          
-
-!     EXTERNALS.
-!     ----------
-!          NONE.
-
-!     REFERENCE.
-!     ----------
-!          
-
-!     Modifications:
-!     Original   E. Dutra      ECMWF     04/12/2015
-!                G. Arduini    ECMWF     01/09/2021
-
-!     ------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments 
@@ -146,7 +88,9 @@ INTEGER(KIND=JPIM), INTENT(IN)   :: KFDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLON
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLEVSN
 REAL(KIND=JPRB)   , INTENT(IN)   :: PTMST
+REAL(KIND=JPRB)   , INTENT(IN)   :: PCIL(:)
 LOGICAL           , INTENT(IN)   :: LLNOSNOW(:) 
+LOGICAL           , INTENT(IN)   :: LDLAND(:)
 REAL(KIND=JPRB)   , INTENT(IN)   :: PFRSN(:)
 
 REAL(KIND=JPRB)   , INTENT(IN)   :: PRSNM1M(:,:)
@@ -180,6 +124,7 @@ REAL(KIND=JPRB)     :: ZEPS,ZADD,ZTMST
 REAL(KIND=JPRB)     :: ZRSNDTWINDCOMP ! WIND-DRIVEN COMPACTION
 REAL(KIND=JPRB)     :: ZFWCOMP1, ZFWCOMP2, ZFTAUW, ZTAUW
 REAL(KIND=JPRB)     :: ZGAMMAMOB(KLEVSN), ZGAMMAW(KLEVSN), ZDSN(KLEVSN)
+REAL(KIND=JPRB)     :: ZSD_THR, ZDSN_SUM
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !    -----------------------------------------------------------------
@@ -212,7 +157,11 @@ DO JL=KIDIA,KFDIA
     ZRHOFRESH = RHOMINSNA + RHOMINSNB*(PTSRF(JL)-RTT) + &
         & RHOMINSNC*(PUSRF(JL)**2+PVSRF(JL)**2)**0.25_JPRB
     ZRHOFRESH=MAX(ZRHOFRESH,RHOMINSND)
-!     ZRHOFRESH=100._JPRB
+    ! Assuming fresh snow over full glacier points at 300 kg m-3
+    IF (PCIL(JL)>1._JPRB-ZEPS .AND. LDLAND(JL))THEN
+      !*ZRHOFRESH=300._JPRB !Alexander et al. JGR 2019
+      ZRHOFRESH=280._JPRB !Alexander et al. JGR 2019
+    ENDIF
   !* FIRST GUESS SNOW DENSITY AFTER SNOWFALL
     ZSNOWFM = PTMST*PSNOWF(JL) 
     ZRSTAR(1) = ( PSSNM1M(JL,1) + ZSNOWFM ) / MAX( ZEPS,&
@@ -261,9 +210,17 @@ DO JL=KIDIA,KFDIA
         ZADD = ZADD + PSSNM1M(JL,JK)
       ENDIF
     ENDDO
-    !PRSN(JL,:) = ZRSTAR(:)  
-    PRSN(JL,:)=MIN(RHOMAXSN_NEW,ZRSTAR(:))
-    PRSN(JL,:)=MAX(RHOMINSND,ZRSTAR(:))
+    IF (PCIL(JL)<1._JPRB-ZEPS .AND. LDLAND(JL))THEN
+      PRSN(JL,:)=MIN(RHOMAXSN_NEW,ZRSTAR(:))
+      PRSN(JL,:)=MAX(RHOMINSND,ZRSTAR(:))
+    ELSE
+      PRSN(JL,1)=MIN(315._JPRB,ZRSTAR(1))  !Fausto et al. Frontiers 2018 ~(315-44)
+      ZSD_THR=1._JPRB
+      ZDSN_SUM=PSSNM1M(JL,1) / PRSNM1M(JL,1)
+      DO JK=2,KLEVSN
+            PRSN(JL,JK)=MAX(PRSN(JL,1), MIN(RHOMAXSN_NEW, ZRSTAR(JK)) ) ! layers below 1m are evolving
+      ENDDO
+    ENDIF
 
 
   ENDIF

@@ -1,0 +1,315 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def sigam_nh (gp, openmp)
+#:if gp
+#:set bnds = [["KIDIA","KFDIA","1"],["KLEV","1","-1"]]
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set bnds = [["KLEV","1","-1"],["1","KSPEC","1"]]
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SIGAM_NH${suff}$ (YDCST,YDGEOMETRY,YDDYN, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& PDH, PPD, LDSIPRA)
+
+!**** *SIGAM_NH${suff}$* - Solve hydrostatic operator in semi-implicit
+
+!     Purpose.
+!     --------
+!           Operator gamma to compute p.
+
+!**   Interface.
+!     ----------
+!        *CALL* *SIGAM_NH${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        YDCST         : structure containing model constants
+!        YDGEOMETRY    : structure containing geometry
+!        YDDYN         : structure containing dynamics
+#:if gp
+!        KLON : TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!               (PD,PT)
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+!        KDIA : FIRST COLUMN PROCESSED 
+!        KFDIA: LAST COLUMN PROCESSED      
+#:else
+!        KSPEC :TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!               (PD,PT), AND PROCESSED
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+#:endif
+!
+!        PDH    : DIVERGENCE         (output)
+!        PPD    : PRESSURE DEPARTURE (input)
+!
+!        KNLON : NUMBER OF VERTICAL COLUMNS TREATED
+!        KFLEVG: NUMBER OF ELEMENTS IN A VERTICAL COLUMN
+
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.
+!     ----------
+
+!     Reference.
+!     ----------
+!        ECMWF Research Department documentation of the IFS
+
+!     Author.
+!     -------
+!      Fabrice Voitus  *Météo-France*
+!      Original :25 May 2021
+
+!     Modifications.
+!     --------------
+
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV
+LOGICAL           ,INTENT(IN)    :: LDSIPRA 
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
+#:endif
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDH(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PPD(${dims[0]}$,${dims[1]}$)
+
+!     ------------------------------------------------------------------
+
+
+REAL(KIND=JPRB) :: ZSPHI(${dimp}$,0:KLEV+1)
+REAL(KIND=JPRB) :: ZOUT(${dimp}$,0:KLEV)
+
+REAL(KIND=JPRB) :: ZSPHIX(${dimp}$)
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+CHARACTER(LEN=4):: CLOPER
+REAL(KIND=JPRB) :: ZDETAH
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+
+#include "verdisint.intfb.h"
+
+!     ------------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('SIGAM$_NH${suff}$',0,ZHOOK_HANDLE)
+
+ASSOCIATE(YDVETA=>YDGEOMETRY%YRVERT_GEOM%YRVETA,YDVFE=>YDGEOMETRY%YRVERT_GEOM%YRVFE, YDCVER=>YDGEOMETRY%YRVERT_GEOM%YRCVER)
+ASSOCIATE(SIALPH=>YDDYN%SIALPH, SILNPR=>YDDYN%SILNPR, &
+ & SIALPH_NH=>YDDYN%SIALPH_NH, SILNPR_NH=>YDDYN%SILNPR_NH)
+!     ------------------------------------------------------------------
+
+!*       1.    SUM GEOPOTENTIAL, COMPUTES P AND PUT IT IN PD.
+!              ----------------------------------------------
+
+CLOPER='IBOT'
+IF (YDCVER%LVFE_COMPATIBLE) CLOPER='INTG'
+
+IF (LDSIPRA) THEN
+  IF (YDCVER%LVERTFE) THEN
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZDETAH)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+    DO JLEV=1,KLEV
+      ZDETAH=YDVETA%VFE_RDETAH(JLEV)
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZSPHI(${indp}$,JLEV)=-YDCST%RD*PPD(${inds[0]}$,${inds[1]}$)*(SILNPR_NH(JLEV) &
+         & + YDCST%RKAPPA*(SILNPR(JLEV)-SILNPR_NH(JLEV)))*ZDETAH
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+#:if gp
+    ZSPHI(KIDIA:KFDIA,0)=0.0_JPRB
+    ZSPHI(KIDIA:KFDIA,KLEV+1)=0.0_JPRB
+    CALL VERDISINT(YDVFE,YDCVER,CLOPER,'11',${dimp}$,KIDIA,KFDIA,KLEV,ZSPHI,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+#:else
+    ZSPHI(:,0)=0.0_JPRB
+    ZSPHI(:,KLEV+1)=0.0_JPRB
+    CALL VERDISINT(YDVFE,YDCVER,CLOPER,'11',${dimp}$,1,${dimp}$,KLEV,ZSPHI,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+#:endif
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+    DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        PDH(${inds[0]}$,${inds[1]}$)=ZOUT(${indp}$,JLEV-1)
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+  ELSE
+
+#:if gp
+  ZSPHIX(KIDIA:KFDIA)=0.0_JPRB
+#:else
+  ZSPHIX(:)=0.0_JPRB
+#:endif
+
+    DO ${inds[1]}$=${bnds[1][0]}$,${bnds[1][1]}$,${bnds[1][2]}$
+      DO ${inds[0]}$=${bnds[0][0]}$,${bnds[0][1]}$,${bnds[0][2]}$
+        PDH(${inds[0]}$,${inds[1]}$)=ZSPHIX(${indp}$)+YDCST%RD*PPD(${inds[0]}$,${inds[1]}$)*(&
+         & SIALPH_NH(JLEV)+YDCST%RKAPPA*(SIALPH(JLEV)-SIALPH_NH(JLEV)))
+        ZSPHIX(${indp}$)=ZSPHIX(${indp}$)+YDCST%RD*PPD(${inds[0]}$,${inds[1]}$)*(SILNPR_NH(JLEV) &
+         & +YDCST%RKAPPA*(SILNPR(JLEV)-SILNPR_NH(JLEV)))
+      ENDDO
+    ENDDO
+
+  ENDIF
+
+ELSE
+
+  IF (YDCVER%LVERTFE) THEN
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZDETAH)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+    DO JLEV=1,KLEV
+      ZDETAH=YDVETA%VFE_RDETAH(JLEV)
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZSPHI(${indp}$,JLEV)=-YDCST%RD*PPD(${inds[0]}$,${inds[1]}$)*SILNPR_NH(JLEV)*ZDETAH
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+#:if gp
+    ZSPHI(KIDIA:KFDIA,0)=0.0_JPRB
+    ZSPHI(KIDIA:KFDIA,KLEV+1)=0.0_JPRB
+    CALL VERDISINT(YDVFE,YDCVER,CLOPER,'11',${dimp}$,KIDIA,KFDIA,KLEV,ZSPHI,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+#:else
+    ZSPHI(:,0)=0.0_JPRB
+    ZSPHI(:,KLEV+1)=0.0_JPRB
+    CALL VERDISINT(YDVFE,YDCVER,CLOPER,'11',${dimp}$,1,${dimp}$,KLEV,ZSPHI,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+#:endif
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+    DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        PDH(${inds[0]}$,${inds[1]}$)=ZOUT(${indp}$,JLEV-1)
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+  ELSE
+
+#:if gp
+  ZSPHIX(KIDIA:KFDIA)=0.0_JPRB
+#:else
+  ZSPHIX(:)=0.0_JPRB
+#:endif
+
+    DO ${inds[1]}$=${bnds[1][0]}$,${bnds[1][1]}$,${bnds[1][2]}$
+      DO ${inds[0]}$=${bnds[0][0]}$,${bnds[0][1]}$,${bnds[0][2]}$
+        PDH(${inds[0]}$,${inds[1]}$)=ZSPHIX(${indp}$)+SIALPH_NH(JLEV)*YDCST%RD*PPD(${inds[0]}$,${inds[1]}$)
+        ZSPHIX(${indp}$)=ZSPHIX(${indp}$)+YDCST%RD*PPD(${inds[0]}$,${inds[1]}$)*SILNPR_NH(JLEV)
+      ENDDO
+    ENDDO
+
+  ENDIF
+
+ENDIF
+
+!      -----------------------------------------------------------------
+
+END ASSOCIATE
+END ASSOCIATE
+
+IF (LHOOK) CALL DR_HOOK('SIGAM_NH${suff}$',1,ZHOOK_HANDLE)
+
+END SUBROUTINE SIGAM_NH${suff}$
+#:enddef
+
+!!======================================================================
+
+MODULE SIGAM_NH_MOD
+CONTAINS
+
+!! sigam_nh_gp.fypp
+$:sigam_nh (gp=True, openmp=False)
+
+!! sigam_nh_sp_openmp.fypp
+$:sigam_nh (gp=False, openmp=True)
+
+!! sigam_nh_gp_openmp.fypp
+$:sigam_nh (gp=True, openmp=True)
+
+END MODULE SIGAM_NH_MOD

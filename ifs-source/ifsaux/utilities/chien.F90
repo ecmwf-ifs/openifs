@@ -125,6 +125,7 @@ SUBROUTINE CHIEN(CDNAMC,KTYPTR,PSLAPO,PLOCEN,&
 !                                and changed argument intents to IN wherever possible
 !      R. El Khatib 21-Sep-2020 Harmonize with LAM version of the code by enhancing the 
 !                               accuracy of check for VALH : normalize by geometric mean of reference pressure
+!        A.Napoly    : 08/2024  delete some tests if troncation is 0 (PGD SURFEX files)
 !     ------------------------------------------------------------------
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
@@ -288,7 +289,7 @@ IF ((KINF == 0).OR.(KINF == -1)) THEN
 
 !*      3.1  Spectral dimensions
 
-  IF(ITRONC /= KTRONC) THEN
+  IF(ITRONC /= 0 .AND. ITRONC /= KTRONC) THEN
     WRITE(KULOUT,*) ' TRUNCATION MISMATCH : '&
      & ,'FILE = ',ITRONC, ' ; ARGUMENT = ',KTRONC  
     IERR=1
@@ -336,7 +337,7 @@ IF ((KINF == 0).OR.(KINF == -1)) THEN
            & 'FILE = ',INLOPA(JLAT), ' ; ARGUMENT = ',KNLOPA(JLAT)  
           IERR=1
         ENDIF
-        IF(KNOZPA(JLAT) /= INOZPA(JLAT)) THEN
+        IF(ITRONC /=0 .AND. KNOZPA(JLAT) /= INOZPA(JLAT)) THEN
           WRITE(KULOUT,*) ' WAVES NUMBER MISMATCH ON ',&
            & 'ROW ',JLAT,' : ', &
            & 'FILE = ',INOZPA(JLAT), ' ; ARGUMENT = ',KNOZPA(JLAT)  

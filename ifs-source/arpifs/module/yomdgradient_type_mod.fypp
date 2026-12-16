@@ -1,0 +1,80 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:include "cpg_macros.hypp"
+
+#:set AS_void                 = []
+#:set AS_0_nflevg             = [ [ '0', 'NLEV' ] ]
+#:set AS_1_nflevg             = [ [ '1', 'NLEV' ] ]
+
+#:set vars_yomgradient = { &
+& "DUDX"      : [False,  False, AS_1_nflevg,        None,                 None          ], &
+& "DUDY"      : [False,  False, AS_1_nflevg,        None,                 None          ], &
+& "DVDX"      : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DVDY"      : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DTDX"      : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DTDY"      : [False,  False, AS_1_nflevg,        None,                 None          ], &    
+& "DQVDX"     : [False,  False, AS_1_nflevg,        None,                 None          ], &  
+& "DQVDY"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DQLDX"     : [False,  False, AS_1_nflevg,        None,                 None          ], &  
+& "DQLDY"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DQIDX"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DQIDY"     : [False,  False, AS_1_nflevg,        None,                 None          ], &  
+& "DQRDX"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DQRDY"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DQSDX"     : [False,  False, AS_1_nflevg,        None,                 None          ], &  
+& "DQSDY"     : [False,  False, AS_1_nflevg,        None,                 None          ], & 
+& "DQGDX"     : [False,  False, AS_1_nflevg,        None,                 None          ], &  
+& "DQGDY"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DU2DX2"    : [False,  False, AS_1_nflevg,        None,                 None          ], &    
+& "DU2DY2"    : [False,  False, AS_1_nflevg,        None,                 None          ], &    
+& "DV2DX2"    : [False,  False, AS_1_nflevg,        None,                 None          ], &    
+& "DV2DY2"    : [False,  False, AS_1_nflevg,        None,                 None          ], &    
+& "DUDXZ"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DUDYZ"     : [False,  False, AS_1_nflevg,        None,                 None          ], &  
+& "DVDXZ"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DVDYZ"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DWDXZ"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DWDYZ"     : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DRVDXZ"    : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DRVDYZ"    : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DRLDXZ"    : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DRLDYZ"    : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DRIDXZ"    : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DRIDYZ"    : [False,  False, AS_1_nflevg,        None,                 None          ], &   
+& "DTHETADXZ" : [False,  False, AS_1_nflevg,        None,                 None          ], &
+& "DTHETADYZ" : [False,  False, AS_1_nflevg,        None,                 None          ], &
+& }
+ 
+MODULE YOMDGRADIENT_TYPE_MOD
+
+USE FIELD_MODULE, ONLY: FIELD_3RB, FIELD_4RB
+USE FIELD_REGISTRY_MOD, ONLY: FIELD_REGISTRY
+USE FIELD_FACTORY_MODULE, ONLY: FIELD_NEW, FIELD_DELETE
+USE PARKIND1, ONLY : JPRB, JPIM, JPIB
+USE YOM_YGFL, ONLY : TYPE_GFL_COMP
+
+IMPLICIT NONE
+
+PRIVATE
+
+PUBLIC :: GRADIENT_TYPE
+
+$:pcpg_struct_definition ("GRADIENT_TYPE", vars_yomgradient )
+
+REAL (KIND=JPRB), TARGET, SAVE:: ZDUM2(1,1), ZDUM3(1,1,1)
+
+CONTAINS
+
+$:pcpg_struct_methods ("GRADIENT_TYPE", vars_yomgradient   , "TGRADIENT_PTR", "YOMDGRADIENT", "M_", "NDIM")
+
+END MODULE YOMDGRADIENT_TYPE_MOD
+

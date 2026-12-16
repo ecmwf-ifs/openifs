@@ -15,8 +15,7 @@ SUBROUTINE CUDTDQN &
  & PTEN,     PTENH,    PQEN,     PQENH,    PQSEN,&
  & PLGLAC,   PLUDE,    PLUDELI,  PSNDE,    PMFU,     PMFD,&
  & PMFUS,    PMFDS,    PMFUQ,    PMFDQ,&
- & PMFUL,    PDMFUP,   PDPMEL,   PMFLXR,   PMFLXS,&
- & PTENT,    PTENQ,    PENTH )
+ & PMFUL,    PDMFUP,   PDPMEL,   PTENT,    PTENQ,    PENTH )
 
 !**** *CUDTDQ* - UPDATES T AND Q TENDENCIES, PRECIPITATION RATES
 !                DOES GLOBAL DIAGNOSTICS
@@ -96,6 +95,7 @@ SUBROUTINE CUDTDQN &
 !      10-11-17       : allow to substract subbsidence (dyn) P. Bechtold
 !      28-12-21       : correction for enthalpy conservation ice phase P. Bechtold
 !     R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
+!      26-03-24       : revised accurate enthalpy conservation, including for detrained precip P.BECHTOLD
 !---------------------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM     ,JPRB
@@ -152,8 +152,6 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFDQ(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFUL(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PDMFUP(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PDPMEL(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFLXR(KLON,KLEV+1) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFLXS(KLON,KLEV+1) 
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PTENT(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PTENQ(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PENTH(KLON,KLEV) 
@@ -162,7 +160,7 @@ LOGICAL :: LLTEST
 INTEGER(KIND=JPIM) :: JK, IK, IM, JL
 REAL(KIND=JPRB)    :: ZTSPHY, ZIMP, ZORCPD, ZOEALFA, ZTARG,&
                      &ZZP, ZGQ, ZGS, ZGH, ZS, ZQ
-REAL(KIND=JPRB)    :: ZALV(KLON,KLEV), ZALV2(KLON,KLEV), ZINT(KLON), ZINT2(KLON)
+REAL(KIND=JPRB)    :: ZALV(KLON,KLEV), ZALV2(KLON,KLEV)
 
 REAL(KIND=JPRB) :: ZMFUS(KLON,KLEV), ZMFUQ(KLON,KLEV),&
                   &ZMFDS(KLON,KLEV), ZMFDQ(KLON,KLEV), ZADVW(KLON)
@@ -182,8 +180,7 @@ ASSOCIATE(RMFSOLTQ=>YDECUMF%RMFSOLTQ, RMFSOLRHS=>YDECUMF%RMFSOLRHS, &
  & RCPD=>YDCST%RCPD, RG=>YDCST%RG, RLMLT=>YDCST%RLMLT, RLSTT=>YDCST%RLSTT, &
  & RLVTT=>YDCST%RLVTT, &
  & LEPCLD=>YDEPHY%LEPCLD, LENCLD2=>YDPHNC%LENCLD2, RMFADVW=>YDECUMF%RMFADVW, &
- & LEPCLD2=>YDPHNC%LEPCLD2, RMFADVWDD=>YDECUMF%RMFADVWDD, &
- & LMFENTHCONS=>YDECUMF%LMFENTHCONS)
+ & LEPCLD2=>YDPHNC%LEPCLD2, RMFADVWDD=>YDECUMF%RMFADVWDD)
 
 !*    1.0          SETUP AND INITIALIZATIONS
 !                  -------------------------
@@ -275,36 +272,17 @@ ENDIF
 !*    3.0          COMPUTE TENDENCIES
 !                  ------------------
 
-ZINT=0._JPRB
+! Conservation is defined as
+! water:    int [ dq/dt + plude + psnde(,1)+psnde(,2) ] dp/g == pmflxr(klev+1)+pmflxs(klev+1) 
+! enthalpy: int [ cp dT/dt -lv (pludeli(,1)+psnde(,1))-ls*(pludli(,2)+psnde(,2)) ] dp/g == lv*pmflxr(klev+1)+ls*pmflxs(klev+1) 
+
 DO JK=KTOPM2,KLEV
  DO JL=KIDIA,KFDIA
-   ZALV(JL,JK)=FOELHMCU(PTEN(JL,JK))
+ ! ZALV(JL,JK)=FOELHMCU(PTEN(JL,JK))
+   ZALV(JL,JK)=FOELHMCU(0.5_JPRB*(PTEN(JL,JK)+PTENH(JL,JK)))
    ZALV2(JL,JK)=ZALV(JL,JK)
  ENDDO
 ENDDO
-IF(LMFENTHCONS) THEN
-! Integrals for conservation correction ice-phase
-  DO JK=KTOPM2,KLEV-1
-   DO JL=KIDIA,KFDIA
-     IF(LSCVFLAG(JL)) ZALV(JL,JK)=RLVTT
-     ZINT(JL)=ZINT(JL)+RLMLT*(PLGLAC(JL,JK)-PDPMEL(JL,JK))-ZALV(JL,JK)*&
-             &(PMFUL(JL,JK+1)-PMFUL(JL,JK))+ZALV2(JL,JK)*PDMFUP(JL,JK)
-   ENDDO
-  ENDDO
-  JK=KLEV
-  DO JL=KIDIA,KFDIA
-   IF(LSCVFLAG(JL)) ZALV(JL,JK)=RLVTT
-   ZINT(JL)=ZINT(JL)+RLMLT*(PLGLAC(JL,JK)-PDPMEL(JL,JK))+&
-           ZALV(JL,JK)*PMFUL(JL,JK)+ZALV2(JL,JK)*PDMFUP(JL,JK)
-   ZINT2(JL)=ZINT(JL)-RLVTT*PMFLXR(JL,KLEV+1)-RLSTT*PMFLXS(JL,KLEV+1)
-   IF(ABS(ZINT(JL))>0.1_JPRB) THEN
-     ZINT(JL)=ZINT2(JL)/(ZINT(JL)+1.E-3_JPRB)
-   ELSE
-     ZINT(JL)=0.0_JPRB
-   ENDIF
-   IF(ABS(ZINT(JL))>2.0_JPRB) ZINT(JL)=0.0_JPRB
-  ENDDO
-ENDIF
 
 DO JK=KTOPM2,KLEV
 
@@ -336,9 +314,9 @@ DO JK=KTOPM2,KLEV
            & (ZMFUS(JL,JK+1)-ZMFUS(JL,JK)+&
            & ZMFDS(JL,JK+1)-ZMFDS(JL,JK)&
            & +(RLMLT*(PLGLAC(JL,JK)-PDPMEL(JL,JK))&
-           & -ZALV(JL,JK)*(PMFUL(JL,JK+1)-PMFUL(JL,JK))+ZALV2(JL,JK)*PDMFUP(JL,JK))*(1.0_JPRB-ZINT(JL))&
+           & -ZALV(JL,JK)*(PMFUL(JL,JK+1)-PMFUL(JL,JK))+ZALV2(JL,JK)*PDMFUP(JL,JK))&
            & +RLVTT*(PLUDELI(JL,JK,1)+PSNDE(JL,JK,1)) &
-           & +RLSTT*(PLUDELI(JL,JK,2)+PSNDE(JL,JK,2)) )
+           & +RLSTT*(PLUDELI(JL,JK,2)+PSNDE(JL,JK,2))+(ZALV2(JL,JK)-RLSTT)*PSNDE(JL,JK,2) )
 
           ZDQDT(JL,JK)=ZDP(JL,JK)*&
            & (ZMFUQ(JL,JK+1)-ZMFUQ(JL,JK)+&
@@ -360,7 +338,7 @@ DO JK=KTOPM2,KLEV
         ENDIF
         ZDTDT(JL,JK)=-ZDP(JL,JK)*ZORCPD*&
          & (ZMFUS(JL,JK)+ZMFDS(JL,JK)+(RLMLT*(PDPMEL(JL,JK)-PLGLAC(JL,JK))&
-         &-ZALV(JL,JK)*PMFUL(JL,JK)-ZALV2(JL,JK)*PDMFUP(JL,JK))*(1.0_JPRB-ZINT(JL)) )
+         &-ZALV(JL,JK)*PMFUL(JL,JK)-ZALV2(JL,JK)*PDMFUP(JL,JK)) )
 
         ZDQDT(JL,JK)=-ZDP(JL,JK)*&
          & (ZMFUQ(JL,JK)+ZMFDQ(JL,JK)+&

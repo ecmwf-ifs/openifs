@@ -1,0 +1,50 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+SUBMODULE (SPARKY_MOD) MODEL_MOD_SPARKY_INIT
+IMPLICIT NONE
+
+CONTAINS
+
+MODULE SUBROUTINE SPARKY_INIT(SELF,YDFIELDS,YDTIME)
+
+USE PARKIND1         , ONLY : JPRB, JPIM
+USE FIELDS_BASE_MOD  , ONLY : FIELDS_BASE
+USE YOMLUN           , ONLY : NULNAM, NULOUT
+USE YOMHOOK          , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE DATETIME_TMP_MOD , ONLY : DATETIME_TMP
+USE SPARKY_FIRE_INIT_MOD  , ONLY : SPARKY_FIRE_INIT
+USE FIELD_DEFINITIONS, ONLY : FID
+
+IMPLICIT NONE
+
+TYPE(SPARKY_TYPE)  ,           INTENT(INOUT) :: SELF
+TYPE(FIELDS_BASE)  ,           INTENT(INOUT) :: YDFIELDS
+TYPE(DATETIME_TMP) ,           INTENT(INOUT) :: YDTIME
+
+REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
+CHARACTER (LEN=35) :: CLINE = '----------------------------------'
+
+IF (LHOOK) CALL DR_HOOK('SPARKY_MOD:SPARKY_INIT',0,ZHOOK_HANDLE)
+
+WRITE(NULOUT,*) '---- SPARKY INIT --',CLINE
+
+! Initialise fuel data from coldstart
+!CALL YDFIELDS%FIELDS_READ(CDFNAME='FUEL',KFIDS=(/FID%VS_LLFL,FID%VS_LWFL,FID%VS_DFFL,FID%VS_DWFL/))
+!CALL YDFIELDS%FIELDS_READ(CDFNAME='DFMC',KFIDS=(/FID%VS_DFMC1,FID%VS_DFMC10,FID%VS_DFMC100,FID%VS_DFMC1000/))
+
+CALL SPARKY_FIRE_INIT(SELF,YDFIELDS,YDTIME)
+
+IF (LHOOK) CALL DR_HOOK('SPARKY_MOD:SPARKY_INIT',1,ZHOOK_HANDLE)
+
+END SUBROUTINE SPARKY_INIT
+
+END SUBMODULE

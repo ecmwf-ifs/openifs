@@ -179,11 +179,14 @@ ASSOCIATE( NCHEM=>YGFL%NCHEM, YCHEM=>YGFL%YCHEM, NAERO=>YGFL%NAERO , &
           & LAERDUST_NEWBIN=>YDEAERATM%LAERDUST_NEWBIN, &
           & RSSDENS_RHTAB=>YDEAERSNK%RSSDENS_RHTAB,                 &
           & RSSGROWTH_RHTAB=>YDEAERSNK%RSSGROWTH_RHTAB,             &
-          & RSOAGROWTH_RHTAB=>YDEAERSNK%RSOAGROWTH_RHTAB,             &
+          & RSOAAGROWTH_RHTAB=>YDEAERSNK%RSOAAGROWTH_RHTAB,             &
+          & RSOABGROWTH_RHTAB=>YDEAERSNK%RSOABGROWTH_RHTAB,             &
           & RSO4GROWTH_RHTAB=>YDEAERSNK%RSO4GROWTH_RHTAB,             &
           & ROMGROWTH_RHTAB=>YDEAERSNK%ROMGROWTH_RHTAB,             &
-          & RNIGROWTH_RHTAB=>YDEAERSNK%RNIGROWTH_RHTAB,             &
+          & RNI1GROWTH_RHTAB=>YDEAERSNK%RNI1GROWTH_RHTAB,             &
+          & RNI2GROWTH_RHTAB=>YDEAERSNK%RNI2GROWTH_RHTAB,             &
           & RAMGROWTH_RHTAB=>YDEAERSNK%RAMGROWTH_RHTAB,             &
+          & LSEASALT_RH80=>YDEAERATM%LSEASALT_RH80, &
           & RRHO_WAT=>YDEAERSNK%RHO_WAT, &
           & RRHO_SO4=>YDEAERSNK%RRHO_SO4, &
           & RRHO_SOA=>YDEAERSNK%RRHO_SOA, &
@@ -259,12 +262,12 @@ DO JL=KIDIA, KFDIA
    
    IDOMTILE_ORG(JL) = ID(1)
    IDOMTILE(JL) = ID(1)
-   ZITM(JL)=1.0
+   ZITM(JL)=1.0_JPRB
 ! reassign  tile properties in case of wet skin (3) which could be hi lo veg or bare ground  
    IF ( IDOMTILE_ORG(JL) == 3 ) THEN 
         ZRAIN(JL)=1.0_JPRB
         ZDEW(JL)=1.0_JPRB
-        IF ( ZVEG0(JL) < 0.5 ) THEN
+        IF ( ZVEG0(JL) < 0.5_JPRB ) THEN
              IDOMTILE(JL)=8   ! re-assign to bare ground 
         ELSE
            IDOMTILE(JL)= 4 ! re-assign to low veg   
@@ -277,7 +280,7 @@ DO JL=KIDIA, KFDIA
      IVEGI(JL)=15 
      ZLAI(JL)=0.0_JPRB
      ZRSMIN(JL)=0.0_JPRB
-     ZITM(JL)=0.0
+     ZITM(JL)=0.0_JPRB
     CASE(2)
      IVEGA(JL)=2
      IVEGI(JL)=12 
@@ -383,6 +386,9 @@ IF (NDRYDEPVEL_DYN > 0) THEN
        CASE(1)
     	 ZRHOP(:)=RSSDENS_RHTAB(:)
     	 ZWETD(:)=RMMD_SS(IBIN)*1.E-6_JPRB*RSSGROWTH_RHTAB(:)
+         IF (LSEASALT_RH80) THEN
+           ZWETD(:)=ZWETD(:)/RSSGROWTH_RHTAB(9)
+         ENDIF
        CASE(2)
     	 ZRHOP(:)=RRHO_DD(IBIN)
     	 ZWETD(:)=RMMD_DD(IBIN)*1.E-6_JPRB
@@ -398,17 +404,32 @@ IF (NDRYDEPVEL_DYN > 0) THEN
     	 ZVFRAC(:) = 1.0_JPRB / RSO4GROWTH_RHTAB(:)**3
     	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_SO4
        CASE(6)
-    	 ZWETD(:)=RMMD_NI(IBIN)*1.E-6_JPRB*RNIGROWTH_RHTAB(:)
-    	 ZVFRAC(:) = 1.0_JPRB / RNIGROWTH_RHTAB(:)**3
-    	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_NI(IBIN)
+         IF (IBIN==1) THEN
+           ! fine mode nitrate
+           ZWETD(:)=RMMD_NI(IBIN)*1.E-6_JPRB*RNI1GROWTH_RHTAB(:)
+           ZVFRAC(:) = 1.0_JPRB / RNI1GROWTH_RHTAB(:)**3
+           ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_NI(IBIN)
+         ELSE
+           ! coarse mode nitrate
+           ZWETD(:)=RMMD_NI(IBIN)*1.E-6_JPRB*RNI2GROWTH_RHTAB(:)
+           ZVFRAC(:) = 1.0_JPRB / RNI2GROWTH_RHTAB(:)**3
+           ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_NI(IBIN)
+         ENDIF
        CASE(7)
     	 ZWETD(:)=RMMD_AM*1.E-6_JPRB*RAMGROWTH_RHTAB(:)
     	 ZVFRAC(:) = 1.0_JPRB / RAMGROWTH_RHTAB(:)**3
     	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_AM
        CASE(8)
-    	 ZWETD(:)=RMMD_SOA*1.E-6_JPRB*RSOAGROWTH_RHTAB(:)
-    	 ZVFRAC(:) = 1.0_JPRB / RSOAGROWTH_RHTAB(:)**3
-    	 ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_SOA
+         IF (IBIN==1) THEN
+           ! Biogenic SOA
+           ZWETD(:)=RMMD_SOA*1.E-6_JPRB*RSOABGROWTH_RHTAB(:)
+           ZVFRAC(:) = 1.0_JPRB / RSOABGROWTH_RHTAB(:)**3
+         ELSE
+           ! Anthropogenic SOA
+           ZWETD(:)=RMMD_SOA*1.E-6_JPRB*RSOAAGROWTH_RHTAB(:)
+           ZVFRAC(:) = 1.0_JPRB / RSOAAGROWTH_RHTAB(:)**3
+         ENDIF
+         ZRHOP(:) = RRHO_WAT*(1.0_JPRB-ZVFRAC(:)) + ZVFRAC(:)*RRHO_SOA
        CASE(9)
     	 ZWETD(:)= RMMD_ASH*1.E-6_JPRB
     	 ZRHOP(:) = RRHO_ASH

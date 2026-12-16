@@ -243,6 +243,10 @@ SAVE
 !              of the control analysis increments 0 to NFGREC_MIN.
 ! L_COMPBGDEP : .T. = Background departures calculated from a separate background trajectory
 ! LWRICV    : .T. = Write out control vector to file
+! LCLDCV    : .T. = ql and qi in control variable
+! LH2OCV    : .T. = H2O in control variable
+! LH2OINSTRATO    : .T. Switch on stratospheric analysis increment under LH2OCV=.T.
+! LH2OINSTRATO    : .F. Align the CAMS-H2O analysis increment with NWP-q under LH2OCV=.T.
 INTEGER(KIND=JPIM), PARAMETER :: JPNRFT=40
 INTEGER(KIND=JPIM),PROTECTED :: NREFTS(0:JPNRFT)
 INTEGER(KIND=JPIM),PROTECTED :: NANATS(0:JPNRFT)
@@ -306,6 +310,7 @@ REAL(KIND=JPRB),PROTECTED :: RCOEFGO3         ! Cooef. std. O3 CHEM
 REAL(KIND=JPRB),PROTECTED :: RCOEFSO2         ! Cooef. std. SO2 CHEM
 REAL(KIND=JPRB),PROTECTED :: RCOEFVSO2        ! Cooef. std. VSO2 CHEM
 REAL(KIND=JPRB),PROTECTED :: RCOEFHCHO        ! Cooef. std. HCHO CHEM
+REAL(KIND=JPRB),PROTECTED :: RCOEFH2O         ! Cooef. std. H2O CHEM
 REAL(KIND=JPRB),PROTECTED :: DELTA
 LOGICAL :: LFCOBS
 LOGICAL,PROTECTED :: LFCOBSTEST
@@ -394,6 +399,9 @@ LOGICAL,PROTECTED :: LCHRESINCR
 LOGICAL,PROTECTED :: LINC_TOVSCV
 LOGICAL,PROTECTED :: LUSE_EDA_SKT= .false.
 LOGICAL,PROTECTED :: LECV
+LOGICAL,PROTECTED :: LCLDCV
+LOGICAL,PROTECTED :: LH2OCV
+LOGICAL,PROTECTED :: LH2OINSTRATO
 INTEGER(KIND=JPIM),PROTECTED :: NUPTRA_RANGE = 0
 INTEGER(KIND=JPIM),PROTECTED :: N_INFO_CONTENT_METHOD
 INTEGER(KIND=JPIM),PROTECTED :: N_INFO_CONTENT_SEED
@@ -785,6 +793,7 @@ RCOEFGO3=1.0_JPRB
 RCOEFSO2=1.0_JPRB
 RCOEFVSO2=1.0_JPRB
 RCOEFHCHO=1.0_JPRB
+RCOEFH2O=1.0_JPRB
 LBACKGECV=.FALSE.
 LBACKGE=.FALSE.
 LBACKGERENORM=.FALSE.
@@ -801,6 +810,8 @@ LENDA=.FALSE.
 LCHRESINCR = .FALSE.
 LINC_TOVSCV = .TRUE.
 LECV = .FALSE.
+LH2OCV = .FALSE.
+LH2OINSTRATO = .FALSE.
 
 !      ----------------------------------------------------------------
 
@@ -820,11 +831,6 @@ READ(NULNAM,NAMSENS)
 
 !*       3.    Checkings and resettings.
 !              -------------------------
-
-
-!IF (.NOT.LSLAG) THEN
-!  LVECADIN=.TRUE.
-!ENDIF
 
 !        3.2 YOMVRTL variables.
 

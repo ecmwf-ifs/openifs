@@ -197,7 +197,7 @@ ELSE
 
 ENDIF
 
-IF (CDCONF == 'x') THEN
+IF (CDCONF == 'x' .OR. CDCONF == 'y') THEN
   CLFIC = TRIM (CLFIC)//'.sfx'
 ENDIF
 

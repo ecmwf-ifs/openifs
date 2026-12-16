@@ -9,8 +9,8 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE PREPACKA(YDFACTX, KDOM,YDFLDSC,KFLDS,KMASK,YDCPDSC, &
-                  & KSTART,KLEN,YDFPOPH,PFIELD,PVALCO)
+SUBROUTINE PREPACKA(YDFACTX, KDOM,YDFLDSC,KFLDS,YDCPDSC, &
+                  & KSTART,KLEN,YDFPOPH,PFIELD,PVALCO,KMASK)
 
 !**** *PREPACKA*  - preliminar packing of gridpoint or spectral data 
 !                   before writing out to file
@@ -31,13 +31,12 @@ SUBROUTINE PREPACKA(YDFACTX, KDOM,YDFLDSC,KFLDS,KMASK,YDCPDSC, &
 !            KDOM    : number of subdomains
 !            PFIELD   : global fields packed (input/output)
 !            KFLDS   : number of fields to pack
-!            KMASK   : binary mask ; =0 to skip the field (no write out) ;
-!                      else =1
 !            KNOMA   : length of field name to write afterward
 !            KSTART  : start adress of fields in PFIELD
 !            KLEN    : actual size of fields in PFIELD
 !            PVALCO  : If present, then this array will hold compressed data,
 !                      and PFIELD will not be overwritten
+!            KMASK   : binary mask ; =0 to skip the field (no write out) ; else =1
 
 !        Implicit arguments :
 !        --------------------
@@ -75,6 +74,7 @@ SUBROUTINE PREPACKA(YDFACTX, KDOM,YDFLDSC,KFLDS,KMASK,YDCPDSC, &
 !      R. El Khatib : 09-Aug-2013 Bugfix (no call to ellips in not LDCOSP)
 !      P.Marguinaud   : 10-Oct-2014 Cleaning
 !      P.Marguinaud   : 04-Oct-2016 Port to single precision
+!      R. El Khatib : 10-Nov-2022 Make KMASK optional (because currently not used for spectral data)
 !     ------------------------------------------------------------------
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
@@ -93,13 +93,13 @@ TYPE(FACTX),       INTENT(INOUT),           TARGET :: YDFACTX (:)
 INTEGER(KIND=JPIM),INTENT(IN)                      :: KDOM 
 INTEGER(KIND=JPIM),INTENT(IN)                      :: KFLDS 
 TYPE (IOFLDDESC)  ,INTENT(IN)                      :: YDFLDSC(KFLDS)
-INTEGER(KIND=JPIM),INTENT(IN)                      :: KMASK(KFLDS,KDOM) 
 TYPE (IOCPTDESC)  ,INTENT(INOUT)                   :: YDCPDSC(KFLDS,KDOM)
 INTEGER(KIND=JPIM),INTENT(IN)                      :: KSTART(KDOM) 
 INTEGER(KIND=JPIM),INTENT(IN)                      :: KLEN(KDOM) 
 TYPE (TFAOPH)     ,INTENT(IN)                      :: YDFPOPH(KDOM)
 REAL(KIND=JPRB)   ,INTENT(IN),              TARGET :: PFIELD(:,:) 
 REAL (KIND=JPRB),  INTENT(INOUT),           TARGET :: PVALCO (:,:)
+INTEGER(KIND=JPIM),INTENT(IN), OPTIONAL            :: KMASK(KFLDS,KDOM) 
 
 #include "abor1.intfb.h"
 #include "prepacka1_mt.intfb.h"
@@ -126,11 +126,17 @@ ENDIF
 !*    1.    SETUP PACKING ENVIRONMENT WITHOUT OPENING FILE
 !           ----------------------------------------------
 
-DO JDOM = 1, KDOM
-  IF (ANY (KMASK (:,JDOM) /= 0)) THEN
+IF (PRESENT(KMASK)) THEN
+  DO JDOM = 1, KDOM
+    IF (ANY (KMASK (:,JDOM) /= 0)) THEN
     CALL OPENCPFACTX (YDFACTX (JDOM),CFPCA(JDOM),CDMODEL=CFAMODEL(JDOM),LDEXTERN=LFAEXTERN(JDOM))
-  ENDIF
-ENDDO
+    ENDIF
+  ENDDO
+ELSE
+  DO JDOM = 1, KDOM
+    CALL OPENCPFACTX (YDFACTX (JDOM),CFPCA(JDOM))
+  ENDDO
+ENDIF
 
 LLOPENMP=ALL (YDFACTX%YIOOPTS%LFACPT_OPENMP)
 
@@ -146,7 +152,9 @@ DO JDF = 1, KDOM * KFLDS
   JDOM = 1 + (JDF-1) / KFLDS
   JFLD = 1 + MODULO (JDF-1, KFLDS)
 
-  IF (KMASK (JFLD,JDOM) /= 1) CYCLE
+  IF (PRESENT(KMASK)) THEN
+    IF (KMASK (JFLD,JDOM) /= 1) CYCLE
+  ENDIF
 
   YLFACTX => YDFACTX (JDOM)
 

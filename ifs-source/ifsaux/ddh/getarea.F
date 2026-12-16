@@ -477,4 +477,4 @@ c 330     CONTINUE
 c      ENDIF
 C
       RETURN
-      END
+      END SUBROUTINE GETAREA

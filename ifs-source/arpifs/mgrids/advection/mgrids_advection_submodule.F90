@@ -13,6 +13,9 @@
 submodule (mgrids_advection_module) mgrids_advection_submodule
 #ifdef WITH_MGRIDS
 implicit none
+! Components of config do not persist between procedures in this submodule
+! for the nvhpc compiler unless we declare it here:
+type(mgrids_advection_config) :: config
 contains
 
 #define __FILENAME__ "mgrids_advection_submodule"
@@ -25,7 +28,6 @@ module function mgrids_advection_create( &
   ydgeometry ) result(this)
 
   use fckit_module, only : fckit_exception, fckit_log
-  use yom_atlas_ifs, only : latlas_mesh
   use yom_ygfl, only : ygfl
 !Note: shouldn't be needed but required for Intel compiler
   use yomrip, only : trip
@@ -37,10 +39,9 @@ module function mgrids_advection_create( &
   type(tdyn),     intent(in), target :: yddyn
   type(geometry), intent(in), target :: ydgeometry
 
-  type(mgrids_advection_config) :: config
   character(len=1024) :: string
 
-  if( latlas_mesh ) then
+  if( ydgeometry%latlas_mesh ) then
     call config%read_namelist()
     config%ctype = to_lower(config%ctype)
   else
@@ -91,7 +92,7 @@ contains
   end subroutine
 
   subroutine assert_latlasmesh()
-    if( .not. latlas_mesh ) then
+    if( .not. ydgeometry%latlas_mesh ) then
       call fckit_exception%abort('ERROR: latlas_mesh was set to False. mgrids advection requires latlas_mesh True', &
         & __FILENAME__,__LINE__)
     endif
@@ -106,7 +107,7 @@ contains
     do i=1,nlen
       ic = ichar(to_lower(i:i))
       if (ic >= 65 .and. ic < 90) to_lower(i:i) = char(ic+32)
-    end do
+    enddo
   end function
 
 end function
@@ -271,7 +272,7 @@ end subroutine
 !------------------------------------------------------------------------------
 
 #endif
-end submodule
+end submodule mgrids_advection_submodule
 #else
 module mgrids_advection_submodule
 end module mgrids_advection_submodule

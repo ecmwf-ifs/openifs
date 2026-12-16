@@ -1,106 +1,16 @@
-
-! (C) Copyright 2017- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SURFWS_INIT_SL* - Snow warm start multi-layer 
-!     PURPOSE.
-!     --------
-!          THIS ROUTINE SETUP PARAMETERS USED IN THE
-!          OTHER WARM START ROUTINE BASED ON NSNMLWS VALUE
-
-!**   INTERFACE.
-!     ----------
-!          *SURFWS_INIT_SL* IS CALLED FROM *SURFWS_CTL*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-                     
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       Length of arrays
-!    *KLEVSN*     Snow vertical levels
-!    *KLEVMID*    Snow middle levels (surfws_init)
-!    *NCL*        Number of clusters
-
-
-!     INPUT PARAMETERS (REAL):
-!    *ZSNPERT*    snow depth threshold for glaciers
-!    *PMU0*       Cosine of solar zenith angle
-!    *PSDOR*      sub grid scale orography   (m)
-!    *ZDSNTOT*    Total snow depth                            (m)
-!    *ZSNDEPTH*   Snow depth of each layer wrt 0              (m)
-!    *ZDSNR*      Snow depth per layer (full) wrt 0           (m)
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LDLAND*     LAND/SEA MASK (TRUE/FALSE)
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PTSOIL*     soil temperature top layer t-1       (K)
-!    *PTSKIN*     skin temperature t-1                 (K)
-!    *PTSN*       SNOW TEMPERATURE single layer               (K)
-!    *PSSN*       SNOW MASS        single layer               (kg m-2)
-!    *PRSN*       SNOW DENSITY     single layer               (kg m-3)
-!    *PASN*       Snow albedo                                 (K)
-
-!     OUTPUT PARAMETERS (REAL)
-!    *PTSNTOP*    Snow temperature top layer                  (K)
-!    *PTSNBOTTOM* Snow temperature bottom layer               (K)
-!    *PTSNMIDDLE* Snow temperature KLEVMID layer              (K)
-!    *PRSNTOP*    Snow density top layer                      (kg m-3)
-!    *PRSNMAX*    Snow density MAX allowed                    (kg m-3)
-!    *PSADEPTH*   Soil depth top layer                        (m)
-!    *PACTDEPTH*  Active snow depth                           (m)
-!    *PTCONSTAVG* Constants for temperature exp function
-!    *PTCONSTSTD* Constants for temperature energy adj
-!    *PRCONSTAVG* Constants for density exp function
-!    *PRCONSTSTD* Constants for density energy adj
-!    *PRSNTOP*    Snow density top layer
-
-!    OUTPUT PARAMETERS (INTEGER)
-!    *KLEVMID*    Snow middle levels 
-!    *PTMINCL*    Cluster index for temperature exp function
-!    *PRMINCL*    Cluster index for density exp function
-
-!     OUTPUT PARAMETERS (REAL, WARM START):
-!    *PTSNWS*        Snow tempeature warm start (initialised)
-!    *PRSNWS*        Snow density    warm start (initialised)
-!    *PSSNWS*        Snow mass       warm start (initialised)
-!    *PWSNWS*        Snow liq water  warm start (initialised)
-
-!     INPUT/OUTPUT PARAMETERS
-!    *KLEVSNA*    Snow vertical Active levels
-
-!     METHOD.
-!     -------
-!     Values of exp functions are pre-computed with k-cluster 
-!     algorithm, see Arduini et al. 2019. 
-!     Snow density top layer is computed with linear regression,
-!     with pre-computed parameters.
-
-!     EXTERNALS.
-!     ----------
-!          NONE.
-
-!     REFERENCE.
-!     ----------
-!          Arduini et al. (2019)
-
-!     Modifications:
-!     Original   G. Arduini      ECMWF     28/07/2017
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SURFWS_INIT_SL_MOD
 CONTAINS
 
 SUBROUTINE SURFWS_INIT_SL(KIDIA, KFDIA, KLON, KLEVSN, NCL, PMU0,PSDOR,              &  ! Input
-                     &  PTSOIL, PTSKIN, &
+                     &  PTSOIL, PTSKIN,LDLAND, &
                      &  ZDSNTOT, ZSNDEPTH,                  &       
                      &  ZSNPERT,                                           &  ! Input
                      &  ZDSNR,PTSN, PRSN, PSSN, PWSN,PASN,                 &  ! Input
@@ -216,6 +126,7 @@ INTEGER(KIND=JPIM), INTENT(IN) :: KFDIA
 INTEGER(KIND=JPIM), INTENT(IN) :: KLON
 INTEGER(KIND=JPIM), INTENT(IN) :: KLEVSN
 INTEGER(KIND=JPIM), INTENT(IN) :: NCL
+LOGICAL,            INTENT(IN) :: LDLAND(:)
 
 REAL(KIND=JPRB), INTENT(IN)    :: ZDSNTOT(:), PTSN(:), PRSN(:), PSSN(:), PWSN(:)
 REAL(KIND=JPRB), INTENT(IN)    :: ZSNDEPTH(:,:)
@@ -328,6 +239,14 @@ ZSDORTHR=50._JPRB
 
 ZEPSILON  = 10E4*EPSILON(ZEPSILON)
 
+! Initialise arrays
+ZTCENTRA(:) = 0.0_JPRB
+ZTCENTRB(:) = 0.0_JPRB
+ZTCENTRC(:) = 0.0_JPRB
+ZRCENTRA(:) = 0.0_JPRB
+ZRCENTRB(:) = 0.0_JPRB
+ZRCENTRC(:) = 0.0_JPRB
+
 ! 0.1 Define centroids 
 ! A: soT-skt B: soT-snT ; C: rsn/rsnmin
     ZTCENTRADAY2(1:NCL)=(/ -7.981,6.879,17.362,1.512,-1.438,26.081,11.509,-15.51,4.07,-3.196,18.445,0.175,8.175,71.994,13.221,22.386,-5.947,-3.131,-11.46,15.301,-0.784,9.829,5.342,19.493,2.636,3.463,-5.436  /)
@@ -374,7 +293,6 @@ ZEPSILON  = 10E4*EPSILON(ZEPSILON)
     ZTCENTRANIGHT5G(1:NCL)=(/ 8.646,-4.116,17.832,0.864,13.553,3.306,-13.676,4.103,-3.558,15.345,7.959,10.417,6.273,-6.906,0.014,0.08,9.283,-3.586,12.804,-8.389,10.967,-0.992,6.082,2.21,20.907,14.257,3.953  /)
     ZTCENTRBNIGHT5G(1:NCL)=(/ 5.237,-6.464,15.365,1.736,9.252,4.252,-10.678,8.443,-2.222,12.488,8.495,7.322,2.912,-3.087,-3.215,5.289,12.155,1.65,11.715,-8.374,9.672,-0.374,5.802,-0.713,18.464,14.556,1.457  /)
     ZTCENTRCNIGHT5G(1:NCL)=(/ 3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.749,3.75,3.75,3.75,3.75,3.75  /)
-
 
 
   ZTCONSTAVGDAY2(1:NCL)=(/ -0.1,12.338,9.796,3.439,-0.908,8.98,13.406,-0.1,7.781,-1.186,9.49,0.043,14.778,-0.1,13.568,9.597,-0.118,-0.137,-0.1,12.222,-0.123,21.834,11.454,10.18,7.013,16.779,-0.248  /)
@@ -616,7 +534,15 @@ ZTMLRENIGHT3(1:NCL)=(/-0.045,0.051,-0.028,-0.01,0.038,-0.019,0.018,-0.121,0.063,
 !*******************************************************************************
   DO JL=KIDIA, KFDIA
     IF (PMU0(JL) > ZEPSILON ) THEN ! Daytime
-    IF ( PSSN(JL) < ZSNPERT ) THEN ! seasonal snow
+        ! Initialise values to avoid floating point errors
+        ZTCENTRA=ZTCENTRADAY2
+        ZTCENTRB=ZTCENTRBDAY2
+        ZTCENTRC=ZTCENTRCDAY2
+        ZTCONSTAVG=ZTCONSTAVGDAY2
+        ZTCONSTSTD=ZTCONSTSTDDAY2
+        KLEVMID(JL)=MAX(KLEVSNA(JL)-1,1)
+
+    IF ( PSSN(JL) < ZSNPERT .AND. LDLAND(JL) ) THEN ! seasonal snow
       IF ( ZDSNTOT(JL) < 0.15_JPRB ) THEN 
         ZTCENTRA=ZTCENTRADAY2
         ZTCENTRB=ZTCENTRBDAY2
@@ -710,7 +636,15 @@ ZTMLRENIGHT3(1:NCL)=(/-0.045,0.051,-0.028,-0.01,0.038,-0.019,0.018,-0.121,0.063,
         ZTCONSTSTD=ZTCONSTSTDDAY5G
     ENDIF
     ELSEIF (PMU0(JL)<=ZEPSILON) THEN !nighttime
-    IF ( PSSN(JL) < ZSNPERT ) THEN ! seasonal snow
+        ! Initialise values to avoid floating point errors
+        ZTCENTRA=ZTCENTRANIGHT2
+        ZTCENTRB=ZTCENTRBNIGHT2
+        ZTCENTRC=ZTCENTRCNIGHT2
+        ZTCONSTAVG=ZTCONSTAVGNIGHT2
+        ZTCONSTSTD=ZTCONSTSTDNIGHT2
+        KLEVMID(JL)=MAX(KLEVSNA(JL)-1,1)
+
+    IF ( PSSN(JL) < ZSNPERT .AND. LDLAND(JL) ) THEN ! seasonal snow
       IF ( ZDSNTOT(JL) < 0.15_JPRB ) THEN 
         ZTCENTRA=ZTCENTRANIGHT2
         ZTCENTRB=ZTCENTRBNIGHT2
@@ -809,6 +743,15 @@ ZTMLRENIGHT3(1:NCL)=(/-0.045,0.051,-0.028,-0.01,0.038,-0.019,0.018,-0.121,0.063,
     PTCONSTSTD(JL,1:NCL)=ZTCONSTSTD(1:NCL)
 
 ! Assign density depending on snow depth::
+    ! Initialise arrays, to avoid undesired effects.
+    ZRMLRA(1:NCL)=ZRMLRA2(1:NCL)
+    ZRMLRB(1:NCL)=ZRMLRB2(1:NCL)
+    ZRMLRC(1:NCL)=ZRMLRC2(1:NCL)
+    ZRMLRD(1:NCL)=ZRMLRD2(1:NCL)
+    ZRMLRE(1:NCL)=ZRMLRE2(1:NCL)
+    ZRCENTRA(1:NCL) = ZRCENTRA2(1:NCL)
+    ZRCENTRB(1:NCL) = ZRCENTRB2(1:NCL)
+    ZRCENTRC(1:NCL) = ZRCENTRC2(1:NCL)
     IF ( ZDSNTOT(JL) < 0.15_JPRB ) THEN 
       ZRCENTRA=ZRCENTRA2
       ZRCENTRB=ZRCENTRB2
@@ -957,7 +900,7 @@ ZTMLRENIGHT3(1:NCL)=(/-0.045,0.051,-0.028,-0.01,0.038,-0.019,0.018,-0.121,0.063,
       ZRMLRD=ZRMLRD5M
       ZRMLRE=ZRMLRE5M
 
-      KLEVMID(JL)=KLEVSNA(JL)-1
+      KLEVMID(JL)=MAX(KLEVSNA(JL)-1,1)
      
     ENDIF
 ! Final assignment:
@@ -996,7 +939,7 @@ ZTMLRENIGHT3(1:NCL)=(/-0.045,0.051,-0.028,-0.01,0.038,-0.019,0.018,-0.121,0.063,
 
 !*****************************************
 ! 2.1 Initialize warm start (WS) variables
-    IF ( PSSN(JL) < ZSNPERT ) THEN
+    IF ( PSSN(JL) < ZSNPERT .AND. LDLAND(JL)) THEN
         PTSNWS(JL, 1)          = MIN(RTT,PTSKIN(JL))
         PTSNWS(JL, 2:KLEVSN-1) = PTSN(JL)
         PTSNWS(JL, KLEVSN)     = MIN(RTT,PTSOIL(JL))
@@ -1036,7 +979,7 @@ ZTMLRENIGHT3(1:NCL)=(/-0.045,0.051,-0.028,-0.01,0.038,-0.019,0.018,-0.121,0.063,
           ENDIF
         ENDIF
 
-    ELSE ! Glacier ini
+    ELSE ! Glacier or sea-ice ini
         KLEVSNA(JL)=KLEVSN !KSNACC+1
 
         PTSNWS(JL, 1)        = MIN(RTT,PTSKIN(JL))
@@ -1061,6 +1004,7 @@ ZTMLRENIGHT3(1:NCL)=(/-0.045,0.051,-0.028,-0.01,0.038,-0.019,0.018,-0.121,0.063,
       PRSNTOP(JL)=300._JPRB
     ENDIF
   ENDDO 
+
 END ASSOCIATE
 
 !    -----------------------------------------------------------------

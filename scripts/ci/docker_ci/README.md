@@ -114,15 +114,25 @@ the container with `docker exec -it oifs-ci-test /bin/bash`.
 | `openifs_test_extra_flags`                | Extra configure-time args forwarded to `openifs-test.sh -cb` (e.g. `--without-double-precision --cmake=BUILD_ifsbench=OFF --clean`). Not passed to the `-t` ctest call |
 | `clone_openifs_control`                   | When False, do not clone the control branch — expect the source pre-populated at `<openifs_build_docker_dir>/build_dir_control/<openifs_version>/`. Test has no equivalent flag (auto-detected from `test_branch`) |
 | `reuse_control_if_present`                | Skip the entire control phase if the image-keyed control NORMS tarball (`control_saved_norms_<version>_gcc<image>.tgz`) already exists |
+| `test_stack_kib`                          | Set the soft stack limit in KiB for CTest and its child processes. Omit to inherit the container default. The requested limit must not exceed the container's hard limit. |
 | `remove_test_container`                   | Whether to `docker rm -f` containers on success |
 | `force_rebuild`, `force_reclone`          | Same semantics as `../docker/config/create_openifs_docker.yml`. Recommend `force_rebuild: False` for fast iteration: control and test images share their first ~80% of layers (apt install, OpenMPI build, user setup), so the second sequential build reuses the first's cache and only re-runs from `COPY ${OPENIFS_DIR}` onward. Flip to `True` only if you suspect cache corruption |
+
+### 49r1 to 50r1: runtime stack limit
+
+With GCC 14 on AArch64, the 50r1 forecast and SCM executables need about
+12 MiB of stack at startup and segfault with the 8 MiB soft limit that
+worked for 49r1. The 50r1 config sets `test_stack_kib: 65536` (64 MiB);
+all 23 OpenIFS CTest cases passed at that limit with bit-comparison disabled.
+This is separate from `-j 1`, which limits build concurrency to avoid
+running out of memory during compilation.
 
 ## Files
 
 | File                              | Role |
 | --------------------------------- | ---- |
 | `ci-oifs-docker.py`               | Driver — orchestrates both branches and the in-container comparison |
-| `Dockerfile.ci`                   | Minimal image — only the toolchain (apt + OpenMPI build) and the OpenIFS source. No SCM data, no experiment data, no ifsdata/rtables/climate (ctest fetches its own inputs from ECPDS via `ifs-test/bin/storage.py`) |
+| `Dockerfile.ci`                   | Toolchain (apt + OpenMPI build), CDO for surface-test postprocessing, and OpenIFS source. No SCM data, experiment data, or ifsdata/rtables/climate (CTest fetches its own inputs from ECPDS). |
 | `openifs_branch_bitcompare.py`    | SAVED_NORMS comparator (per-test `filecmp`-based, with `--report`) |
 | `config/ci_test_docker.yml`       | Configuration |
 

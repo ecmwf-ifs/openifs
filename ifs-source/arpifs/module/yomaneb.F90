@@ -21,6 +21,7 @@ SAVE
 
 !       H.Varella : 2010-04-20 Divergence included
 !       Y. Michel : 2014-11-18 Buffers for Local Correlation Tensor
+!       E. Holm   : 2021-04-28 Add CLWC and CIWC to control variables
 !     ------------------------------------------------------------------
 
 !*    Buffer for gridpoint workfile for analysis and new forecast errors
@@ -30,6 +31,8 @@ SAVE
 ! NANEBV                : locates v errors in buffer
 ! NANEBZ                : locates geopotential errors in buffer
 ! NANEBQ                : locates Q errors in buffer
+! NANEBL                : locates CLWC errors in buffer
+! NANEBI                : locates CIWC errors in buffer
 ! NANEBR                : locates RH errors in buffer
 ! NANEBT                : locates T errors in buffer
 ! NANEBDIV              : locates divergence errors in buffer
@@ -62,6 +65,8 @@ INTEGER(KIND=JPIM) :: NANEBU
 INTEGER(KIND=JPIM) :: NANEBV
 INTEGER(KIND=JPIM) :: NANEBZ
 INTEGER(KIND=JPIM) :: NANEBQ
+INTEGER(KIND=JPIM) :: NANEBL
+INTEGER(KIND=JPIM) :: NANEBI
 INTEGER(KIND=JPIM) :: NANEBR
 INTEGER(KIND=JPIM) :: NANEBT
 INTEGER(KIND=JPIM) :: NANEBDIV

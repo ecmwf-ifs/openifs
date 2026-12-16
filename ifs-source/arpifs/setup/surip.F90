@@ -1,51 +1,13 @@
-! (C) Copyright 1987- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SURIP * - Routine to initialize the common YOMRIP
-
-!     Purpose.
-!     --------
-!           Initialize and print the common YOMRIP
-
-!**   Interface.
-!     ----------
-!        *CALL* *SURIP(KULOUT)
-
-!        Explicit arguments :
-!        --------------------
-!        KULOUT : Logical unit of the output
-
-!        Implicit arguments :
-!        --------------------
-!        COMMON YOMRIP
-
-!     Method.
-!     -------
-!        See documentation
-
-!     Externals.
-!     ----------
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation of the IFS
-
-!     Author.
-!     -------
-!        Mats Hamrud and Philippe Courtier  *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 87-10-15
-!        Modified DEC 1992 by K. YESSAD: changing RDTFLS2 into RTDT (=PTDT).
-!        Modified by R. EL Khatib : 93-04-02 Set-up defaults controled by LECMWF
-!        Modified by R. El Khatib  :93-05-06 Set-up through command line
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
 
 SUBROUTINE SURIP(YDDIM,YDDYNA,YDRIP,PTSTEP)
 
@@ -117,10 +79,13 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------
 
+REAL(KIND=JPRB) :: ZZ
 REAL(KIND=JPRB)   , POINTER :: TSTEP
 INTEGER(KIND=JPIM), POINTER :: NSTOP
 INTEGER(KIND=JPIM), POINTER :: NFOST
 CHARACTER(LEN=8),   POINTER :: CSTOP
+CHARACTER(LEN=200), POINTER :: CGSOLEC_SUN
+CHARACTER(LEN=200), POINTER :: CGSOLEC_MOON
 INTEGER(KIND=JPIM) :: ISECSPERDAY = 3600*24, ISECSPERHOUR = 3600
 
 #include "namrip.nam.h"
@@ -140,8 +105,11 @@ ASSOCIATE(NSTADD=>YDRIP%NSTADD, NSTART=>YDRIP%NSTART, NSTASS=>YDRIP%NSTASS, &
  & RSIDECF=>YDRIP%RSIDECF, RSIDECLU=>YDRIP%RSIDECLU, RSIVSR=>YDRIP%RSIVSR, &
  & RSIVSRF=>YDRIP%RSIVSRF, RSIVSRLU=>YDRIP%RSIVSRLU, RSOVR=>YDRIP%RSOVR, & 
  & RSTATI=>YDRIP%RSTATI, RTDT=>YDRIP%RTDT, RTIMTR=>YDRIP%RTIMTR, &
- & RTMOLT=>YDRIP%RTMOLT, RWSOVR=>YDRIP%RWSOVR, TDT=>YDRIP%TDT)
+ & RTMOLT=>YDRIP%RTMOLT, RWSOVR=>YDRIP%RWSOVR, TDT=>YDRIP%TDT)!, &
+!! & CGSOLEC_SUN=>YDRIP%CGSOLEC_SUN, CGSOLEC_MOON=>YDRIP%CGSOLEC_MOON)
 !     ------------------------------------------------------------------
+CGSOLEC_SUN=>YDRIP%CGSOLEC_SUN
+CGSOLEC_MOON=>YDRIP%CGSOLEC_MOON
 
 ! Associate pointers for variables in namelist
 TSTEP => YDRIP%TSTEP
@@ -164,6 +132,9 @@ NSTART=0
 CSTOP = '-9' 
 
 NFOST=0
+
+CGSOLEC_SUN='sun_pos.dta'
+CGSOLEC_MOON='moon_pos.dta'
 
 !     ------------------------------------------------------------------
 
@@ -213,8 +184,8 @@ ENDIF
 
 TDT=TSTEP
 
-IF (TSTEP_TRAJ < 0) THEN
-  WRITE(NULOUT,*) "TSTEP_TRAJ < 0, reset to TSTEP=",TSTEP
+IF (TSTEP_TRAJ <= 0) THEN
+  WRITE(NULOUT,*) "TSTEP_TRAJ <= 0, reset to TSTEP=",TSTEP
   TSTEP_TRAJ=TSTEP
 ENDIF
 
@@ -224,11 +195,15 @@ ENDIF
 !              -------------------------
 
 WRITE(UNIT=NULOUT,FMT='('' Printings for module YOMRIP '')')
-WRITE(UNIT=NULOUT,FMT='('' TSTEP  = '',E14.7,'' TDT    = '',E14.7)') TSTEP,TDT
-WRITE(UNIT=NULOUT,FMT='('' TSTEP_TRAJ = '',E14.7)') TSTEP_TRAJ
+WRITE(UNIT=NULOUT,FMT='('' TSTEP  = '',E15.8,'' TDT    = '',E15.8)') TSTEP,TDT
+WRITE(UNIT=NULOUT,FMT='('' TSTEP_TRAJ = '',E15.8)') TSTEP_TRAJ
 WRITE(UNIT=NULOUT,FMT='('' NSTART = '',I6)') NSTART
 WRITE(UNIT=NULOUT,FMT='('' NSTOP  = '',I6)') NSTOP
 WRITE(UNIT=NULOUT,FMT='('' NFOST  = '',I6)') NFOST
+IF(TRIM(CGSOLEC_SUN) /= 'sun_pos.dta' .OR. TRIM(CGSOLEC_MOON) /= 'moon_pos.dta') THEN
+  WRITE(UNIT=NULOUT,FMT='(4A)') 'CGSOLEC_SUN=',TRIM(CGSOLEC_SUN) &
+    &, ' CGSOLEC_MOON=',TRIM(CGSOLEC_MOON)
+ENDIF
 
 !     ------------------------------------------------------------------
 
@@ -237,13 +212,13 @@ WRITE(UNIT=NULOUT,FMT='('' NFOST  = '',I6)') NFOST
 
 !*       3.1  Timesteps.
 
-IF (TSTEP /= 0._JPRB) THEN
-  IF (MOD(TSTEP_TRAJ,TSTEP) /= 0) CALL ABOR1('SURIP: TSTEP_TRAJ has to be a multiple of TSTEP')
+IF (TSTEP /= 0) THEN
+  IF (MOD(TSTEP_TRAJ,TSTEP) /= 0) CALL ABOR1("SURIP: TSTEP_TRAJ not a multiple of TSTEP")
 
-  IF (MOD(NSTOP*TSTEP,TSTEP_TRAJ) > TSTEP_TRAJ*1.E-6.AND.&
-    MOD(NSTOP*(TSTEP+EPSILON(0._JPRB)),TSTEP_TRAJ) > TSTEP_TRAJ*1.E-6) THEN
-    WRITE(NULERR,*) "TSTEP_TRAJ and mod:",TSTEP_TRAJ,MOD(NSTOP*TSTEP,TSTEP_TRAJ)
-    CALL ABOR1('SURIP: NSTOP*TSTEP has to be a multiple of TSTEP_TRAJ')
+  ZZ = TSTEP/TSTEP_TRAJ*NSTOP
+  IF (EPSILON(0._JPRB) < MOD(ZZ,1._JPRB).AND.MOD(ZZ,1._JPRB) < 1-EPSILON(0._JPRB)) THEN
+    WRITE(NULERR,*) "ratio 'TSTEP/TSTEP_TRAJ*NSTOP' and mod(ratio,1.):",ZZ,MOD(ZZ,1.)
+    CALL ABOR1("SURIP: NSTOP*TSTEP not a multiple of TSTEP_TRAJ")
   ENDIF
 ENDIF
 

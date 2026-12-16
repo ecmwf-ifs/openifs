@@ -298,7 +298,7 @@ DO JLEV = 0, KFLEV
        !     FVVONDEGREL
        PDHCV(JROF,JLEV,IDHCV+13) = ZSTDUG(JROF,ICURLEV)
        PDHCV(JROF,JLEV,IDHCV+14) = ZSTDVG(JROF,ICURLEV)
-    END IF
+    ENDIF
   ENDDO
 
   !     ------------------------------------------------------------------

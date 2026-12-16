@@ -61,14 +61,18 @@ TYPE TMODERR_CONF
   INTEGER(KIND=JPIM), ALLOCATABLE :: MERRSP2(:)            ! Index model error in SPA2
   INTEGER(KIND=JPIM), ALLOCATABLE :: MERRSP3(:)            ! Index model error in SPA3
 
-  REAL(KIND=JPRB)                 :: ALPHAQ    = 0.0_JPRB  ! Coef. model error term in cost function
-  REAL(KIND=JPRB)                 :: ALPHAQ_T  = 0.0_JPRB  ! Coef. temperature model error term
-  REAL(KIND=JPRB)                 :: ALPHAQ_D  = 0.0_JPRB  ! Coef. divergence  model error term
-  REAL(KIND=JPRB)                 :: ALPHAQ_V  = 0.0_JPRB  ! Coef. vorticity   model error term
-  REAL(KIND=JPRB)                 :: ALPHAQ_Q  = 0.0_JPRB  ! Coef. humidity    model error term
-  REAL(KIND=JPRB)                 :: ALPHAQ_O  = 0.0_JPRB  ! Coef. ozone       model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ       = 0.0_JPRB  ! Coef. model error term in cost function
+  REAL(KIND=JPRB)                 :: ALPHAQ_BL    = 0.0_JPRB  ! Coef. model error term in cost function
+  REAL(KIND=JPRB)                 :: ALPHAQ_T     = 0.0_JPRB  ! Coef. temperature model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ_LNSP  = 0.0_JPRB  ! Coef. lnsp model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ_D     = 0.0_JPRB  ! Coef. divergence  model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ_V     = 0.0_JPRB  ! Coef. vorticity   model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ_Q     = 0.0_JPRB  ! Coef. humidity    model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ_O     = 0.0_JPRB  ! Coef. ozone       model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ_GO    = 0.0_JPRB  ! Coef. cams ozone       model error term
+  REAL(KIND=JPRB)                 :: ALPHAQ_STL1  = 0.0_JPRB  ! Coef. stl1       model error term
 
-  REAL(KIND=JPRB)                 :: TSTEP_ERR = 0.0_JPRB  ! (from Model config)
+  REAL(KIND=JPRB)                 :: TSTEP_ERR    = 0.0_JPRB  ! (from Model config)
 
 CONTAINS
 
@@ -101,10 +105,12 @@ SUBROUTINE PRINT_CONFIGURATION(SELF, KOUTNO)
   WRITE(KOUTNO,*) 'TSTEP_ERR        = ', SELF%TSTEP_ERR
   WRITE(KOUTNO,*) 'ASLPHAQ          = ', SELF%ALPHAQ
   WRITE(KOUTNO,*) 'ASLPHAQ_T        = ', SELF%ALPHAQ_T
+  WRITE(KOUTNO,*) 'ASLPHAQ_LNSP     = ', SELF%ALPHAQ_LNSP
   WRITE(KOUTNO,*) 'ASLPHAQ_D        = ', SELF%ALPHAQ_D
   WRITE(KOUTNO,*) 'ASLPHAQ_V        = ', SELF%ALPHAQ_V
   WRITE(KOUTNO,*) 'ASLPHAQ_Q        = ', SELF%ALPHAQ_Q
   WRITE(KOUTNO,*) 'ASLPHAQ_O        = ', SELF%ALPHAQ_O
+  WRITE(KOUTNO,*) 'ASLPHAQ_GO       = ', SELF%ALPHAQ_GO
 
   WRITE(KOUTNO,*) ''
 

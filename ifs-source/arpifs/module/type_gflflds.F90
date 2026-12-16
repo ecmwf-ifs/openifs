@@ -75,6 +75,9 @@ INTEGER(KIND=JPIM) :: IRKTH     ! Rasch-Kristjansson enthalpy tendency.
 INTEGER(KIND=JPIM) :: IRKTQV    ! Rasch-Kristjansson water vapour tendency.
 INTEGER(KIND=JPIM) :: IRKTQC    ! Rasch-Kristjansson condensates tendency.
 INTEGER(KIND=JPIM) :: ISRC      ! Second-order flux (for AROME)
+INTEGER(KIND=JPIM) :: ILMF      ! ql from shallow convection (AROME)
+INTEGER(KIND=JPIM) :: IIMF      ! qi from shallow convection (AROME)
+INTEGER(KIND=JPIM) :: IAMF      ! cloud fraction from shallow convection (AROME)
 INTEGER(KIND=JPIM) :: ICPF      ! Convective precipitation flux
 INTEGER(KIND=JPIM) :: ISPF      ! Stratiform precipitation flux
 INTEGER(KIND=JPIM) :: ICVGQ     ! Moisture convergence (for MF physics)
@@ -177,6 +180,9 @@ INTEGER(KIND=JPIM) :: IRKTH     ! Rasch-Kristjansson enthalpy tendency.
 INTEGER(KIND=JPIM) :: IRKTQV    ! Rasch-Kristjansson water vapour tendency.
 INTEGER(KIND=JPIM) :: IRKTQC    ! Rasch-Kristjansson condensates tendency.
 INTEGER(KIND=JPIM) :: ISRC      ! Second-order flux (for AROME)
+INTEGER(KIND=JPIM) :: ILMF      ! ql from shallow convection (AROME)
+INTEGER(KIND=JPIM) :: IIMF      ! qi from shallow convection (AROME)
+INTEGER(KIND=JPIM) :: IAMF      ! cloud fraction from shallow convection (AROME)
 INTEGER(KIND=JPIM) :: ICPF      ! Convective precipitation flux
 INTEGER(KIND=JPIM) :: ISPF      ! Stratiform precipitation flux
 INTEGER(KIND=JPIM) :: ICVGQ     ! Moisture convergence (for MF physics)
@@ -279,6 +285,9 @@ LOGICAL :: LLRKTH     ! Rasch-Kristjansson enthalpy tendency.
 LOGICAL :: LLRKTQV    ! Rasch-Kristjansson water vapour tendency.
 LOGICAL :: LLRKTQC    ! Rasch-Kristjansson condensates tendency.
 LOGICAL :: LLSRC      ! Second-order flux (for AROME)
+LOGICAL :: LLLMF      ! QL from shallow convection(AROME)
+LOGICAL :: LLIMF      ! QI from shallow convection(AROME)
+LOGICAL :: LLAMF      ! cloud fraction from shallow convection(AROME)
 LOGICAL :: LLCPF      ! Convective precipitation flux
 LOGICAL :: LLSPF      ! Stratiform precipitation flux
 LOGICAL :: LLCVGQ     ! Moisture convergence (for MF physics)

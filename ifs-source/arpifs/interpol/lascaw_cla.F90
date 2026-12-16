@@ -9,7 +9,7 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE LASCAW_CLA(YDSL,YDDYNA,KFLEV,KPROM,KST,KPROF,LDT,PSLHDKMIN, &
+SUBROUTINE LASCAW_CLA(YDSL,YDDYNA,KFLEV,KPROMA,KST,KEND,LDT,PSLHDKMIN, &
  & KILA,PWH,PDLAT,PKAPPA,&
  & PSLD,PSLDW,PCLA,PCLASLD)
 
@@ -33,9 +33,9 @@ SUBROUTINE LASCAW_CLA(YDSL,YDDYNA,KFLEV,KPROM,KST,KPROF,LDT,PSLHDKMIN, &
 !        INPUT:
 !          YDSL     - SL_STRUCT definition
 !          KFLEV    - Vertical dimension
-!          KPROM    - horizontal dimension.
+!          KPROMA   - horizontal dimension.
 !          KST      - first element of arrays where computations are performed.
-!          KPROF    - depth of work.
+!          KEND     - depth of work.
 !          LDT      - key for SLHD and horizontal turbulence.
 !          KILA     - cf. ILA in LASCAW.
 !          PWH      - input weight which can't be modified.
@@ -98,19 +98,19 @@ IMPLICIT NONE
 TYPE(SL_STRUCT),    INTENT(IN)  :: YDSL
 TYPE(TDYNA),        INTENT(IN)  :: YDDYNA
 INTEGER(KIND=JPIM), INTENT(IN)  :: KFLEV
-INTEGER(KIND=JPIM), INTENT(IN)  :: KPROM
+INTEGER(KIND=JPIM), INTENT(IN)  :: KPROMA
 INTEGER(KIND=JPIM), INTENT(IN)  :: KST
-INTEGER(KIND=JPIM), INTENT(IN)  :: KPROF
+INTEGER(KIND=JPIM), INTENT(IN)  :: KEND
 LOGICAL           , INTENT(IN)  :: LDT(4)
-INTEGER(KIND=JPIM), INTENT(IN)  :: KILA(KPROM,KFLEV)
-REAL(KIND=JPRB)   , INTENT(IN)  :: PWH(KPROM,KFLEV,3)
+INTEGER(KIND=JPIM), INTENT(IN)  :: KILA(KPROMA,KFLEV)
+REAL(KIND=JPRB)   , INTENT(IN)  :: PWH(KPROMA,KFLEV,3)
 REAL(KIND=JPRB)   , INTENT(IN)  :: PSLHDKMIN
-REAL(KIND=JPRB)   , INTENT(IN)  :: PDLAT(KPROM,KFLEV)
-REAL(KIND=JPRB)   , INTENT(IN)  :: PKAPPA(KPROM,KFLEV)
+REAL(KIND=JPRB)   , INTENT(IN)  :: PDLAT(KPROMA,KFLEV)
+REAL(KIND=JPRB)   , INTENT(IN)  :: PKAPPA(KPROMA,KFLEV)
 REAL(KIND=JPRB)   , INTENT(IN)  :: PSLD(YDSL%NDGSAH:YDSL%NDGENH,3)
 REAL(KIND=JPRB)   , INTENT(IN)  :: PSLDW(3,3,YDSL%NDGSAH:YDSL%NDGENH)
-REAL(KIND=JPRB)   , INTENT(OUT) :: PCLA(KPROM,KFLEV,3)
-REAL(KIND=JPRB)   , INTENT(OUT) :: PCLASLD(KPROM,KFLEV,3)
+REAL(KIND=JPRB)   , INTENT(OUT) :: PCLA(KPROMA,KFLEV,3)
+REAL(KIND=JPRB)   , INTENT(OUT) :: PCLASLD(KPROMA,KFLEV,3)
 
 INTEGER(KIND=JPIA) :: ILA64
 INTEGER(KIND=JPIM) :: ILA,JROF,JLEV
@@ -127,7 +127,7 @@ LLSLHD_OLD=LDT(3)
 ! * Calculation of PCLA and PCLASLD:
 IF (LLSLHD) THEN
   DO JLEV=1,KFLEV
-    DO JROF=KST,KPROF
+    DO JROF=KST,KEND
       ! warning: LLSLHD and LLSLHDQUAD can both be true, so no test simplification
       ! or reordering. On the contrary, LSLHDQUAD and LSLHD_OLD can not both be true.
       ! These simpler if/else tests help optimization (fewer predicates)
@@ -176,7 +176,7 @@ IF (LLSLHD) THEN
   ENDDO
 ELSE
   DO JLEV=1,KFLEV
-    DO JROF=KST,KPROF
+    DO JROF=KST,KEND
 
       IF (LLSLHDQUAD) THEN
         ILA=KILA(JROF,JLEV)+1

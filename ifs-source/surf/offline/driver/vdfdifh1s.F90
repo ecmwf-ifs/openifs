@@ -1,131 +1,15 @@
 ! (C) Copyright 1989- ECMWF.
-!
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!     ------------------------------------------------------------------
-
-!**   *VDFDIFH* - DOES THE IMPLICIT CALCULATION FOR DIFFUSION OF S. L.
-
-!     DERIVED FROM VDIFF (CY34) BY
-!     A.C.M. BELJAARS       E.C.M.W.F.    10-11-89
-
-!     OBUKHOV-L UPDATE      ACMB          26/03/90.
-!     SKIN T CLEANING       P. VITERBO    15-11-96.
-!     TILE BOUNDARY COND.   ACMB          20-11-98.
-!     Surface DDH for TILES P. Viterbo    17-05-2000.
-!     New tile coupling, 
-!     DDH moved to VDFMAIN  A. Beljaars   2-05-2003.
-!     Mass flux terms,
-!     Flux b.c. for SCM,
-!     Moist generalization  A. Beljaars/M. Ko"hler 3-12-2004. 
-!     Removed option for linearized    P. Lopez  02/06/2005
-!     physics (now called separately)   
-
-!     PURPOSE
-!     -------
-
-!     SOLVE TRIDIAGONAL MATRICES FOR DIFFUSION OF DRY STATIC ENERGY
-!     AND MOISTURE; IN SO DOING, IT ALSO SOLVES THE SKIN TEMPERATURE
-!     EQUATION.
-
-!     INTERFACE
-!     ---------
-
-!     *VDFDIFH* IS CALLED BY *VDFMAIN*
-
-!     INPUT PARAMETERS (INTEGER):
-
-!     *KIDIA*        START POINT
-!     *KFDIA*        END POINT
-!     *KLEV*         NUMBER OF LEVELS
-!     *KLON*         NUMBER OF GRID POINTS PER PACKET
-!     *KTOP*         INDEX FOR BOUNDARY LAYER TOP
-!     *KTVL*         DOMINANT LOW VEGETATION TYPE
-!     *KTVH*         DOMINANT HIGH VEGETATION TYPE
-
-!     INPUT PARAMETERS (REAL):
-
-!     *PTMST*        DOUBLE TIME STEP (SINGLE AT 1TH STEP)
-!     *PFRTI*        FRACTION OF SURFACE AREA COVERED BY TILES
-!     *PSLM1*        GENERALIZED LIQUID WATER STATIC ENERGY    AT T-1
-!                    (NOTE: In lin/adj physics = Dry static energy)
-!     *PTM1*         TEMPERATURE AT T-1
-!     *PQM1*         SPECIFIC HUMIDITY      AT T-1
-!     *PQTM1*        SPECIFIC TOTAL WATER   AT T-1
-!     *PAPHM1*       PRESSURE AT T-1
-!     *PCFH*         PROP. TO EXCH. COEFF. FOR HEAT (C,K-STAR IN DOC.)
-!     *PCFHTI*       IDEM FOR HEAT (SURFACE LAYER ONLY)
-!     *PCFQTI*       IDEM FOR MOISTURE (SURFACE LAYER ONLY)
-!     *PMFLX*        MASSFLUX
-!     *PSLUH*        UPDRAFT GENERALIZED LIQUID WATER STATIC ENERGY AT HALF LEVEL
-!     *PQTUH*        UPDRAFT SPECIFIC TOTAL WATER AT HALF LEVEL
-!     *PCPTSTI*      DRY STATIC ENRGY AT SURFACE
-!     *PQSTI*        SATURATION Q AT SURFACE
-!     *PCAIRTI*      MULTIPLICATION FACTOR FOR Q AT LOWEST MODEL LEVEL
-!                    FOR SURFACE FLUX COMPUTATION
-!     *PCSATTI*      MULTIPLICATION FACTOR FOR QS AT SURFACE
-!                    FOR SURFACE FLUX COMPUTATION
-!     *PCPTSTIU*     AS PCPTSTI FOR UNSTRESSED EVAPORARTION FROM LOW VEGET.
-!     *PCAIRTIU*     AS PCAIRTI FOR UNSTRESSED EVAPORARTION FROM LOW VEGET.
-!     *PCSATTIU*     AS PCSATTI FOR UNSTRESSED EVAPORARTION FROM LOW VEGET.
-!     *PDQSTI*       D/DT (PQS)
-!     *PSSRFLTI*     NET SOLAR RADIATION AT THE SURFACE, FOR EACH TILE
-!     *PSLRFL*       NET THERMAL RADIATION AT THE SURFACE
-!     *PEMIS*        MODEL SURFACE LONGWAVE EMISSIVITY
-!     *PEVAPSNW*     EVAPORATION FROM SNOW UNDER FOREST
-!     *PTSKTI*       SKIN TEMPERATURE AT T-1
-!     *PTSKRAD*      SKIN TEMPERATURE OF LATEST FULL RADIATION TIMESTEP
-!     *PTSM1M*       TOP SOIL LAYER TEMPERATURE
-!     *PTSNOW*       SNOW TEMPERATURE   
-!     *PTICE*        ICE TEMPERATURE (TOP SLAB)
-!     *PSST*         (OPEN) SEA SURFACE TEMPERATURE
-!     *PSLGE*        GENERALIZED DRY STATIC ENERGY TENDENCY
-!                    (NOTE: In lin/adj physics = Temperature tendency)
-!     *PQTE*         TOTAL WATER TENDENCY
-!                    (NOTE: In lin/adj physics = Humidity tendency)
-!     *ZTSRF*        Surface temperature under each tile
-!     *ZLAMSK*       Skin layer conductivity for each tile 
-
-!     OUTPUT PARAMETERS (REAL):
-
-!     *PTDIF*        SLG-DOUBLE-TILDE DEVIDED BY ALFA
-!     *PQDIF*        QT-DOUBLE-TILDE DEVIDED BY ALFA
-!     *PTSKTIP1*     SKIN TEMPERATURE AT T+1
-!     *PJQ*          Surface moisture flux                      (kg/m2s)
-!     *PSSH*         Surface sensible heat flux                 (W/m2)
-!     *PSLH*         Surface latent heat flux                   (W/m2)
-!     *PSTR*         Surface net thermal radiation              (W/m2)
-!     *PG0*          Surface ground heat flux (solar radiation  (W/m2)
-!                    leakage is not included in this term)
-!     *PJQU*         Surface moisture flux unstressed low veg   (kg/m2s)
-
-!     Additional parameters for flux boundary condtion (in 1D model):
-
-!     *LDFLUX1D*     If .TRUE. flux boundary condtion is used 
-!     *PFSH1D*       Specified sensible heat flux (W/m2)
-!     *PFLH1D*       Specified latent heat flux (W/m2)
-
-!     METHOD
-!     ------
-
-!     *LU*-DECOMPOSITION (DOWNWARD SCAN), FOLLOWED BY SKIN-TEMPERATURE
-!     SOLVER, AND BACK SUBSTITUTION (UPWARD SCAN).
-
-!     EXTERNALS.
-!     ----------
-
-!     *VDFDIFH* CALLS:
-!         *SURFSEB*
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 SUBROUTINE VDFDIFH1S(&
  & KIDIA  , KFDIA  , KLON   , KLEV   , KTOP   , KTILES , KTVL   , KTVH , KLEVSN,&
- & PTMST  , PFSH1D , PFLH1D , LDFLUX1D, &
- & PFRTI  , PSSRFLTI,PSLRFL , PEMIS  , PEVAPSNW, &
+ & PSSDP2 , PTMST  , PFSH1D , PFLH1D , LDFLUX1D, &
+ & PFRTI  , PCIL, PSSRFLTI,PSLRFL , PEMIS  , PEVAPSNW, &
  & PHLICE , PTLICE , PTLWML , &
  & PSLM1  , PTM1   , PQM1   , PQTM1  , PAPHM1 , &
  & PCFH   , PCFHTI , PCFQTI , PMFLX  , PSLUH  , PQTUH  , &
@@ -275,11 +159,13 @@ INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KTOP
 INTEGER(KIND=JPIM),INTENT(IN)    :: KLEVSN
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP2(:,:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTMST 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFSH1D(KLON) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFLH1D(KLON) 
 LOGICAL           ,INTENT(IN)    :: LDFLUX1D 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFRTI(KLON,KTILES) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PCIL(KLON) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSRFLTI(KLON,KTILES) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PSLRFL(KLON) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PEMIS(KLON) 
@@ -350,7 +236,7 @@ REAL(KIND=JPHOOK) ::    ZHOOK_HANDLE
 REAL(KIND=JPRB) ::    ZEPSILON
 
 REAL(KIND=JPRB) ::    ZTHKICE(KLON),ZSNTICE(KLON)
-LOGICAL         ::    LNEMOLIMTHK,LREPEAT,LSICOUP
+LOGICAL         ::    LNEMOLIMTHK,LSICOUP
 
 REAL(KIND=JPRB) :: ZPCAIRTIU(KLON,KTILES),ZPCSATTIU(KLON,KTILES),ZPCPTSTIU(KLON,KTILES),&
                    ZPJQU(KLON,KTILES)
@@ -565,7 +451,7 @@ DO JL=KIDIA,KFDIA
   ZTSRFU(JL,1) = PTM1(JL,KLEV)
 ENDDO
 CALL SURFSEB   (YDSURF=YDSURF,KIDIA=KIDIA,KFDIA=KFDIA,KLON=KLON,KTILES=KTILES,KTVL=KTVL,KTVH=KTVH,&
- & PTMST=PTMST,PSSKM1M=PCPTSTIU,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
+ & PSSDP2=PSSDP2,PTMST=PTMST,PSSKM1M=PCPTSTIU,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
  & PDQSDT=PDQSTI,PRHOCHU=ZRHOCHU,PRHOCQU=ZRHOCQU,&
  & PALPHAL=PCAIRTIU,PALPHAS=PCSATTIU,&
  & PSSRFL=PSSRFLTI,PFRTI=PFRTI,PTSRF=ZTSRFU,PLAMSK=PLAMSK,&
@@ -591,7 +477,7 @@ DO JT=1,KTILES
 ENDDO
 
 CALL SURFSEB   (YDSURF=YDSURF,KIDIA=KIDIA,KFDIA=KFDIA,KLON=KLON,KTILES=KTILES,KTVL=KTVL,KTVH=KTVH,&
- & PTMST=PTMST,PSSKM1M=ZPCPTSTIU,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
+ & PSSDP2=PSSDP2,PTMST=PTMST,PSSKM1M=ZPCPTSTIU,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
  & PDQSDT=PDQSTI,PRHOCHU=ZRHOCHU,PRHOCQU=ZRHOCQU,&
  & PALPHAL=ZPCAIRTIU,PALPHAS=ZPCSATTIU,&
  & PSSRFL=PSSRFLTI,PFRTI=PFRTI,PTSRF=PTSRF,PLAMSK=PLAMSK,&
@@ -617,7 +503,7 @@ ENDDO
 !* Normal call to surface energy balance ! 
 
 CALL SURFSEB   (YDSURF=YDSURF,KIDIA=KIDIA,KFDIA=KFDIA,KLON=KLON,KTILES=KTILES,KTVL=KTVL,KTVH=KTVH,&
- & PTMST=PTMST,PSSKM1M=PCPTSTI,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
+ & PSSDP2=PSSDP2,PTMST=PTMST,PSSKM1M=PCPTSTI,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
  & PDQSDT=PDQSTI,PRHOCHU=ZRHOCHU,PRHOCQU=ZRHOCQU,&
  & PALPHAL=PCAIRTI,PALPHAS=PCSATTI,&
  & PSSRFL=PSSRFLTI,PFRTI=PFRTI,PTSRF=PTSRF,PLAMSK=PLAMSK,&
@@ -639,22 +525,34 @@ DO JL=KIDIA,KFDIA
   PJQU(JL,9) = PJQ(JL,9)
 ENDDO
 
+! 2nd call to surface energy balance 
+! in case of skin temperature above freezing point 
+! only active with the new multi-layer snow 
 IF (LESNML) THEN
-LREPEAT=.FALSE.
-ZTSRF(KIDIA:KFDIA,:) = PTSRF(KIDIA:KFDIA,:)
-ZLAMSK(KIDIA:KFDIA,:) = PLAMSK(KIDIA:KFDIA,:)
-DO JL=KIDIA,KFDIA
-  IF (PFRTI(JL,5) >= 1.E-6_JPRB ) THEN
-    IF (ZTSK(JL,5) >=RTT-1.E-6_JPRB ) THEN
-      ZTSRF(JL,5)=RTT
-      ZLAMSK(JL,5)= 100._JPRB 
-      LREPEAT=.TRUE.
+  ZTSRF(KIDIA:KFDIA,:) = PTSRF(KIDIA:KFDIA,:)
+  ZLAMSK(KIDIA:KFDIA,:) = PLAMSK(KIDIA:KFDIA,:)
+  DO JL=KIDIA,KFDIA
+    IF (PFRTI(JL,5) >= 1.E-6_JPRB ) THEN
+      IF (ZTSK(JL,5) >=RTT-1.E-6_JPRB ) THEN
+        ZTSRF(JL,5)=RTT
+        IF (PCIL(JL) >= 1._JPRB - 1.E-6_JPRB) THEN
+          ZLAMSK(JL,5)= 1.E6_JPRB
+        ELSE
+          ZLAMSK(JL,5)= 100._JPRB
+        ENDIF
+      ENDIF
     ENDIF
-  ENDIF
-ENDDO
-IF (LREPEAT) THEN
+    IF (PFRTI(JL,2) >= 1.E-6_JPRB ) THEN
+      IF (ZTSK(JL,2) >= RTT-1.E-6_JPRB ) THEN
+        ZTSRF(JL,2)=RTT
+        ZLAMSK(JL,2)=1.E6_JPRB
+      ENDIF
+    ENDIF
+  ENDDO
+  ! call again surfseb replacing ZTSRF and ZLAMSK to avoid overshoot of tile 5 and tile 2
+  ! skin temperatures
   CALL SURFSEB   (YDSURF=YDSURF,KIDIA=KIDIA,KFDIA=KFDIA,KLON=KLON,KTILES=KTILES,KTVL=KTVL,KTVH=KTVH,&
-  & PTMST=PTMST,PSSKM1M=PCPTSTI,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
+  & PSSDP2=PSSDP2, PTMST=PTMST,PSSKM1M=PCPTSTI,PTSKM1M=PTSKTI,PQSKM1M=PQSTI,&
   & PDQSDT=PDQSTI,PRHOCHU=ZRHOCHU,PRHOCQU=ZRHOCQU,&
   & PALPHAL=PCAIRTI,PALPHAS=PCSATTI,&
   & PSSRFL=PSSRFLTI,PFRTI=PFRTI,PTSRF=ZTSRF,PLAMSK=ZLAMSK,&
@@ -667,7 +565,6 @@ IF (LREPEAT) THEN
   & PSSH=PSSH,PSLH=PSLH,PSTR=PSTR,PG0=PG0,&
   & PSL=ZSL,PQL=ZQL,&
   & LNEMOLIMTHK=LNEMOLIMTHK)
-ENDIF
 ENDIF 
 
 ! !ZCOEF2=0._JPRB
@@ -691,7 +588,7 @@ IF (LDFLUX1D) THEN
       PJQ(JL,JT)=PFLH1D(JL)/RLVTT
 
       ZSSK(JL,JT)=ZBSL(JL)-ZJS(JL,JT)*(ZASL(JL)-1.0_JPRB/ZRHOCHU(JL,JT)) 
-      ZTSK(JL,JT)=ZSSK(JL,JT)/(RCPD*(1.+RVTMP2*PQSTI(JL,JT)))
+      ZTSK(JL,JT)=ZSSK(JL,JT)/(RCPD*(1._JPRB+RVTMP2*PQSTI(JL,JT)))
       PSSH(JL,JT)=PFSH1D(JL)
       PSLH(JL,JT)=PFLH1D(JL)
       PSTR(JL,JT)=PSLRFL(JL)

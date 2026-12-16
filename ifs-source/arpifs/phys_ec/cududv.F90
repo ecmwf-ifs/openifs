@@ -8,7 +8,7 @@
 ! nor does it submit to any jurisdiction.
 
 SUBROUTINE CUDUDV &
- & ( YDCST, YDECUMF,YDSPP_CONFIG, KIDIA,    KFDIA,    KLON,     KLEV, &
+ & (YDCST,   YDECUMF,  YDSPP_CONFIG,       YDPERTPAR,KIDIA,    KFDIA,    KLON,     KLEV, &
  & KTOPM2,   KTYPE,    KCBOT,    KCTOP,    LDCUM,    PTSPHY,&
  & PAPH,     PAP,      PUEN,     PVEN,     PMFU,     PMFD,&
  & PMFUO,    PMFDO,    PUU,      PUD,      PVU,      PVD,  PGP2DSPP,&
@@ -88,6 +88,7 @@ SUBROUTINE CUDUDV &
 !      L. Descamps 2020-02-25 Introduced perturbed parameter option for PEARP (LPERTPAR)
 !      M. Leutbecher & S. Lang Oct 2020    SPP abstraction and revision
 !     R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
+!     R. El Khatib 20-Jul-2024 Remove PM's Q&D patch after LD's merge fix.
 !----------------------------------------------------------------------
 
 USE PARKIND1   , ONLY : JPIM , JPRB
@@ -95,39 +96,40 @@ USE YOMHOOK    , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMCST     , ONLY : TCST
 USE YOECUMF    , ONLY : TECUMF
 USE SPP_MOD    , ONLY : TSPP_CONFIG
-USE YOMPERTPAR , ONLY : LPERTPAR, LPERT_CUDUV, CUDU_MOD, CUDV_MOD
+USE YOMPERTPAR , ONLY : TPERTPAR
 USE SPP_GEN_MOD, ONLY : SPP_PERT, JPMXSCALES
 
 IMPLICIT NONE
 
-TYPE(TCST)        ,INTENT(IN)    :: YDCST
-TYPE(TECUMF)      ,INTENT(IN)    :: YDECUMF
-TYPE(TSPP_CONFIG) ,INTENT(IN)    :: YDSPP_CONFIG
-INTEGER(KIND=JPIM),INTENT(IN)    :: KLON 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KTOPM2 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KTYPE(KLON) 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KCBOT(KLON) 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KCTOP(KLON) 
-LOGICAL           ,INTENT(IN)    :: LDCUM(KLON) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSPHY
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PAPH(KLON,KLEV+1) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PAP(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PUEN(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PVEN(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFU(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFD(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFUO(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PMFDO(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PUU(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PUD(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PVU(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PVD(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PGP2DSPP(KLON,YDSPP_CONFIG%SM%NRFTOTAL)
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PTENU(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(INOUT) :: PTENV(KLON,KLEV) 
+TYPE(TCST)         ,INTENT(IN)     :: YDCST
+TYPE(TECUMF)       ,INTENT(IN)     :: YDECUMF
+TYPE(TSPP_CONFIG)  ,INTENT(IN)     :: YDSPP_CONFIG
+TYPE(TPERTPAR)     ,INTENT(IN)     :: YDPERTPAR
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KIDIA 
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KFDIA 
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KLON 
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KLEV 
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KTOPM2 
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KTYPE(KLON) 
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KCBOT(KLON) 
+INTEGER(KIND=JPIM) ,INTENT(IN)     :: KCTOP(KLON) 
+LOGICAL            ,INTENT(IN)     :: LDCUM(KLON) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PTSPHY
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PAPH(KLON,KLEV+1) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PAP(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PUEN(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PVEN(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PMFU(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PMFD(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PMFUO(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PMFDO(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PUU(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PUD(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PVU(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PVD(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(IN)     :: PGP2DSPP(KLON,YDSPP_CONFIG%SM%NRFTOTAL)
+REAL(KIND=JPRB)    ,INTENT(INOUT)  :: PTENU(KLON,KLEV) 
+REAL(KIND=JPRB)    ,INTENT(INOUT)  :: PTENV(KLON,KLEV) 
 REAL(KIND=JPRB) ::  ZMFUU(KLON,KLEV),    ZMFDU(KLON,KLEV),&
  & ZMFUV(KLON,KLEV),    ZMFDV(KLON,KLEV), ZADVW(KLON)
 
@@ -156,6 +158,10 @@ ASSOCIATE(RMFSOLUV=>YDECUMF%RMFSOLUV,RMFSOLRHS=>YDECUMF%RMFSOLRHS,RMFADVW=>YDECU
  &RMFADVWDD=>YDECUMF%RMFADVWDD)
 ZIMP=1.0_JPRB-RMFSOLUV
 ZTSPHY=1.0_JPRB/PTSPHY
+
+LLPPAR_CUDUV   = .FALSE.
+LLPERT_CUDUDV  = .FALSE.
+LLPERT_CUDUDVS = .FALSE.
 
 DO JL=KIDIA,KFDIA
   ZADVW(JL)=0.0_JPRB
@@ -299,13 +305,13 @@ ENDDO
          &( KIDIA, KFDIA, KLON, KLEV, &
          &  KCTOP, LLCUMBAS, &
          &  ZMFUU,    ZB,    ZDVDT,   ZR2 )
-
+     ! prepare RP perturbations (MF PEARP)
+      LLPPAR_CUDUV=YDPERTPAR%LPERTPAR.AND.YDPERTPAR%LPERT_CUDUV
      ! prepare SPP and RP perturbations
       IF (YDSPP_CONFIG%LSPP) THEN
         IPN1 = YDSPP_CONFIG%PPTR%CUDUDV
         LLPERT_CUDUDV= IPN1 > 0
-        LLPPAR_CUDUV=LPERTPAR.AND.LPERT_CUDUV
-        IF (LLPERT_CUDUDV .OR. LLPPAR_CUDUV) THEN
+        IF (LLPERT_CUDUDV) THEN
           PN1=YDSPP_CONFIG%SM%PN(IPN1)
           IPCUDU = PN1%MP
           IF (PN1%NRF == 1) THEN
@@ -333,53 +339,58 @@ ENDDO
         LLPPAR_CUDUV = .FALSE.
       ENDIF
 
-      IF (LLPERT_CUDUDV .OR. LLPERT_CUDUDVS) THEN
-        ZMDU   = 1.0_JPRB    ! mean      zonal momentum transport pdf
-        ZMDV   = 1.0_JPRB    ! mean meridional momentum transport pdf
+      IF (LLPERT_CUDUDV .OR. LLPERT_CUDUDVS .OR. LLPPAR_CUDUV) THEN
+          ZMDU   = 1.0_JPRB    ! mean      zonal momentum transport pdf
+          ZMDV   = 1.0_JPRB    ! mean meridional momentum transport pdf
 
-        DO JL=KIDIA,KFDIA
-          IF ((KTYPE(JL)==1 .AND. LLPERT_CUDUDV) .OR. &
-            & (KTYPE(JL)==2 .AND. LLPERT_CUDUDVS)) THEN  !perturb deep/shallow convection
+          DO JL=KIDIA,KFDIA
+          IF ((KTYPE(JL)==1 .AND. (LLPERT_CUDUDV .OR. LLPPAR_CUDUV)) .OR. &
+            & (KTYPE(JL)==2 .AND. (LLPERT_CUDUDVS .OR. LLPPAR_CUDUV))) THEN  !perturb deep/shallow convection
 
-            IF (KTYPE(JL)==1) THEN
-              IF (.NOT.LLPPAR_CUDUV) THEN
-                ZXU=PGP2DSPP(JL, IPCUDU)
-                ZXV=PGP2DSPP(JL, IPCUDV)
-                ZXU_MAG = PN1%XMAG(1)
-                ZXV_MAG = PN1%XMAG(2)
-              ELSE
-                ZXU=CUDU_MOD
-                ZXV=CUDV_MOD
-              ENDIF
+              IF (KTYPE(JL)==1) THEN
+                IF (.NOT.LLPPAR_CUDUV) THEN
+                  ZXU=PGP2DSPP(JL, IPCUDU)
+                  ZXV=PGP2DSPP(JL, IPCUDV)
+                  ZXU_MAG = PN1%XMAG(1)
+                  ZXV_MAG = PN1%XMAG(2)
+                ELSE
+                  ZXU=YDPERTPAR%CUDU_MOD
+                  ZXV=YDPERTPAR%CUDV_MOD
+                ENDIF
               ZLIMN2  = ZLIMN21
-            ENDIF
+              ENDIF
 
-            IF (KTYPE(JL)==2) THEN
-              ZXU=PGP2DSPP(JL, IPCUDUS)
-              ZXV=PGP2DSPP(JL, IPCUDVS)
-              ZXU_MAG = PN2%XMAG(1)
-              ZXV_MAG = PN2%XMAG(2)
-              ZLIMN2  = ZLIMN22
-            ENDIF
+              IF (KTYPE(JL)==2) THEN
+               IF (.NOT.LLPPAR_CUDUV) THEN
+                ZXU=PGP2DSPP(JL, IPCUDUS)
+                ZXV=PGP2DSPP(JL, IPCUDVS)
+                ZXU_MAG = PN2%XMAG(1)
+                ZXV_MAG = PN2%XMAG(2)
+               ELSE
+                ZXU=YDPERTPAR%CUDU_MOD
+                ZXV=YDPERTPAR%CUDV_MOD
+               ENDIF
+                ZLIMN2  = ZLIMN22
+              ENDIF
 
-            ZN2=ZXU**2+ZXV**2
-            IF (ZN2>ZLIMN2) THEN
-              ZFAC=SQRT(ZLIMN2/ZN2)
-              ZXU = ZFAC*ZXU
-              ZXV = ZFAC*ZXV
+              ZN2=ZXU**2+ZXV**2
+              IF (ZN2>ZLIMN2) THEN
+                ZFAC=SQRT(ZLIMN2/ZN2)
+                ZXU = ZFAC*ZXU
+                ZXV = ZFAC*ZXV
+              ENDIF
+              IF(.NOT.LLPPAR_CUDUV) THEN
+                ZRDU(JL)=ZMDU + ZXU_MAG*ZXU
+                ZRDV(JL)=ZMDV + ZXV_MAG*ZXV
+              ELSE
+                ZRDU(JL)=ZMDU + ZXU
+                ZRDV(JL)=ZMDV + ZXV
+              ENDIF
+            ELSE  !other convection - unperturbed
+              ZRDU(JL)=ZMDU
+              ZRDV(JL)=ZMDV
             ENDIF
-            IF(.NOT.LLPPAR_CUDUV) THEN
-              ZRDU(JL)=ZMDU + ZXU_MAG*ZXU
-              ZRDV(JL)=ZMDV + ZXV_MAG*ZXV
-            ELSE
-              ZRDU(JL)=ZMDU + ZXU
-              ZRDV(JL)=ZMDV + ZXV
-            ENDIF
-          ELSE  !other convection - unperturbed
-            ZRDU(JL)=ZMDU
-            ZRDV(JL)=ZMDV
-          ENDIF
-        ENDDO
+          ENDDO
       ENDIF
 
      
@@ -406,5 +417,4 @@ ENDDO
 END ASSOCIATE
 IF (LHOOK) CALL DR_HOOK('CUDUDV',1,ZHOOK_HANDLE)
 END SUBROUTINE CUDUDV
-
 

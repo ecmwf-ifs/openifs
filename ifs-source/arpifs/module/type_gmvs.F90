@@ -59,6 +59,7 @@ INTEGER(KIND=JPIM) :: MSGRTM = - HUGE(1_JPIM)
 INTEGER(KIND=JPIM) :: MSP    = - HUGE(1_JPIM)
 INTEGER(KIND=JPIM) :: MSPL   = - HUGE(1_JPIM)
 INTEGER(KIND=JPIM) :: MSPM   = - HUGE(1_JPIM)
+
 END TYPE TYPE_T0
 !-------------------------------------------------------------------------
 TYPE TYPE_T9
@@ -136,6 +137,8 @@ TYPE TYPE_T1
 ! Pointers to arrays at time t+dt and some dimensions
 INTEGER(KIND=JPIM) :: NDIM  = 0
 INTEGER(KIND=JPIM) :: NDIMS = 0
+INTEGER(KIND=JPIM) :: NDIM1 = 0
+INTEGER(KIND=JPIM) :: NDIMS1= 0
 ! Field pointers in GMVT1
 INTEGER(KIND=JPIM) :: MU    = - HUGE(1_JPIM) 
 INTEGER(KIND=JPIM) :: MV    = - HUGE(1_JPIM)
@@ -143,12 +146,30 @@ INTEGER(KIND=JPIM) :: MT    = - HUGE(1_JPIM)
 INTEGER(KIND=JPIM) :: MSPD  = - HUGE(1_JPIM)
 INTEGER(KIND=JPIM) :: MSVD  = - HUGE(1_JPIM)
 INTEGER(KIND=JPIM) :: MVOR  = - HUGE(1_JPIM)
-INTEGER(KIND=JPIM) :: MDIV  = - HUGE(1_JPIM)
-! MNHX    - pointer to the term "X" at time "t+dt" 
+INTEGER(KIND=JPIM) :: MDIV  = - HUGE(1_JPIM) 
 INTEGER(KIND=JPIM) :: MNHX  = - HUGE(1_JPIM)
 ! Field pointers in GMVT1S
 INTEGER(KIND=JPIM) :: MSP   = - HUGE(1_JPIM)
+! MGPPCF  - pointer useful for PC scheme
+INTEGER(KIND=JPIM) :: MGPPCF_U = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_V = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_T = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_SPD = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_SVD = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_NHX = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_SP = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_CP = - HUGE(1_JPIM)
+! MGPPCF  - pointers useful for EC_split_Physics 
+INTEGER(KIND=JPIM) :: MGPPCF_UP = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_VP = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_TP = - HUGE(1_JPIM)
+! MGPPCF  - pointers useful for PC scheme
+INTEGER(KIND=JPIM) :: MGPPCF_BBC = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_DPHI = - HUGE(1_JPIM)
+INTEGER(KIND=JPIM) :: MGPPCF_GWS = - HUGE(1_JPIM)
+
 END TYPE TYPE_T1
+
 !-------------------------------------------------------------------------
 TYPE TYPE_PH9
 ! Pointers to arrays at time "t-dt" for ECMWF physics
@@ -160,8 +181,10 @@ INTEGER(KIND=JPIM) :: MT    = - HUGE(1_JPIM)
 INTEGER(KIND=JPIM) :: MSP   = - HUGE(1_JPIM)
 END TYPE TYPE_PH9
 !-------------------------------------------------------------------------
+
 TYPE TYPE_GP
-INTEGER(KIND=JPIM) :: NDIM  = 0              ! Number of grid-point GMV fields
+! Number of grid-point GMV fields
+INTEGER(KIND=JPIM) :: NDIM  = 0   
 ! Pointers (offsets) for individual fields in grid-point arrays
 INTEGER(KIND=JPIM) :: MU    = -HUGE(1_JPIM)  ! U-wind
 INTEGER(KIND=JPIM) :: MV    = -HUGE(1_JPIM)  ! V-wind
@@ -170,5 +193,6 @@ INTEGER(KIND=JPIM) :: MSPD  = -HUGE(1_JPIM)  ! Pressure departure variable
 INTEGER(KIND=JPIM) :: MSVD  = -HUGE(1_JPIM)  ! Vertical div or velocity variable
 INTEGER(KIND=JPIM) :: MNHX  = -HUGE(1_JPIM)  ! NHX term
 END TYPE TYPE_GP
+
 !-------------------------------------------------------------------------
 END MODULE TYPE_GMVS

@@ -42,10 +42,12 @@ use parkind1, only : jpim, jprb
 use yomhook , only : lhook, dr_hook, jphook
 use yomct0   , only : lcanari
 use yomcoctp , only : nsatob, nsatem, nlimb, nlidar,ndwlpcd, nallsky, &
-  & ngthrb,nssmi,ntcwc
+  & ngthrb,nssmi,ntcwc,ngnss
 use yomsats  , only : satgrp_table, satobgrp_table, chmethod, mxmethod
 use yomlimb,   only : y_limbgrp_table
-use gom2d_support, only : jp_treat_2dgom_unspec, jp_treat_2dgom_limb_plane
+use yomgnss,   only : y_gnssgrp_table
+use gom2d_support, only : jp_treat_2dgom_unspec, jp_treat_2dgom_limb_plane, &
+                        & jp_treat_2dgom_slant_path
 use rttov_const  , only : ninst, inst_name
 use yomdimo  , only : nmxset
 use dbase_mod, only : dbase

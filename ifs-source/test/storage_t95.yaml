@@ -1,0 +1,44 @@
+# (C) Copyright 1989- ECMWF.
+# This software is licensed under the terms of the Apache Licence Version 2.0
+# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+# 
+# In applying this licence, ECMWF does not waive the privileges and immunities
+# granted to it by virtue of its status as an intergovernmental organisation
+# nor does it submit to any jurisdiction
+# 
+# (C) Copyright 1989- Meteo-France.
+# 
+
+external_data:
+  # Optional t95-specific data. This is only fetched when IFS_TEST_T95 is ON.
+
+  data_source:
+    - type:     file
+      root: /ec/fwsm/lb/project/ifs-test-inidata/
+
+    - type:     file
+      root: /projappl/project_465000527/models/ifs/ecpds/ifs-test-inidata/
+
+    - type:     download
+      root: https://aux.ecmwf.int/ecpds/home/ifs_test
+
+  files:
+    - source_path: 50r1/shared/2026_05_11_ifsdata_t95.tar.gz
+      target_path: ifsdata_t95.tar.gz
+      extract_path: ifsdata_t95
+
+    - source_path: 50r1/t95/2026_05_11_inidata.tar.gz
+      target_path: t95/inidata.tar.gz
+      extract_path: t95/inidata
+
+    - source_path: 50r1/t95/2026_05_11_4dvardata.tar.gz
+      target_path: t95/4dvardata.tar.gz
+      extract_path: t95/4dvardata
+
+    - source_path: 50r1/t95/2026_05_11_wam_data.tar.gz
+      target_path: t95/wam_data.tar.gz
+      extract_path: t95/wam_data
+
+    - source_path: 50r1/sat/2026_05_11_sat_data_t95.tar.gz
+      target_path: sat_data_t95.tar.gz
+      extract_path: sat_data_t95

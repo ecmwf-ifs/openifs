@@ -226,8 +226,8 @@ IF (LRLXG .AND. NSTEP > 1) THEN
       DO JROF=1,ICEND
         !Construct the mask
         ! longitudes
-        IF (ALONRLX1*180._JPRB/RPI <=0.1 .AND.&
-          & ALONRLX2*180._JPRB/RPI >= 359.9) THEN
+        IF (ALONRLX1*180._JPRB/RPI <=0.1_JPRB .AND.&
+          & ALONRLX2*180._JPRB/RPI >= 359.9_JPRB) THEN
  
          ZFLON1=1._JPRB
          ZFLON2=1._JPRB
@@ -236,13 +236,13 @@ IF (LRLXG .AND. NSTEP > 1) THEN
          ZFLON2=1.0_JPRB-1.0_JPRB/(1.0_JPRB+EXP(ZAX*(YDGSGEOM_NB%GELAM(IOFF+JROF-1)-ALONRLX2)))
        ENDIF
        ! latitudes
-       IF (ALATRLX1*180._JPRB/RPI >= 89.9) THEN
+       IF (ALATRLX1*180._JPRB/RPI >= 89.9_JPRB) THEN
          ! here we go all the way to the north pole
          ZFLAT1=1._JPRB
        ELSE
          ZFLAT1=1.0_JPRB-1.0_JPRB/(1.0_JPRB+EXP(ZAY*(YDGSGEOM_NB%GELAT(IOFF+JROF-1)-ALATRLX1)))
        ENDIF
-       IF (ALATRLX2*180._JPRB/RPI <= -89.9) THEN
+       IF (ALATRLX2*180._JPRB/RPI <= -89.9_JPRB) THEN
          ! here we go all the way to the south pole
          ZFLAT2=1._JPRB
        ELSE
@@ -259,33 +259,33 @@ IF (LRLXG .AND. NSTEP > 1) THEN
        ZDELTA_MIN=FLOAT(JLEV-NRLXLMIN)
        ZDELTA_MAX=FLOAT(NRLXLMAX-JLEV)
        IF (NRLXLMIN > 1.AND.NRLXLMAX < NFLEVG) THEN
-         ZFAC1=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MIN))
-         ZFAC2=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MAX))
+         ZFAC1=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MIN))
+         ZFAC2=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MAX))
        ELSEIF (NRLXLMIN == 1.AND.NRLXLMAX < NFLEVG) THEN
-         ZFAC1=1.0
-         ZFAC2=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MAX))
+         ZFAC1=1.0_JPRB
+         ZFAC2=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MAX))
        ELSEIF (NRLXLMIN > 1.AND.NRLXLMAX == NFLEVG) THEN
-         ZFAC1=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MIN))
-         ZFAC2=1.0
+         ZFAC1=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MIN))
+         ZFAC2=1.0_JPRB
        ELSE
-         ZFAC1=1.0
-         ZFAC2=1.0
+         ZFAC1=1.0_JPRB
+         ZFAC2=1.0_JPRB
        ENDIF
 
        ZDELTA_MINU=FLOAT(JLEV-NRLXLMINU)
        ZDELTA_MAXU=FLOAT(NRLXLMAXU-JLEV)
        IF (NRLXLMINU > 1.AND.NRLXLMAXU < NFLEVG) THEN
-         ZFAC1U=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MINU))
-         ZFAC2U=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MAXU))
+         ZFAC1U=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MINU))
+         ZFAC2U=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MAXU))
        ELSEIF (NRLXLMINU == 1.AND.NRLXLMAXU < NFLEVG) THEN
-         ZFAC1U=1.0
-         ZFAC2U=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MAXU))
+         ZFAC1U=1.0_JPRB
+         ZFAC2U=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MAXU))
        ELSEIF (NRLXLMINU > 1.AND.NRLXLMAXU == NFLEVG) THEN
-         ZFAC1U=1.0/(1.0+EXP(-1.0*ZAZ*ZDELTA_MINU))
-         ZFAC2U=1.0
+         ZFAC1U=1.0_JPRB/(1.0_JPRB+EXP(-1.0_JPRB*ZAZ*ZDELTA_MINU))
+         ZFAC2U=1.0_JPRB
        ELSE
-         ZFAC1U=1.0
-         ZFAC2U=1.0
+         ZFAC1U=1.0_JPRB
+         ZFAC2U=1.0_JPRB
        ENDIF
 
        !temperature relaxation
@@ -371,8 +371,8 @@ IF (LRLXG .AND. NSTEP > 1) THEN
 
      ! Construct the mask
      ! longitudes
-     IF (ALONRLX1*180._JPRB/RPI <=0.1 .AND.&
-       & ALONRLX2*180._JPRB/RPI >= 359.9) THEN
+     IF (ALONRLX1*180._JPRB/RPI <=0.1_JPRB .AND.&
+       & ALONRLX2*180._JPRB/RPI >= 359.9_JPRB) THEN
        ZFLON1=1._JPRB
        ZFLON2=1._JPRB
      ELSE
@@ -381,13 +381,13 @@ IF (LRLXG .AND. NSTEP > 1) THEN
      ENDIF
 
      ! latitudes
-     IF (ALATRLX1*180._JPRB/RPI >= 89.9) THEN
+     IF (ALATRLX1*180._JPRB/RPI >= 89.9_JPRB) THEN
        ! here we go all the way to the north pole
        ZFLAT1=1._JPRB
      ELSE
        ZFLAT1=1.0_JPRB-1.0_JPRB/(1.0_JPRB+EXP(ZAY*(YDGSGEOM_NB%GELAT(IOFF+JROF-1)-ALATRLX1)))
      ENDIF
-     IF (ALATRLX2*180._JPRB/RPI <= -89.9) THEN
+     IF (ALATRLX2*180._JPRB/RPI <= -89.9_JPRB) THEN
        ! here we go all the way to the south pole
        ZFLAT2=1._JPRB
      ELSE

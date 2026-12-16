@@ -60,7 +60,7 @@ SAVE
   REAL(KIND=JPRB), dimension(jprocmax,mxwvn) :: qy    ! quantum yields
 
   REAL(KIND=JPRB), dimension(mxwvn) :: fbeamr
-  LOGICAL :: daily_solflux = .false.
+  LOGICAL :: daily_solflux = .true.
   INTEGER(KIND=JPIM), dimension(:), allocatable    :: fbeam_dates      ! dates YYYYmmdd in solflux file
   REAL(KIND=JPRB), dimension(:,:), allocatable  :: fbeamr2d         ! date-dependent solflux data
 
@@ -95,6 +95,5 @@ SAVE
        &      46.d0         /)  ! NO2
   CHARACTER(len=3), dimension(nabspec) :: abs_name = &
      &  (/ 'air', 'O2 ', 'O3 ', 'NO ', 'CO2', 'NO2' /)
-
 
 END MODULE BASCOE_TUV_MODULE

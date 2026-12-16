@@ -1,91 +1,14 @@
-
-! (C) Copyright 2015- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SRFSN_WEBAL* - Snow water & energy balance 
-!     PURPOSE.
-!     --------
-!     THIS ROUTINE COMPUTES ENERGY AND WATER BALANCE IN THE SNOWPACK
-
-!**   INTERFACE.
-!     ----------
-!          *SRFSN_WEBAL* IS CALLED FROM *SRFSN_DRIVER*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF GRID POINTS PER PACKET
-!    *KLEVSN*     VERTICAL SNOW LAYERS
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP                                      S
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LDLAND*     LAND/SEA MASK (TRUE/FALSE)
-!    *LLNOSNOW*   NO-SNOW/SNOW MASK (TRUE IF NO-SNOW)
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PWLM1M*     SKIN RESERVOIR WATER CONTENT                 kg/m**2
-!    *PFRSN*      total snow fraction tile 5 + 7
-!    *PSSNM1M*    TOTAL SNOW MASS IN EACH LAYER (per unit area) kg/m**2
-!    *PWSNM1M*    LIQUID WATER CONTENT IN SNOW                 kg/m**2
-!    *PRSNM1M*    SNOW DENSITY in each layer                   kg/m**3
-!    *PTSNM1M*    TEMPERATURE OF SNOW LAYER                    K
-!    *PTSURF*     TEMPERATURE OF TOP SOIL LAYER                K
-!    *PHFLUX*     CONDUCTIVE HEAT FLUX INTO THE SNOWPACK       W/m**2
-!    *PSNOWF*     TOTAL SNOW FLUX AT THE SURFACE         KG/M**2/S
-!    *PRAINF*     TOTAL RAIN FLUX AT THE SURFACE         KG/M**2/S
-!    *PEVAPSN*    EVAPORATION FROM SNOW UNDER FOREST           KG/M2/S
-!    *PSURFCOND*  THERMAL CONDUCTIVITY OF TOP SOIL LAYER
-!    *ZSNOTRS*    SOLAR RADIATION FLUX INTO THE SNOWPACK      W/m**2
-!    *PAPRS*      ATMOSPHERIC PRESSURE ON BOTTOM HALF LEVEL   Pa
-!    
-
-!     OUTPUT PARAMETERS AT T+1 (UNFILTERED,REAL):
-!    *PSSN*        SNOW MASS each layer (per unit area)        kg/m**2
-!    *PWSN*        LIQUID WATER CONTENT IN SNOW                 kg/m**2
-!    *PTSN*        TEMPERATURE OF SNOW LAYER                    K
-
-!    FLUXES FROM SNOW SCHEME:
-!    *PGSN*       GROUND HEAT FLUX FROM SNOW DECK TO SOIL     W/M**2   (#)
-!    *PRUSN*      FLUX OF MELT WATER FROM SNOW TO SOIL       KG/M**2/S (#)
-!    *PMELTSN*    LATENT HEAT OF MELTED WATER                 J/m**2
-!    *PFREZSN*    LATENT HEAT OF REFREEZE                     J/m**2
-
-
-
-!     OUTPUT PARAMETERS (DIAGNOSTIC):
-!    *PDHIIS*     Diagnostic array for interception layer (see module yomcdh)
-
-!     METHOD.
-!     -------
-!          
-
-!     EXTERNALS.
-!     ----------
-!          NONE.
-
-!     REFERENCE.
-!     ----------
-!          
-
-!     Modifications:
-!     Original   E. Dutra      ECMWF     04/12/2015
-!                G. Arduini              01/09/2021
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SRFSN_WEBAL_MOD
 CONTAINS
-SUBROUTINE SRFSN_WEBAL(KIDIA,KFDIA,KLON,KLEVSN,&
+SUBROUTINE SRFSN_WEBAL(KIDIA,KFDIA,KLON,KLEVSN,LDLAND,&
  & PTMST,LLNOSNOW,PFRSN,&
  & PSSNM1M,PWSNM1M,PRSNM1M,PTSNM1M,&
  & PTSURF,PHFLUX,ZSNOTRS,PSNOWF,PRAINF,PEVAPSN,PSURFCOND,&
@@ -187,6 +110,7 @@ INTEGER(KIND=JPIM), INTENT(IN)   :: KFDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLON
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLEVSN
 REAL(KIND=JPRB)   , INTENT(IN)   :: PTMST
+LOGICAL           , INTENT(IN)   :: LDLAND(:)
 LOGICAL           , INTENT(IN)   :: LLNOSNOW(:) 
 
 REAL(KIND=JPRB)   , INTENT(IN)   :: PFRSN(:)
@@ -262,6 +186,15 @@ ZEPSILON=10._JPRB*EPSILON(ZEPSILON)
 ZWHCAP=4180._JPRB ! J K-1 Kg-1
 
 DO JL=KIDIA,KFDIA
+  IF (.not. YDSOIL%LESNICE) THEN
+    ZSOILDEPTH1=YDSOIL%RDAW(1) ! 1sth Soil layer depth
+  else
+    IF (LDLAND(JL)) THEN
+      ZSOILDEPTH1=YDSOIL%RDAW(1) ! 1sth Soil layer depth
+    ELSE
+      ZSOILDEPTH1=YDSOIL%RDAI(1) ! 1sth Soil layer depth
+    ENDIF
+  ENDIF
   IF (LLNOSNOW(JL)) THEN 
     PSSN(JL,1) = MAX(0._JPRB, PSSNM1M(JL,1) + PTMST*(PSNOWF(JL)+PEVAPSN(JL)))  ! update snow mass with snowfall
     PSSN(JL,2:KLEVSN) = 0._JPRB 

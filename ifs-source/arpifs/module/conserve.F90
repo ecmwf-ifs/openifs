@@ -39,11 +39,12 @@ module conserve
   use yomhook,only: lhook,dr_hook,jphook
   use blocks
   use codetools,only: addindex
+  use yomxios, only: lxios
 
   implicit none
 
   private
-  public conservini,conserv
+  public :: conservini,conserv
 
   integer(kind=jpim),parameter :: proc0=1
   real(kind=jprb) :: vtotwat,vdrymass
@@ -71,7 +72,7 @@ contains
 
     if (lhook) call dr_hook('conservini',0,zhook_handle)
 
-    associate(dimg=>geo%yrdim,dimv=>geo%yrdimv,gem=>geo%yrgem,vab=>geo%yrvab,&
+    associate(dimg=>geo%yrdim,dimv=>geo%yrdimv,gem=>geo%yrgem,vab=>geo%YRVERT_GEOM%yrvab,&
       mp=>geo%yrmp,gsgeom=>geo%yrgsgeom_nb,csgleg=>geo%yrcsgleg,lcondwt=>phy%lcondwt,&
       lgpcmt=>phy%lgpcmt)
 
@@ -86,7 +87,7 @@ contains
     if (ldcorm) then
       ipsf = addindex(ifld,1)
       ipdryf = addindex(ifld,1)
-    end if
+    endif
 
     if (lcorwat) ipvf = addindex(ifld,1)
 
@@ -100,20 +101,20 @@ contains
     !cdir nodep
     do jp=1,ngptot
       zsend(jp,igm) = gm(jp)
-    end do
+    enddo
     !$omp end parallel do
 
     if (ldcorm) then
       zpsf => zsend(:,ipsf)
     else
       allocate(zpsf(ngptot))
-    end if
+    endif
 
     if (lcorwat) then
       zpvf => zsend(:,ipvf)
     else
       allocate(zpvf(ngptot))
-    end if
+    endif
 
     call sptrans_spsc2(nproma,ngpblks,nspec2,ngptot,nbsetsp,sp%sp,zpsf)
 
@@ -122,14 +123,14 @@ contains
     !cdir nodep
     do jp=1,ngptot
       zpsf(jp) = exp(zpsf(jp))
-    end do
+    enddo
     !$omp end parallel do
 
     allocate(zh(ngptot,nflevg))
 
     allocate(zpq(nproma,nflevg,ngpblks))
     call inv_trans(pspscalar=sp%q,kproma=nproma,pgp=zpq,kvsetsc=nbsetlev)
-    call block2contiguous(nproma,ngpblks,ngptot,nflevg,zpq,zh)
+    call block2contiguous(nproma,ngpblks,ngptot,nflevg,zpq,zh,lomp=.true.)
     deallocate(zpq)
 
     zpvf(:) = 0
@@ -143,9 +144,9 @@ contains
       !cdir nodep
       do jp=1,ngptot
         zsend(jp,ipdryf) = zpsf(jp)-zpvf(jp)
-      end do
+      enddo
       !$omp end parallel do
-    end if
+    endif
 
     if (lcorwat) then
       allocate(zrr(ngptot,nflevg))
@@ -154,16 +155,16 @@ contains
         call condensatesind(ygfl,liquid,ice,rain,snow)
         call condpre(dimg,dimv,gem,ygfl,pgfl,liquid,ice,rain,snow,zrr)
         call blockvsum(dimg,ngptot,nflevg,vab,zpsf,zrr,zpvf)
-      end if
+      endif
 
       if (lgpcmt) then
         call convcondensatesind(ygfl,liquid,ice,rain,snow)
         call condpre(dimg,dimv,gem,ygfl,pgfl,liquid,ice,rain,snow,zrr)
         call blockvsum(dimg,ngptot,nflevg,vab,zpsf,zrr,zpvf)
-      end if
+      endif
 
       deallocate(zrr)
-    end if
+    endif
 
     if (.not.ldcorm) deallocate(zpsf)
     if (.not.lcorwat) deallocate(zpvf)
@@ -180,24 +181,24 @@ contains
         ztotmass = sum(zsendg(:,ipsf)*zweight(:))
         write(nulout,"('conservini: total and dry masses',2(x,f15.7))")&
           ztotmass,vdrymass
-      end if
+      endif
 
       if (lcorwat) then
         vtotwat = sum(zsendg(:,ipvf)*zweight(:))/rg
         write(nulout,"('conservini: total atm. water mass ',f15.7)") vtotwat
-      end if
+      endif
 
       deallocate(zweight,zsendg)
     else
       call diwrgrid_send(gem,1,ifld,zsend,1)
-    end if
+    endif
 
     deallocate(zsend)
     end associate
     end associate
 
     if (lhook) call dr_hook('conservini',1,zhook_handle)
-  end subroutine
+  end subroutine conservini
 
   subroutine conserv(geo,rip,ygfl,phy,parar,sp,surf,ydcfu,pgfl,ldcorm)
     type(geometry),intent(in) :: geo
@@ -222,9 +223,11 @@ contains
     real(kind=jprb),contiguous,pointer :: zpsf(:),zpvf(:),zspvf(:),zpdryf(:),&
       zevasf(:),zprpar(:),zprparl(:),zprparn(:)
 
+#include "xsend.intfb.h"
+
     if (lhook) call dr_hook('conserv',0,zhook_handle)
 
-    associate(dimg=>geo%yrdim,dimv=>geo%yrdimv,gem=>geo%yrgem,vab=>geo%yrvab,&
+    associate(dimg=>geo%yrdim,dimv=>geo%yrdimv,gem=>geo%yrgem,vab=>geo%YRVERT_GEOM%yrvab,&
       mp=>geo%yrmp,gsgeom=>geo%yrgsgeom_nb,csgleg=>geo%yrcsgleg,lcondwt=>phy%lcondwt,&
       lgpcmt=>phy%lgpcmt)
 
@@ -232,7 +235,7 @@ contains
       nspec2=>dimg%nspec2,ngptot=>gem%ngptot,ngptotg=>gem%ngptotg,nbsetsp=>mp%nbsetsp,&
       nbsetlev=>mp%nbsetlev,tstep=>rip%tstep,rw=>csgleg%rw,gm=>gsgeom%gm,&
       sd_vh=>surf%sd_vh,sp_rr=>surf%sp_rr,ysd_vh=>surf%ysd_vh,ysp_rr=>surf%ysp_rr,&
-      ycfupt=>ydcfu%ycfupt,gfubuf=>ydcfu%gfubuf)
+      ycfupt=>ydcfu%ycfupt,cfubuf_b=>ydcfu%cfubuf_b)
 
     irw = 1
     igm = 2
@@ -248,7 +251,7 @@ contains
       iprpar = addindex(ifld,1)
       iprparl = addindex(ifld,1)
       iprparn = addindex(ifld,1)
-    end if
+    endif
 
     allocate(zsend(ngptot,ifld))
 
@@ -257,7 +260,7 @@ contains
     !cdir nodep
     do jp=1,ngptot
       zsend(jp,igm) = gm(jp)
-    end do
+    enddo
     !$omp end parallel do
 
     zpsf => zsend(:,ipsf)
@@ -273,7 +276,7 @@ contains
       zprparn => zsend(:,iprparn)
     else
       allocate(zpvf(ngptot))
-    end if
+    endif
 
     call setprocfield(mp,ngptot,rw,zsend(:,irw))
 
@@ -284,7 +287,7 @@ contains
     !cdir nodep
     do jp=1,ngptot
       zpsf(jp) = exp(zpsf(jp))
-    end do
+    enddo
     !$omp end parallel do
 
     allocate(zh(ngptot,nflevg))
@@ -306,9 +309,9 @@ contains
       !cdir nodep
       do jp=1,ngptot
         zsend(jp,ipdryf) = zpsf(jp)-zpvf(jp)
-      end do
+      enddo
       !$omp end parallel do
-    end if
+    endif
 
     if (lcorwat) then
       allocate(zrr(ngptot,nflevg))
@@ -317,31 +320,34 @@ contains
         call condensatesind(ygfl,liquid,ice,rain,snow)
         call condpre(dimg,dimv,gem,ygfl,pgfl,liquid,ice,rain,snow,zrr)
         call blockvsum(dimg,ngptot,nflevg,vab,zpsf,zrr,zpvf,zspvf)
-      end if
+      endif
 
       if (lgpcmt) then
         call convcondensatesind(ygfl,liquid,ice,rain,snow)
         call condpre(dimg,dimv,gem,ygfl,pgfl,liquid,ice,rain,snow,zrr)
         call blockvsum(dimg,ngptot,nflevg,vab,zpsf,zrr,zpvf,zspvf)
-      end if
+      endif
 
       deallocate(zrr)
 
-      call block2contiguous1(nproma,ngpblks,ngptot,ysd_vh%yeva%mp,sd_vh,zevasf)
+      call block2contiguous1(nproma,ngpblks,ngptot,size(sd_vh,2),ysd_vh%yeva%mp,sd_vh,&
+        zevasf)
 
       if (parar%ngpar == 0) call abor1("Error: no gp parameter")
 
-      call block2contiguous1(nproma,ngpblks,ngptot,parar%mrain,gparbuf,zprparl)
-      call block2contiguous1(nproma,ngpblks,ngptot,parar%msnow,gparbuf,zprparn)
+      call block2contiguous1(nproma,ngpblks,ngptot,size(gparbuf,2),parar%mrain,gparbuf,&
+        zprparl,lomp=.true.)
+      call block2contiguous1(nproma,ngpblks,ngptot,size(gparbuf,2),parar%msnow,gparbuf,&
+        zprparn,lomp=.true.)
 
       !$omp parallel do
       !dir$ ivdep
       !cdir nodep
       do jp=1,ngptot
         zprpar(jp) = zprparl(jp)+zprparn(jp)
-      end do
+      enddo
       !$omp end parallel do
-    end if
+    endif
 
     if (myproc == proc0) then
       allocate(zsendg(ngptotg,ifld),zweight(ngptotg))
@@ -357,8 +363,8 @@ contains
         zdrymass = sum(zsendg(:,ipdryf)*zweight(:))
         zapcorm = (vdrymass-zdrymass)/(1-zadd)
 
-        write(nulout,"('conserv: current and former total dry masses + correction',&
-          &3(x,f15.7))") zdrymass,vdrymass,zapcorm
+        write(nulout,"('current/former dry masses + correction:',3(x,f15.7))")&
+          zdrymass,vdrymass,zapcorm
 
         zsendg(:,ipsf) = zsendg(:,ipsf)+zapcorm
 
@@ -366,26 +372,27 @@ contains
         call disgrid_send(geo,1,zsendg(:,ipsf),ifld,zpsf)
       else
         zapcorm = 0
-      end if
+      endif
 
       if (lcorwat) then
-        zesuf = sum(zsendg(:,ievasf)*zweight(:))*tstep
         zpr = sum(zsendg(:,iprpar)*zweight(:))*tstep
         ztotwat = (sum(zsendg(:,ipvf)*zweight(:))+zapcorm*zadd)/rg
 
         if (zpr > epsilon(1._jprb)) then
+          zesuf = sum(zsendg(:,ievasf)*zweight(:))*tstep
           zratio = (vtotwat-ztotwat+zesuf)/zpr
         else
           zratio = 1
-        end if
+        endif
 
-        write(nulout,"('conserv: correction ratio on water ',f15.12)") zratio
+        write(nulout,"('current/former water masses + correction ratio:',2(x,f15.7),&
+          &x,f15.12)") ztotwat,vtotwat,zratio
 
         vtotwat = ztotwat
 
         ifld = ifld+1
         call mpl_broadcast(zratio,ifld,proc0,cdstring="conserv-wat:")
-      end if
+      endif
 
       deallocate(zsendg)
     else
@@ -394,13 +401,13 @@ contains
       if (ldcorm) then
         ifld = ifld+1
         call disgrid_recv(geo,proc0,1,zpsf,ifld)
-      end if
+      endif
 
       if (lcorwat) then
         ifld = ifld+1
         call mpl_broadcast(zratio,ifld,proc0,cdstring="conserv-wat:")
-      end if
-    end if
+      endif
+    endif
 
     if (ldcorm) then
       !$omp parallel do
@@ -408,26 +415,27 @@ contains
       !cdir nodep
       do jp=1,ngptot
         zpsf(jp) = log(zpsf(jp))
-      end do
+      enddo
       !$omp end parallel do
 
       call gptrans_spsc2(nproma,ngpblks,nspec2,ngptot,nbsetsp,zpsf,sp%sp)
-    end if
+    endif
 
     deallocate(zsend)
 
     if (lcorwat) then
+      ! note: size of last block not taken into account (for easiness)
       !$omp parallel do
       do ibl=1,ngpblks
         gparbuf(:,parar%mrain,ibl) = gparbuf(:,parar%mrain,ibl)*zratio(1)
         gparbuf(:,parar%msnow,ibl) = gparbuf(:,parar%msnow,ibl)*zratio(1)
-      end do
+      enddo
       !$omp end parallel do
 
       if (ydcfu%nfdcfu > 0) then
         zz = tstep*zratio(1)
 
-        !$omp parallel do private(np,k1,k2,jfl,jp)
+        !$omp parallel do private(np,jf,k1,k2,jfl,jp)
         do ibl=1,ngpblks
           np = blocksize(ibl,nproma,ngptot)
 
@@ -440,48 +448,54 @@ contains
                 !dir$ ivdep
                 !cdir nodep
                 do jp=1,np
-                  gfubuf(jp,jfl,ibl) = gfubuf(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypcl%mp,ibl)*zz
-                end do
-              end do
+                  cfubuf_b(jp,jfl,ibl) = cfubuf_b(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypcl%mp,ibl)*zz
+                enddo
+              enddo
             else if (k1 == ycfupt%mfplsl) then
               do jfl=k1,k2
                 !dir$ ivdep
                 !cdir nodep
                 do jp=1,np
-                  gfubuf(jp,jfl,ibl) = gfubuf(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypsl%mp,ibl)*zz
-                end do
-              end do
+                  cfubuf_b(jp,jfl,ibl) = cfubuf_b(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypsl%mp,ibl)*zz
+                enddo
+              enddo
             else if (k1 == ycfupt%mfplcn) then
               do jfl=k1,k2
                 !dir$ ivdep
                 !cdir nodep
                 do jp=1,np
-                  gfubuf(jp,jfl,ibl) = gfubuf(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypcn%mp,ibl)*zz
-                end do
-              end do
+                  cfubuf_b(jp,jfl,ibl) = cfubuf_b(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypcn%mp,ibl)*zz
+                enddo
+              enddo
             else if (k1 == ycfupt%mfplsn) then
               do jfl=k1,k2
                 !dir$ ivdep
                 !cdir nodep
                 do jp=1,np
-                  gfubuf(jp,jfl,ibl) = gfubuf(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypsn%mp,ibl)*zz
-                end do
-              end do
-            end if
+                  cfubuf_b(jp,jfl,ibl) = cfubuf_b(jp,jfl,ibl)+sd_vh(jp,ysd_vh%ypsn%mp,ibl)*zz
+                enddo
+              enddo
+            endif
 
             k1 = k2+1
-          end do
-        end do
+          enddo
+          if (lxios) then
+            call xsend('prlic',  sd_vh(1:np, ysd_vh%ypcl%mp, ibl)*zratio(1))
+            call xsend('prlils', sd_vh(1:np, ysd_vh%ypsl%mp, ibl)*zratio(1))
+            call xsend('prsnc',  sd_vh(1:np, ysd_vh%ypcn%mp, ibl)*zratio(1))
+            call xsend('prsnls', sd_vh(1:np, ysd_vh%ypsn%mp, ibl)*zratio(1))
+          endif 
+        enddo
         !$omp end parallel do
-      end if
+      endif
     else
       deallocate(zpvf)
-    end if
+    endif
     end associate
     end associate
 
     if (lhook) call dr_hook('conserv',1,zhook_handle)
-  end subroutine
+  end subroutine conserv
 
   subroutine setprocfield(mp,ngptot,xgeo,z)
     type(tmp),intent(in) :: mp
@@ -495,13 +509,14 @@ contains
       nfrstloff=>mp%nfrstloff,mylats=>mp%mylats)
 
     k1 = 1
+
     do jgl=1,nlstlat(my_region_ns)-nfrstloff
       k2 = k1+nonl(nptrfloff+jgl,my_region_ew)-1
       z(k1:k2) = xgeo(mylats(jgl))
       k1 = k2+1
-    end do
+    enddo
     end associate
-  end subroutine
+  end subroutine setprocfield
 
   subroutine sptrans_spsc2(nproma,ngpblks,nspec2,ngptot,nbsetsp,zsps,zpsf)
     integer(kind=jpim),intent(in) :: nproma,ngpblks,nspec2,ngptot,nbsetsp
@@ -514,34 +529,29 @@ contains
     ivsetsc(1) = nbsetsp
     call inv_trans(pspsc2=zsps,kproma=nproma,pgp2=pgp2,kvsetsc2=ivsetsc)
 
-    call block2contiguous1(nproma,ngpblks,ngptot,1,pgp2,zpsf)
-  end subroutine
+    call block2contiguous1(nproma,ngpblks,ngptot,1,1,pgp2,zpsf,lomp=.true.)
+  end subroutine sptrans_spsc2
 
-  subroutine sptrans_spvordiv(dimg,dimv,sp,nbsetlev,zu,zv)
-    type(tdim),intent(in) :: dimg
-    type(tdimv),intent(in) :: dimv
+  subroutine sptrans_spvordiv(nproma,nflevg,ngpblks,sp,nbsetlev,zu,zv)
     type(spectral_field),intent(in) :: sp
-    integer(kind=jpim),intent(in) :: nbsetlev(:)
-    real(kind=jprb),intent(out) :: zu(dimg%nproma,dimv%nflevg,dimg%ngpblks)
-    real(kind=jprb),intent(out) :: zv(dimg%nproma,dimv%nflevg,dimg%ngpblks)
+    integer(kind=jpim),intent(in) :: nproma,nflevg,ngpblks,nbsetlev(:)
+    real(kind=jprb),intent(out) :: zu(nproma,nflevg,ngpblks)
+    real(kind=jprb),intent(out) :: zv(nproma,nflevg,ngpblks)
 
-    integer(kind=jpim) :: ibl
-    real(kind=jprb),allocatable :: zuv(:,:,:)
+    integer(kind=jpim) :: ibl,jl
+    real(kind=jprb) :: zuv(nproma,2*nflevg,ngpblks)
 
-    allocate(zuv(dimg%nproma,2*dimv%nflevg,dimg%ngpblks))
+    call inv_trans(pspvor=sp%vor,pspdiv=sp%div,kproma=nproma,pgp=zuv,kvsetuv=nbsetlev)
 
-    call inv_trans(pspvor=sp%vor,pspdiv=sp%div,kproma=dimg%nproma,pgp=zuv,&
-      kvsetuv=nbsetlev)
-
-    !$omp parallel do
-    do ibl=1,dimg%ngpblks
-      zu(:,:,ibl) = zuv(:,1:dimv%nflevg,ibl)
-      zv(:,:,ibl) = zuv(:,dimv%nflevg+1:2*dimv%nflevg,ibl)
-    end do
+    !$omp parallel do private(jl)
+    do ibl=1,ngpblks
+      do jl=1,nflevg
+        zu(:,jl,ibl) = zuv(:,jl,ibl)
+        zv(:,jl,ibl) = zuv(:,nflevg+jl,ibl)
+      enddo
+    enddo
     !$omp end parallel do
-
-    deallocate(zuv)
-  end subroutine
+  end subroutine sptrans_spvordiv
 
   subroutine gptrans_spsc2(nproma,ngpblks,nspec2,ngptot,nbsetsp,zpsf,zsps)
     integer(kind=jpim),intent(in) :: nproma,ngpblks,nspec2,ngptot,nbsetsp
@@ -551,11 +561,11 @@ contains
     integer(kind=jpim) :: ibl,joff,np,ivsetsc(1)
     real(kind=jprb) :: pgp2(nproma,1,ngpblks)
 
-    call contiguous2block1(nproma,ngpblks,ngptot,1,zpsf,pgp2)
+    call contiguous2block1(nproma,ngpblks,ngptot,1,1,zpsf,pgp2)
 
     ivsetsc(1) = nbsetsp
     call dir_trans(pspsc2=zsps,kproma=nproma,pgp2=pgp2,kvsetsc2=ivsetsc)
-  end subroutine
+  end subroutine gptrans_spsc2
 
   subroutine energy(lcondwt,lgpcmt,dimg,dimv,gem,vab,sp,nbsetlev,zh,zrr,zrrcv,zpsf,&
     zener,zsener)
@@ -566,7 +576,8 @@ contains
     type(tvab),intent(in) :: vab
     type(spectral_field),intent(in) :: sp
     integer(kind=jpim),intent(in) :: nbsetlev(:)
-    real(kind=jprb),intent(in) :: zh(:,:),zrr(:,:),zrrcv(:,:),zpsf(:)
+    real(kind=jprb),intent(in) :: zh(gem%ngptot,dimv%nflevg),zrr(gem%ngptot,dimv%nflevg)
+    real(kind=jprb),intent(in) :: zrrcv(gem%ngptot,dimv%nflevg),zpsf(gem%ngptot)
     real(kind=jprb),intent(out) :: zener(:)
     real(kind=jprb),optional,intent(out) :: zsener(:)
 
@@ -579,22 +590,23 @@ contains
     allocate(zt(nproma,nflevg,ngpblks))
     allocate(zu(nproma,nflevg,ngpblks),zv(nproma,nflevg,ngpblks))
 
-    call sptrans_spvordiv(dimg,dimv,sp,nbsetlev,zu,zv)
+    call sptrans_spvordiv(nproma,nflevg,ngpblks,sp,nbsetlev,zu,zv)
     call inv_trans(pspscalar=sp%t,kproma=nproma,pgp=zt,kvsetsc=nbsetlev)
 
     allocate(ze(ngptot,nflevg))
 
-    !$! optimisation: minimisation of loops
-    !$! ze is Cp in this loop
+    ! optim: minimisation of loops, whole array syntax
+    ! note: mind the brackets in RHS for precise computations
+    ! ze is Cp in this loop
     if (lcondwt.and.lgpcmt) then
-      ze(:,:) = rcpd+(rcpv-rcpd)*zh(:,:)+(rcw-rcpd)*zrr(:,:)+(rcs-rcpd)*zrrcv(:,:)
+      ze(:,:) = rcpd+((rcpv-rcpd)*zh(:,:)+(rcw-rcpd)*zrr(:,:)+(rcs-rcpd)*zrrcv(:,:))
     else if (lcondwt) then
-      ze(:,:) = rcpd+(rcpv-rcpd)*zh(:,:)+(rcw-rcpd)*zrr(:,:)
+      ze(:,:) = rcpd+((rcpv-rcpd)*zh(:,:)+(rcw-rcpd)*zrr(:,:))
     else if (lgpcmt) then
-      ze(:,:) = rcpd+(rcpv-rcpd)*zh(:,:)+(rcs-rcpd)*zrrcv(:,:)
+      ze(:,:) = rcpd+((rcpv-rcpd)*zh(:,:)+(rcs-rcpd)*zrrcv(:,:))
     else
       ze(:,:) = rcpd+(rcpv-rcpd)*zh(:,:)
-    end if
+    endif
 
     joff = 0
 
@@ -605,7 +617,7 @@ contains
         zv(1:np,:,ibl)**2)/2
 
       joff = joff+np
-    end do
+    enddo
 
     zener(:) = 0
     if (present(zsener)) zsener(:) = 0
@@ -613,7 +625,7 @@ contains
 
     deallocate(ze,zv,zu,zt)
     end associate
-  end subroutine
+  end subroutine energy
 
   subroutine gpweights(dimg,gem,zrw,zgm,zweight)
     type(tdim),intent(in) :: dimg
@@ -626,13 +638,14 @@ contains
     associate(ndglg=>dimg%ndglg,nloeng=>gem%nloeng)
 
     k1 = 1
+
     do jgl=1,ndglg
       k2 = k1+nloeng(jgl)-1
       zweight(k1:k2) = zrw(k1:k2)/(zgm(k1:k2)**2*nloeng(jgl))
       k1 = k2+1
-    end do
+    enddo
     end associate
-  end subroutine
+  end subroutine gpweights
 
   subroutine blockvsum(dimg,ngptot,nflevg,vab,zpsf,zmult,z,zs)
     type(tdim),intent(in) :: dimg
@@ -643,46 +656,37 @@ contains
     real(kind=jprb),optional,intent(out) :: zs(ngptot)
 
     integer(kind=jpim) :: jl,jp,ibl,k1,k2
-    real(kind=jprb) :: zda,zdb
+    real(kind=jprb) :: zdela(nflevg)
 
-    associate(nproma=>dimg%nproma,ngpblks=>dimg%ngpblks,vah=>vab%vah,vbh=>vab%vbh)
+    associate(nproma=>dimg%nproma,ngpblks=>dimg%ngpblks,vah=>vab%vah,vdelb=>vab%vdelb)
 
-    if (present(zs)) then
-      !$omp parallel do private(k1,k2,jp,jl,zda,zdb)
-      do ibl=1,ngpblks
-        k1 = 1+(ibl-1)*nproma
-        k2 = k1+blocksize(ibl,nproma,ngptot)-1
+    ! note: vdela only set/defined in VFE
+    zdela(:) = vah(1:nflevg)-vah(0:nflevg-1)
 
+    !$omp parallel do private(k1,k2,jp,jl)
+    do ibl=1,ngpblks
+      k1 = 1+(ibl-1)*nproma
+      k2 = k1+blocksize(ibl,nproma,ngptot)-1
+
+      ! optim: test is purposedly hoisted from loop on levels
+      if (present(zs)) then
         do jl=1,nflevg
-          zda = vah(jl)-vah(jl-1)
-          zdb = vbh(jl)-vbh(jl-1)
-
           do jp=k1,k2
-            z(jp) = z(jp)+zmult(jp,jl)*(zda+zdb*zpsf(jp))
-            zs(jp) = zs(jp)+zmult(jp,jl)*zdb
-          end do
-        end do
-      end do
-      !$omp end parallel do
-    else
-      !$omp parallel do private(k1,k2,jp,jl,zda,zdb)
-      do ibl=1,ngpblks
-        k1 = 1+(ibl-1)*nproma
-        k2 = k1+blocksize(ibl,nproma,ngptot)-1
-
+            z(jp) = z(jp)+zmult(jp,jl)*(zdela(jl)+vdelb(jl)*zpsf(jp))
+            zs(jp) = zs(jp)+zmult(jp,jl)*vdelb(jl)
+          enddo
+        enddo
+      else
         do jl=1,nflevg
-          zda = vah(jl)-vah(jl-1)
-          zdb = vbh(jl)-vbh(jl-1)
-
           do jp=k1,k2
-            z(jp) = z(jp)+zmult(jp,jl)*(zda+zdb*zpsf(jp))
-          end do
-        end do
-      end do
-      !$omp end parallel do
-    end if
+            z(jp) = z(jp)+zmult(jp,jl)*(zdela(jl)+vdelb(jl)*zpsf(jp))
+          enddo
+        enddo
+      endif
+    enddo
+    !$omp end parallel do
     end associate
-  end subroutine
+  end subroutine blockvsum
 
   subroutine condensatesind(ygfl,liquid,ice,rain,snow)
     type(type_gfld),intent(in) :: ygfl
@@ -692,7 +696,7 @@ contains
     ice = ygfl%yi%mp
     rain = ygfl%yr%mp
     snow = ygfl%ys%mp
-  end subroutine
+  end subroutine condensatesind
 
   subroutine convcondensatesind(ygfl,liquid,ice,rain,snow)
     type(type_gfld),intent(in) :: ygfl
@@ -702,7 +706,7 @@ contains
     ice = ygfl%yiconv%mp
     rain = ygfl%yrconv%mp
     snow = ygfl%ysconv%mp
-  end subroutine
+  end subroutine convcondensatesind
 
   subroutine condpre(dimg,dimv,gem,ygfl,pgfl,liquid,ice,rain,snow,z)
     type(tdim),intent(in) :: dimg
@@ -718,18 +722,17 @@ contains
     associate(nproma=>dimg%nproma,nflevg=>dimv%nflevg,ngpblks=>dimg%ngpblks,&
       ngptot=>gem%ngptot)
 
-    joff = 0
-
+    !$omp parallel do private(joff,np,jl)
     do ibl=1,ngpblks
+      joff = (ibl-1)*nproma
       np = blocksize(ibl,nproma,ngptot)
 
       do jl=1,nflevg
         z(joff+1:joff+np,jl) = pgfl(1:np,jl,liquid,ibl)+pgfl(1:np,jl,ice,ibl)+&
           pgfl(1:np,jl,snow,ibl)+pgfl(1:np,jl,rain,ibl)
-      end do
-
-      joff = joff+np
-    end do
+      enddo
+    enddo
+    !$omp end parallel do
     end associate
-  end subroutine
-end module
+  end subroutine condpre
+end module conserve

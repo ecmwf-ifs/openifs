@@ -7,14 +7,14 @@
 ! nor does it submit to any jurisdiction
 
  SUBROUTINE CHEM_BASCOETM5 &
- &    (YDDIMV, YDMODEL,KSTEP, KIDIA  , KFDIA , KLON, KLEV , KAERO, &
+ &    (YDVAB,YDDIMV, YDMODEL,KSTEP, KIDIA  , KFDIA , KLON, KLEV , KAERO, &
  &     PTSTEP, PDELP, PRS1, PRSF1, PGEOH, PQP, PTP, PCLOUDPH, PRAINPH, PCHEMPH, PCHEMPHR, &
  &     PLP,PRP, PSP, PIP, PAP, PPRCOV,  &
  &     PFLXR, PFLXS, PFLXRC, PFLXSC, &
  &     KLEVTROP, PALB, PWND, PLSM, PCSZA, PGELAT, &
  &     PGELAM, PGEMU,   PCEN , PTENC1,PBUDR, PBUDJ, PBUDX,  POUT, &
  &     PAEROP, PWETDIAM, PWETVOL,PND,PAERAOT, PAERAAOT, PAERASY,PSOGTOSOA, &
- &     PCHEM2GHG)
+ &     PCHEM2GHG,KTROPOP,KRANGE_TROPOP)
 
 
 !**   DESCRIPTION
@@ -69,19 +69,23 @@
 ! PBUDR (KLON,KLEV,NCHEM)       : TENDENCIES DUE TO GAS-PHASE REACTIONS WITH OH (kg/kg/s)
 ! PBUDJ (KLON,KLEV,NPHOTO)      : TENDENCIES (loss) DUE TO PHOTOLYSIS (kg/kg/s)
 ! PBUDX(KLON,KLEV,NBUD_EXTRA)   : Extra chemical TENDENCIES (kg/kg/s)
-! POUT (KLON,0:KLEV,5)          : additional output, e.g. UBC contribution , Photolysis rates O3 , NO2, tau for output
-!                                 Extra zeroth level for CH4 boundary conditions
+! POUT (KLON,0:MAX(KLEV,NBC),5) : additional output, e.g. UBC contribution , Photolysis rates O3 , NO2, tau for output
+!                                 Extra zeroth level for CH4 boundary conditions, and at least NBC "levels" due to
+!                                 pseudo-level hackery for (:,1:NBC,1)
 ! PSOGTOSOA(KLON,KLEV,2)        : SOG to SOA conversion tendency
 ! PCHEM2GHG(KLON,KLEV,NCHEM2GHG): Information from chemistry to GHG.
 !                                   1. atmospheric CH4 loss rate              [s-1]
 !                                   2. tropospheric CO2 production tendency due to CO oxidation [kg CO2/kg/s]
+! KTROPOP (KLON)               : PRESSURE INDEX OF TROPOPAUSE
+! KRANGE_TROPOP                : RANGE FOR TROPOPAUSE
+
 
 !
 ! LOCAL:
 ! -------
 !
 ! ZCVM0(KLON,NCHEM)       : initial volume ratios OF TRACERS           (molec/cm3)
-! ZCVM (KLON,NCHEM+3)     : final   volume ratios OF TRACERS           (molec/cm3)
+! ZCVM (KLON,NCHEM)       : final   volume ratios OF TRACERS           (molec/cm3)
 ! ZCC (KPROMA,KFLEV)      : OVERHEAD CLOUD COVER
 ! ZTAUC (KPROMA,KFLEV)    : CLOUD OPTICAL THICKNESS
 ! ZTCTAUC (KPROMA)        : Total optical depth
@@ -110,10 +114,11 @@
 !-----------------------------------------------------------------------
 
 
-USE TYPE_MODEL, ONLY : MODEL
-USE YOMDIMV,    ONLY : TDIMV
-USE PARKIND1,   ONLY : JPIM, JPRB, JPRD
-USE YOMHOOK,    ONLY : LHOOK, DR_HOOK, JPHOOK
+USE TYPE_MODEL , ONLY : MODEL
+USE YOMVERT  , ONLY : TVAB
+USE YOMDIMV  , ONLY : TDIMV
+USE PARKIND1  ,ONLY : JPIM, JPRB, JPRD
+USE YOMHOOK   ,ONLY : LHOOK, DR_HOOK, JPHOOK
 ! NCHEM : number of chemical species
 ! YCHEM : Data structure with Chemistry meta data
 USE YOMCST    , ONLY : YRCST
@@ -122,9 +127,10 @@ USE YOMRIP0   , ONLY : NINDAT
 USE YOMLUN    , ONLY : NULERR, NULOUT
 
 USE BASCOETM5_TRACERS, ONLY : IO3, IO3S, ICO, IH2O, ICO2, INO2, ICH4, ISTRATAER, &
+  &  IH2O2, IHCOOH, IMCOOH, &
   &  INH3, INH4, INO3_A, ISO4, IMSA, IHO2, IOH, &
   &  IN2O5, IHCL, IHOCL, ICLONO2, IHOBR, IHBR, IBRONO2, IHNO3, &
-  &  IAIR, IACID, NBC, BASCOE_BC, &
+  &  NBC, BASCOE_BC, &
   &  ISOG1, ISOG2A, ISOG2B, &
   &  IN, INO , ISO2, IVSO2
 
@@ -145,13 +151,15 @@ USE CIFS_KPP_INTPARAM    , ONLY : HMIN,HSTART,RTOLS_G,IAUTONOM,IROSMETH, VMR_BAD
 ! TM5 chemistry ...
 USE TM5_KPP_PARAMETERS, ONLY : NREACT_TM5=>NREACT, NVAR_TM5=>NVAR
 USE TM5_KPP_GLOBAL    , ONLY : RTOL_TM5=>RTOL,ATOL_TM5=>ATOL, ROUNDOFF_TM5=> ROUNDOFF_STORE
-USE TM5_CHEM_MODULE   , ONLY : NREAC,NBUD_EXTRA, KHO2L, KHO2_AER, KCOOH, NCHEM2GHG
+USE TM5_CHEM_MODULE   , ONLY : NREAC,NREAC_HET,NBUD_EXTRA, KCOOH, NCHEM2GHG, &
+  & NSOA_BUDG
 
 USE TM5_PHOTOLYSIS    , ONLY : JO3D,JNO2,JH2O2,JHNO3,JHNO4,JN2O5,JACH2O,JBCH2O,JANO3, &
     &  JBNO3,JO2,JMEPE, NPHOTO,NBANDS_TROP,NGRID
 
 ! Glomap specifics
 USE UKCA_MODE_SETUP, ONLY: NMODES
+
 
 !-----------------------------------------------------------------------
 
@@ -160,8 +168,9 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 
+TYPE(TVAB)     ,INTENT(IN)    :: YDVAB
 TYPE(TDIMV)    ,INTENT(IN)    :: YDDIMV
-TYPE(MODEL)    ,INTENT(INOUT) :: YDMODEL
+TYPE(MODEL)    ,INTENT(IN)    :: YDMODEL
 INTEGER(KIND=JPIM),INTENT(IN) :: KSTEP, KIDIA , KFDIA , KLON , KLEV, KAERO
 REAL(KIND=JPRB),INTENT(IN)    :: PTSTEP
 REAL(KIND=JPRB),INTENT(IN)    :: PDELP(KLON,KLEV)
@@ -194,10 +203,10 @@ REAL(KIND=JPRB),INTENT(IN)    :: PLSM(KLON)
 REAL(KIND=JPRB),INTENT(IN)    :: PGELAT(KLON)
 REAL(KIND=JPRB),INTENT(IN)    :: PGELAM(KLON)
 REAL(KIND=JPRB),INTENT(IN)    :: PGEMU(KLON)
-REAL(KIND=JPRB),INTENT(OUT)   :: PBUDJ(KLON,KLEV,NPHOTO)
+REAL(KIND=JPRB),INTENT(OUT)   :: PBUDJ(KLON,KLEV,NPHOTO+NSOA_BUDG)
 REAL(KIND=JPRB),INTENT(OUT)   :: PBUDR(KLON,KLEV,YDMODEL%YRML_GCONF%YGFL%NCHEM)
 REAL(KIND=JPRB),INTENT(OUT)   :: PBUDX(KLON,KLEV,NBUD_EXTRA)
-REAL(KIND=JPRB),INTENT(OUT)   :: POUT(KLON,0:KLEV,5)
+REAL(KIND=JPRB),INTENT(OUT)   :: POUT(KLON,0:MAX(KLEV,NBC),5)
 REAL(KIND=JPRB),INTENT(IN)    :: PAEROP(KLON,KLEV,KAERO)
 REAL(KIND=JPRB),INTENT(IN)    :: PWETDIAM(KLON,KLEV,NMODES)
 REAL(KIND=JPRB),INTENT(IN)    :: PWETVOL(KLON,KLEV,NMODES)
@@ -207,6 +216,9 @@ REAL(KIND=JPRB),INTENT(IN)    :: PAERAAOT(KLON,KLEV,6)
 REAL(KIND=JPRB),INTENT(IN)    :: PAERASY(KLON,KLEV,6)
 REAL(KIND=JPRB),INTENT(OUT)   :: PSOGTOSOA(KLON,KLEV,2)
 REAL(KIND=JPRB),INTENT(OUT)   :: PCHEM2GHG(KLON,KLEV,NCHEM2GHG)
+INTEGER(KIND=JPIM),INTENT(INOUT):: KTROPOP(KLON)
+INTEGER(KIND=JPIM),INTENT(INOUT):: KRANGE_TROPOP
+
 
 !*       0.5   LOCAL VARIABLES
 !              ---------------
@@ -227,7 +239,7 @@ INTEGER(KIND=JPIM) :: ISSO4, ISNH4, ISNO3
 INTEGER(KIND=JPIM) :: ISSOA1, ISSOA2
 
 ! * chemical data
-REAL(KIND=JPRB) , DIMENSION(KLON,YDMODEL%YRML_GCONF%YGFL%NCHEM+3)   :: ZCVM
+REAL(KIND=JPRB) , DIMENSION(KLON,YDMODEL%YRML_GCONF%YGFL%NCHEM)     :: ZCVM
 REAL(KIND=JPRB) , DIMENSION(KLON,YDMODEL%YRML_GCONF%YGFL%NCHEM)     :: ZCVM0
 REAL(KIND=JPRB) , DIMENSION(KLON,KLEV)                              :: ZDENS
 REAL(KIND=JPRB) , DIMENSION(KLON)                :: ZAIRDM
@@ -252,7 +264,7 @@ REAL(KIND=JPRB) , DIMENSION(KLON,KLEV)   ::   ZSAD_AER, ZSAD_CLD, ZSAD_ICE
 !   ...correction factor for photo rates in function of sun-earth distance
 REAL(KIND=JPRB)                          :: ZDISTFAC
 !   ... stratosphere: absorbing species, lowest level to compute, solar flux
-REAL(KIND=JPRB), DIMENSION(KLEV,NABSPEC) :: ZDENSA
+REAL(KIND=JPRB), DIMENSION(KLON,KLEV,NABSPEC) :: ZDENSA
 INTEGER(KIND=JPIM)                       :: JBOTJ
 REAL(KIND=JPRB), DIMENSION(MXWVN)        :: ZFBEAMR
 INTEGER(KIND=JPIM)                       :: IDXDATE(1)
@@ -266,13 +278,15 @@ INTEGER(KIND=JPIM), DIMENSION(INJ_STRAT_TROP) :: IBASCOE_DIS, ITM5_DIS    ! corr
 REAL(KIND=JPRB) , DIMENSION(NREAC)            :: ZRR
 REAL(KIND=JPRB) , DIMENSION(KLON,KLEV,NPHOTO) :: ZRJ
 REAL(KIND=JPRB) , DIMENSION(NPHOTO)           :: ZRJ_IN
+REAL(KIND=JPRB) , DIMENSION(NREAC_HET)        :: ZRR_HET
 
 !* Saturation pressure for water vapour
 REAL(KIND=JPRB) , DIMENSION(KLON,KLEV) :: ZQSAT, ZRHCL
 
 ! * budget accumulators
-REAL(KIND=JPRB) , DIMENSION(KLON,NPHOTO) :: ZCR2
-REAL(KIND=JPRB) , DIMENSION(KLON,NREAC)  :: ZCR3
+REAL(KIND=JPRB) , DIMENSION(KLON,NPHOTO)   :: ZCR2
+REAL(KIND=JPRB) , DIMENSION(KLON,NREAC)    :: ZCR3
+REAL(KIND=JPRB) , DIMENSION(KLON,NREAC_HET):: ZCR4
 
 ! * EQSAM input / output parameters
 REAL(KIND=JPRB)                          :: ZRH,ZCCS
@@ -281,13 +295,13 @@ REAL(KIND=JPRB) , DIMENSION(4)           :: ZYEQ
 
 
 REAL(KIND=JPRB)                          :: ZTAU_NUDGE
-REAL(KIND=JPRB)                          :: ZRGI, ZDELP , ZCONC_HO2
+REAL(KIND=JPRB)                          :: ZRGI, ZDELP
 INTEGER(KIND=JPIM)                       :: IERR, IFLAG
 
 ! BASCOE Conversions  : 1.255e+21 *.767e-17   from kg/m2 --> mol/cm2 --> DU
 !REAL(KIND=JPRB), PARAMETER   :: ZTODU = 47296. ! O3 from kg/m2 --> DU
 REAL(KIND=JPRB)                           :: ZCST  ! molec/cm2 -> DU
-REAL(KIND=JPRB)                           :: ZVMRO3,ZSZA, ZHGT, ZH2O_ECMWF
+REAL(KIND=JPRB)                           :: ZVMRO3,ZSZA, ZHGT
 REAL(KIND=JPRB), DIMENSION(KLON,KLEV,NDISS):: ZAJVAL
 REAL(KIND=JPRB), DIMENSION(NHET)          :: ZRHET
 REAL(KIND=JPRB)                           :: ZALB,ZTROPO_FAC
@@ -311,11 +325,12 @@ INTEGER(KIND=JPIM), DIMENSION(KLON)        :: JBOT_PSC,JTOP_PSC
 REAL(KIND=JPRB),    DIMENSION(KLON,KLEV,NBINS)   :: ZSA_SIZEDIST
 REAL(KIND=JPRB),    DIMENSION(KLON,KLEV,NAER)    :: ZAER
 REAL(KIND=JPRB),    DIMENSION(KLON,KLEV)  :: ZAER_INFO
-INTEGER(KIND=JPIM), DIMENSION(KLON)       :: JTROPOP
+INTEGER(KIND=JPIM), DIMENSION(KLON)       :: JTROPOP_B
 INTEGER(KIND=JPIM), DIMENSION(9)          :: JHET_TRACER
 INTEGER(KIND=JPIM), DIMENSION(2)          :: JPSC_TRACER
 INTEGER(KIND=JPIM), DIMENSION(3)          :: JAER_TRACER
 INTEGER(KIND=JPIM), DIMENSION(2)          :: JRATE_TRACER
+INTEGER(KIND=JPIM), DIMENSION(11)         :: JWETCHEM_TRACER
 
 ! Indices to slice GLOMAP arrays with. These must be forced to
 ! 1 if GLOMAP is not in use because the arrays are then not
@@ -345,7 +360,6 @@ INTEGER(KIND=JPIM), PARAMETER             :: ITAU_MACC=0
 ! Range for overwriting H2O in tropopause region.
 !   - Should be approx. 4 model levels for 60-level IFS version
 !   - Should be approx. 8 model levels for 137-level IFS version
-INTEGER(KIND=JPIM)                        :: IRANGE_TROPOP
 
 !Help variable
 REAL(KIND=JPRB)                           :: ZFAC
@@ -371,9 +385,11 @@ REAL(KIND=JPRB)                           :: ZVSO2, ZRAT_VSO2,ZDELTA_SO2
 #include "bascoe_hetconst.intfb.h"
 #include "bascoe_j_interp.intfb.h"
 #include "bascoe_j_calc.intfb.h"
+#include "bascoe_jvint.intfb.h"
 #include "bascoe_psc_param.intfb.h"
 #include "bascoe_psc_possible.intfb.h"
 #include "bascoe_tropopause.intfb.h"
+#include "bascoe_tropoloss.intfb.h"
 !#include "bascoetm5_noymass.intfb.h"
 ! KPP code - STRAT
 #include "bascoe_kpp_rates.intfb.h"
@@ -392,6 +408,7 @@ REAL(KIND=JPRB)                           :: ZVSO2, ZRAT_VSO2,ZDELTA_SO2
 #include "tm5_calrates.intfb.h"
 #include "tm5_eqsam.intfb.h"
 #include "tm5_glomap_aerosol.intfb.h"
+#include "tm5_hetchem.intfb.h"
 #include "tm5_macc_aerosol.intfb.h"
 #include "tm5_ibud.intfb.h"
 #include "tm5_o3s.intfb.h"
@@ -400,10 +417,11 @@ REAL(KIND=JPRB)                           :: ZVSO2, ZRAT_VSO2,ZDELTA_SO2
 #include "tm5_photo_flux.intfb.h"
 ! #include "tm5_sundis.intfb.h"
 #include "sundistcorr.intfb.h"
-#include "tm5_wetchem_point.intfb.h"
+#include "tm5_wetchem.intfb.h"
 #include "tm5_stratoloss.intfb.h"
 #include "cod_op_tm5.intfb.h"
 #include "updcal.intfb.h"
+#include "troplev.intfb.h"
 
 IF (LHOOK) CALL DR_HOOK('CHEM_BASCOETM5',0,ZHOOK_HANDLE )
 ASSOCIATE(YDCOMPO=>YDMODEL%YRML_CHEM%YRCOMPO,YDERDI=>YDMODEL%YRML_PHY_RAD%YRERDI, &
@@ -421,8 +439,10 @@ ASSOCIATE(NACTAERO=>YGFL%NACTAERO, NCHEM=>YGFL%NCHEM, NCHEM_DV=>YGFL%NCHEM_DV, &
  & LAERNITRATE => YDCOMPO%LAERNITRATE, &
  & LCHEM_EQSAM4CLIMPH => YDCOMPO%LCHEM_EQSAM4CLIMPH, &
  & LCHEM_ANACH4=>YDCHEM%LCHEM_ANACH4, &
+ & KCHEM_BASCOE_J=>YDCHEM%KCHEM_BASCOE_J,&
  & LCHEM_WEAK_CH4_RELAXATION=>YDCHEM%LCHEM_WEAK_CH4_RELAXATION, &
  & LCHEM_TROPO=>YDCOMPO%LCHEM_TROPO, &
+ & LFORCEH2OTOQ=>YDCOMPO%LFORCEH2OTOQ, &
 ! & LGHG_CHEMTEND_CH4=>YDCOMPO%LGHG_CHEMTEND_CH4, &
  & LCHEM_JOUT=>YDCHEM%LCHEM_JOUT, LCHEM_AEROI=>YDCHEM%LCHEM_AEROI, &
  & LCHEM_DIAC=>YDCHEM%LCHEM_DIAC, KCHEM_YEARPI=>YDCHEM%KCHEM_YEARPI, &
@@ -476,9 +496,9 @@ ZCNTRL(3) = HSTART
 !ZSTATE(Nhexit) = 0._JPRB
 
 ! Set range for tropopause 4 for 60 and 91 level version, 8 for 137 level version
-IRANGE_TROPOP=4
+KRANGE_TROPOP=4
 IF (KLEV > 130) THEN
-  IRANGE_TROPOP=8
+  KRANGE_TROPOP=8
 ENDIF
 
 
@@ -512,6 +532,17 @@ JAER_TRACER(3)=INO3_A
 JRATE_TRACER(1)=IO3
 JRATE_TRACER(2)=IHO2
 
+JWETCHEM_TRACER(1)=IO3
+JWETCHEM_TRACER(2)=IH2O2
+JWETCHEM_TRACER(3)=IHNO3
+JWETCHEM_TRACER(4)=ISO2
+JWETCHEM_TRACER(5)=IMSA
+JWETCHEM_TRACER(6)=ISO4
+JWETCHEM_TRACER(7)=INH3
+JWETCHEM_TRACER(8)=INH4
+JWETCHEM_TRACER(9)=INO3_A
+JWETCHEM_TRACER(10)=IHCOOH
+JWETCHEM_TRACER(11)=IMCOOH
 
 IF (LAERSOA .AND. LAERSOA_COUPLED) THEN
 
@@ -551,7 +582,7 @@ IJULMAX=NINT(RJUDAT(IYEAR,12,31) - ZJUL1) + 1
 
 ! RHGMT: GMT time of model - between 0 and 86400.
 ! ZUT: Time of day in hours.
-ZUT = RHGMT /3600.
+ZUT = RHGMT /3600._JPRB
 
 ! Compute correction factor for photo rates
 CALL SUNDISTCORR(IMONTH,IDAY,ZDISTFAC)
@@ -587,29 +618,28 @@ ENDDO
 IBASCOE_DIS = (/J_O3_O1D,J_NO2,J_H2O2_OH,J_HNO3,J_HO2NO2_HO2,J_N2O5,J_CH2O_CO,J_CH2O_HCO,J_NO3_O,J_NO3_O2,J_O2_O, J_CH3OOH/)
 ITM5_DIS    = (/JO3D ,JNO2 ,JH2O2 ,JHNO3 ,JHNO4 ,JN2O5 ,JACH2O ,JBCH2O ,JANO3 ,JBNO3 ,JO2 , JMEPE   /)
 
-
-IF (.NOT. YDCHEM%LCHEM_BASCOE_JON) THEN
-  ! BASCOE variant to compute overhead column [DU]
-  !-----------------------------------------------------------------------
-  ! Calculate overhead ozone columns *at* levels:  Zcst * SUM( vmr * delta_p )
-  ! where delta_p is between levels and vmr are at mid-levels
-  !-----------------------------------------------------------------------
-  ZCST  = (1.0E-4/RG)*( RNAVO / (1.0E-3* RMD) ) * 1.0E3 / 2.687E19  ! molec/cm2 -> DU
-  DO JL=KIDIA,KFDIA
-    ! convert to mixing ratio
-    ZVMRO3=MAX(PCEN(JL,1,IO3) / YCHEM(IO3)%RMOLMASS *RMD ,0._JPRB)
-    ! convert to DU
-    ZCOLO3_DU(JL,1)  = ZCST * ZVMRO3 * ( PRSF1(JL,1) - 0._JPRB )
-  ENDDO
-
-  DO JLEV=2,KLEV
+IF ( KCHEM_BASCOE_J==1_JPIM ) THEN
+    ! BASCOE variant to compute overhead column [DU], required for LUT approach
+    !-----------------------------------------------------------------------
+    ! Calculate overhead ozone columns *at* levels:  Zcst * SUM( vmr * delta_p )
+    ! where delta_p is between levels and vmr are at mid-levels
+    !-----------------------------------------------------------------------
+    ZCST  = (1.0E-4_JPRB/RG)*( RNAVO / (1.0E-3_JPRB* RMD) ) * 1.0E3_JPRB / 2.687E19_JPRB  ! molec/cm2 -> DU
     DO JL=KIDIA,KFDIA
       ! convert to mixing ratio
-      ZVMRO3=MAX(0.5_JPRB*(PCEN(JL,JLEV,IO3)+PCEN(JL,JLEV-1,IO3)) / YCHEM(IO3)%RMOLMASS *RMD ,0._JPRB)
+      ZVMRO3=MAX(PCEN(JL,1,IO3) / YCHEM(IO3)%RMOLMASS *RMD ,0._JPRB)
       ! convert to DU
-      ZCOLO3_DU(JL,JLEV)=ZCOLO3_DU(JL,JLEV-1)+ZCST * ZVMRO3* ( PRSF1(JL,JLEV) - PRSF1(JL,JLEV-1))
+      ZCOLO3_DU(JL,1)  = ZCST * ZVMRO3 * ( PRSF1(JL,1) - 0._JPRB )
     ENDDO
-  ENDDO
+
+    DO JLEV=2,KLEV
+      DO JL=KIDIA,KFDIA
+        ! convert to mixing ratio
+        ZVMRO3=MAX(0.5_JPRB*(PCEN(JL,JLEV,IO3)+PCEN(JL,JLEV-1,IO3)) / YCHEM(IO3)%RMOLMASS *RMD ,0._JPRB)
+        ! convert to DU
+        ZCOLO3_DU(JL,JLEV)=ZCOLO3_DU(JL,JLEV-1)+ZCST * ZVMRO3* ( PRSF1(JL,JLEV) - PRSF1(JL,JLEV-1))
+      ENDDO
+    ENDDO
 ENDIF
 
 ! BASCOE way to compute model altitude, first surface model level:
@@ -621,21 +651,22 @@ DO JL=KIDIA,KFDIA
   ELSE
     ZSURF_H=0.0_JPRB
   ENDIF
-  ZTHKNESS = PTP(JL,KLEV)*287./9.806*LOG(PRS1(JL,KLEV)/PRSF1(JL,KLEV))
-  ZHGT_BASCOE(JL,KLEV) = ZSURF_H + 1.E-3*ZTHKNESS
+  ZTHKNESS = PTP(JL,KLEV)*287._JPRB/9.806_JPRB*LOG(PRS1(JL,KLEV)/PRSF1(JL,KLEV))
+  ZHGT_BASCOE(JL,KLEV) = ZSURF_H + 1.E-3_JPRB*ZTHKNESS
 ENDDO
 
 DO JLEV=KLEV-1,1,-1
   DO JL=KIDIA,KFDIA
-     ZTHKNESS=0.5*(PTP(JL,JLEV+1)+PTP(JL,JLEV))*287./9.806*&
+     ZTHKNESS=0.5_JPRB*(PTP(JL,JLEV+1)+PTP(JL,JLEV))*287._JPRB/9.806_JPRB*&
      &                 LOG(PRSF1(JL,JLEV+1)/PRSF1(JL,JLEV))
-     ZHGT_BASCOE(JL,JLEV)=ZHGT_BASCOE(JL,JLEV+1)+1E-3*ZTHKNESS
+     ZHGT_BASCOE(JL,JLEV)=ZHGT_BASCOE(JL,JLEV+1)+1E-3_JPRB*ZTHKNESS
   ENDDO
 ENDDO
 
 !--------
 ! Find tropopause level
-CALL BASCOE_TROPOPAUSE(KIDIA,KFDIA,KLON,KLEV,PTP,PRSF1,PGEOH,ZLAT,JTROPOP)
+! CALL TROPLEV(KLON,KIDIA,KFDIA,KLEV,1,PTP,PQP,PRSF1,KTROPOP)
+CALL BASCOE_TROPOPAUSE(KIDIA,KFDIA,KLON,KLEV,PTP,PRSF1,PGEOH,ZLAT,KTROPOP)
 
 
 ! ------ GET SAD climatology -
@@ -648,7 +679,7 @@ ELSE
   ZAER_INFO(KIDIA:KFDIA,1:KLEV)=0._JPRB
 ENDIF
 
-CALL BASCOE_GS_LIQ(KSTEP, IYEAR, IMONTH, KIDIA, KFDIA, KLON, KLEV, JTROPOP, PRSF1, ZLAT, PTP, ZAER, ZSA_SIZEDIST, ZAER_INFO)
+CALL BASCOE_GS_LIQ(KSTEP, IYEAR, IMONTH, KIDIA, KFDIA, KLON, KLEV, KTROPOP, PRSF1, ZLAT, PTP, ZAER, ZSA_SIZEDIST, ZAER_INFO)
 
 IF (KSTEP == 0_JPIM) THEN
   ! Create 'tendency' to arrive at aerosol field
@@ -660,7 +691,7 @@ ENDIF
 ! --------------------
 
 CALL BASCOE_PSC_POSSIBLE(KIDIA, KFDIA, KLON, KLEV,IJUL,PTP,PRSF1,ZLAT,&
-                        & JTROPOP,LL_PSC_POSSIBLE,JTOP_PSC,JBOT_PSC)
+                        & KTROPOP,LL_PSC_POSSIBLE,JTOP_PSC,JBOT_PSC)
 
 ! ---------------------
 ! initialize air densities (molec/cm3)
@@ -677,7 +708,59 @@ ENDDO
 !   - for solar zenith angle < 96 degrees)
 
 ZAJVAL(KIDIA:KFDIA,:,:) = 0._JPRB
-IF (YDCHEM%LCHEM_BASCOE_JON) THEN
+SELECT CASE (KCHEM_BASCOE_J)
+  CASE(3)
+  ! Use online calculations...
+  !
+  !   ...obtain solflux for current date if daily solflux is requested...
+  !
+  IF (daily_solflux) THEN
+    ! check if date in range
+    !
+    IF ( IYYYYMMDD < fbeam_dates(1) .OR. IYYYYMMDD > fbeam_dates(SIZE(fbeam_dates)) ) THEN
+      WRITE(NULOUT,*) 'CHEM_BASCOETM5: error solflux date ',fbeam_dates(1),'-',fbeam_dates(SIZE(fbeam_dates)),&
+      &               ' outside range. current date ',IYYYYMMDD
+      CALL ABOR1(' error: date outside range of solflux dates read from file')
+    ENDIF
+    ! get closest date
+    !
+    IDXDATE = MINLOC( ABS(fbeam_dates - IYYYYMMDD ))
+    IF ( fbeam_dates(IDXDATE(1)) /= IYYYYMMDD ) THEN
+        WRITE(NULOUT,*) 'CHEM_BASCOETM5: warning solflux date ',fbeam_dates(IDXDATE(1)), &
+        &               ' differs from current date ',IYYYYMMDD
+    ENDIF
+    ZFBEAMR(:) = FBEAMR2D(IDXDATE(1),:)
+  ELSE
+    ZFBEAMR = FBEAMR
+  ENDIF
+
+  JTROPOP_B(KIDIA:KFDIA)=KTROPOP(KIDIA:KFDIA)+JPNLBLEND
+  ZDENSA(:,:,:)=0._JPRB
+  DO JL=KIDIA,KFDIA
+    ZSZA = ACOS(PCSZA(JL))*180_JPRB/RPI
+
+    IF( ZSZA < 96._JPRB ) THEN
+      JBOTJ = JTROPOP_B(JL)    ! lowest level to compute photolysis rates
+
+      ! compute number densities profiles for the absorbing species
+      DO JK = 1, JBOTJ
+        ZDENSA(JL,JK,AIR)   = ZDENS(JL,JK)
+        ZDENSA(JL,JK,O2ABS) = ZDENS(JL,JK) * 0.209_JPRB
+        ZAIRDM1 = ZDENS(JL,JK) * RMD
+        ZDENSA(JL,JK,O3ABS) = PCEN(JL,JK,IO3)  / YCHEM(IO3)%RMOLMASS  *ZAIRDM1
+        ZDENSA(JL,JK,NOABS) = MAX(0._JPRB,PCEN(JL,JK,INO)  / YCHEM(INO)%RMOLMASS  *ZAIRDM1)
+        ZDENSA(JL,JK,CO2ABS)= PCEN(JL,JK,ICO2) / YCHEM(ICO2)%RMOLMASS *ZAIRDM1
+        ZDENSA(JL,JK,NO2ABS)= MAX(0._JPRB,PCEN(JL,JK,INO2) / YCHEM(INO2)%RMOLMASS *ZAIRDM1)
+      ENDDO
+    ENDIF
+  ENDDO
+
+
+  CALL BASCOE_JVINT(YDVAB, KIDIA,KFDIA,KLON,KLEV, JTROPOP_B,ZDENSA, &
+     & PTP, ZFBEAMR,PCSZA, PALB, ZHGT_BASCOE, ZAJVAL)
+
+
+  CASE(2)
   ! Use online calculations...
   !
   !   ...obtain solflux for current date if daily solflux is requested...
@@ -709,17 +792,17 @@ IF (YDCHEM%LCHEM_BASCOE_JON) THEN
     ! CALL BASCOE_ZENITH_FCT(ZLAT(JL),ZLON(JL),IJUL,IJULMAX,ZUT,ZSZA)
 
     IF( ZSZA < 96._JPRB ) THEN
-      JBOTJ = JTROPOP(JL) + JPNLBLEND       ! lowest level to compute photolysis rates
+      JBOTJ = KTROPOP(JL) + JPNLBLEND       ! lowest level to compute photolysis rates
 
       ! compute number densities profiles for the absorbing species
       DO JK = 1, JBOTJ
-        ZDENSA(JK,AIR)   = ZDENS(JL,JK)
-        ZDENSA(JK,O2ABS) = ZDENS(JL,JK) * 0.209_JPRB
+        ZDENSA(JL,JK,AIR)   = ZDENS(JL,JK)
+        ZDENSA(JL,JK,O2ABS) = ZDENS(JL,JK) * 0.209_JPRB
         ZAIRDM1 = ZDENS(JL,JK) * RMD
-        ZDENSA(JK,O3ABS) = PCEN(JL,JK,IO3)  / YCHEM(IO3)%RMOLMASS  *ZAIRDM1
-        ZDENSA(JK,NOABS) = PCEN(JL,JK,INO)  / YCHEM(INO)%RMOLMASS  *ZAIRDM1
-        ZDENSA(JK,CO2ABS)= PCEN(JL,JK,ICO2) / YCHEM(ICO2)%RMOLMASS *ZAIRDM1
-        ZDENSA(JK,NO2ABS)= PCEN(JL,JK,INO2) / YCHEM(INO2)%RMOLMASS *ZAIRDM1
+        ZDENSA(JL,JK,O3ABS) = PCEN(JL,JK,IO3)  / YCHEM(IO3)%RMOLMASS  *ZAIRDM1
+        ZDENSA(JL,JK,NOABS) = PCEN(JL,JK,INO)  / YCHEM(INO)%RMOLMASS  *ZAIRDM1
+        ZDENSA(JL,JK,CO2ABS)= PCEN(JL,JK,ICO2) / YCHEM(ICO2)%RMOLMASS *ZAIRDM1
+        ZDENSA(JL,JK,NO2ABS)= PCEN(JL,JK,INO2) / YCHEM(INO2)%RMOLMASS *ZAIRDM1
       ENDDO
 
       ! IF (LPDEFAULTALB) THEN
@@ -729,10 +812,11 @@ IF (YDCHEM%LCHEM_BASCOE_JON) THEN
       ! ENDIF
 
       CALL BASCOE_J_CALC( JBOTJ, ZHGT_BASCOE(JL,1:JBOTJ), ZSZA, PTP(JL,1:JBOTJ), &
-                      &   ZDENSA(1:JBOTJ,1:NABSPEC), ZALB, ZFBEAMR, ZAJVAL(JL,1:JBOTJ,1:NDISS) )
+                      &   ZDENSA(JL,1:JBOTJ,1:NABSPEC), ZALB, ZFBEAMR, ZAJVAL(JL,1:JBOTJ,1:NDISS) )
     ENDIF
   ENDDO
-ELSE
+
+  CASE(1)
   ! use offline (faster lookup-table) approach
   DO JL=KIDIA,KFDIA
     ZSZA = ACOS(PCSZA(JL))*180_JPRB/RPI
@@ -741,7 +825,7 @@ ELSE
     ! CALL BASCOE_ZENITH_FCT(ZLAT(JL),ZLON(JL),IJUL,IJULMAX,ZUT,ZSZA)
 
     IF( ZSZA < 96._JPRB ) THEN
-      JBOTJ =  JTROPOP(JL) + JPNLBLEND       ! lowest level to compute photolysis rates
+      JBOTJ =  KTROPOP(JL) + JPNLBLEND       ! lowest level to compute photolysis rates
 
       ! compute number densities profiles for the absorbing species
       DO JK = 1, JBOTJ
@@ -758,7 +842,7 @@ ELSE
       ENDDO
     ENDIF
   ENDDO
-ENDIF
+END SELECT
 
 
 ! adjust photolysis rate to sun earth distance variation ? (as in troposphere)
@@ -896,8 +980,9 @@ DO JK=1,KLEV
 
   !2.01 set ZCR2 / ZCR3 budget accumulators for this level to zero.
   IF (LCHEM_DIAC) THEN
-    ZCR2(KIDIA:KFDIA,1:NPHOTO) = 0._JPRB
-    ZCR3(KIDIA:KFDIA,1:NREAC) = 0._JPRB
+    ZCR2(KIDIA:KFDIA,1:NPHOTO)    = 0._JPRB
+    ZCR3(KIDIA:KFDIA,1:NREAC)     = 0._JPRB
+    ZCR4(KIDIA:KFDIA,1:NREAC_HET) = 0._JPRB
   ENDIF
 
   IF (LLGLOMAP) IK_GLOMAP=JK
@@ -914,17 +999,17 @@ DO JK=1,KLEV
     ! CALL BASCOE_ZENITH_FCT(ZLAT(JL),ZLON(JL),IJUL,IJULMAX,ZUT,ZSZA)
 
     ! only in those situations compute strat. photolysis rates (for efficiency)
-    IF ( JK < JTROPOP(JL)+JPNLBLEND ) THEN
+    IF ( JK < KTROPOP(JL)+JPNLBLEND ) THEN
 
       ! Blend with tropospheric photolysis rates within range
       ! Only merge rates when SZA<94
       IF ( ZSZA < 94._JPRB) THEN
 
-         IF (JK > JTROPOP(JL) - JPNLBLEND .AND. JK <= JTROPOP(JL) ) THEN
+         IF (JK > KTROPOP(JL) - JPNLBLEND .AND. JK <= KTROPOP(JL) ) THEN
 
           ! Compute factor: 1 at top, JPNLBLEND=4 levels above tropopause interface (low pressure end)
           ! 0 at bottom of interface (high pressure end, tropopause interface)
-          ZTROPO_FAC=FLOAT(JTROPOP(JL)-JK)/FLOAT( JPNLBLEND  )
+          ZTROPO_FAC=FLOAT(KTROPOP(JL)-JK)/FLOAT( JPNLBLEND  )
           ZTROPO_FAC=MAX(0._JPRB,MIN(1._JPRB,ZTROPO_FAC))
 
           ! Merge BASCOE rates with selection of corresponding TM5 photodissociation rates
@@ -932,7 +1017,7 @@ DO JK=1,KLEV
             ZAJVAL(JL,JK,IBASCOE_DIS(JT))=(1._JPRB-ZTROPO_FAC) * ZRJ(JL,JK,ITM5_DIS(JT)) &
             &                            +(        ZTROPO_FAC) * ZAJVAL(JL,JK,IBASCOE_DIS(JT))
           ENDDO
-         ELSEIF (JK > JTROPOP(JL) ) THEN
+         ELSEIF (JK > KTROPOP(JL) ) THEN
           ! Take selection of corresponding TM5 photodissociation rates
           DO JT = 1,INJ_STRAT_TROP
             ZAJVAL(JL,JK,IBASCOE_DIS(JT))=ZRJ(JL,JK,ITM5_DIS(JT))
@@ -952,9 +1037,6 @@ DO JK=1,KLEV
 
 !*  Air density mutiplied with RMD (dry air molar mass) for efficiency
     ZAIRDM(JL) = ZDENS(JL,JK) * RMD
-    ZCVM(JL,IAIR)=ZDENS(JL,JK)
-    ZCVM(JL,IACID)=0._JPRB
-    ZCVM(JL,NCHEM+3)=0._JPRB
 
 !*  convert tracer concentrations from kg/kg to molec/cm3
 !*  and assure positivity for initial concentrations
@@ -988,14 +1070,16 @@ DO JK=1,KLEV
 !*     ZCVM not strictly needed for KPP, but necessary to initialize tropospheric concentrations
 !*     in case tropospheric chemistry is switched off
     ZCVM(JL,1:NCHEM) = ZCVM0(JL,1:NCHEM)
-
-!*   Overwrite ECMWF H2O in troposphere as well as tropopause region
-    IF (JK > JTROPOP(JL)-IRANGE_TROPOP) THEN
-!* Overwrite only in tropopause region, where Strat chemistry is solved:
-!      IF (JK < JTROPOP(JL) + 4) THEN
-      ZCVM0(JL,IH2O)=PQP(JL,JK)/ YCHEM(IH2O)%RMOLMASS * ZAIRDM(JL)
-!      ENDIF
-      ZCVM(JL,IH2O)=ZCVM0(JL,IH2O)
+    IF(LFORCEH2OTOQ) THEN
+!*   Overwrite chem H2O with NWP-q in troposphere and stratosphere
+        ZCVM0(JL,IH2O)=(PQP(JL,JK)/(1.0_JPRB-PQP(JL,JK)))/ YCHEM(IH2O)%RMOLMASS * ZAIRDM(JL)
+        ZCVM(JL,IH2O)=ZCVM0(JL,IH2O)
+    ELSE
+!*   Overwrite chem H2O with NWP-q in troposphere as well as tropopause region
+      IF (JK > KTROPOP(JL)-KRANGE_TROPOP) THEN
+        ZCVM0(JL,IH2O)=(PQP(JL,JK)/(1.0_JPRB-PQP(JL,JK)))/ YCHEM(IH2O)%RMOLMASS * ZAIRDM(JL)
+        ZCVM(JL,IH2O)=ZCVM0(JL,IH2O)
+      ENDIF
     ENDIF
 
     ! Baseline: We are in Stratosphere
@@ -1013,13 +1097,13 @@ DO JK=1,KLEV
       ! Selection criterion based on chemical composition
 
       IF (PRSF1(JL,JK)> 4000 .AND.&
-        &   PCEN(JL,JK,IO3)/ YCHEM(IO3)%RMOLMASS *RMD < 200E-9 .AND.&
-        &   PCEN(JL,JK,ICO)/ YCHEM(ICO)%RMOLMASS *RMD >  40E-9) THEN
+        &   PCEN(JL,JK,IO3)/ YCHEM(IO3)%RMOLMASS *RMD < 200E-9_JPRB .AND.&
+        &   PCEN(JL,JK,ICO)/ YCHEM(ICO)%RMOLMASS *RMD >  40E-9_JPRB) THEN
           ! Such parcels would suggest tropospheric air, Starting from pressure levels higher than 40hPa
           LLSTRATAIR=.FALSE.
       ENDIF
       ! Make sure that no stratospheric air parcels fall below lower boundary
-      IF (PRSF1(JL,JK) > PRSF1(JL,JTROPOP(JL))) THEN
+      IF (PRSF1(JL,JK) > PRSF1(JL,KTROPOP(JL))) THEN
         ! Here definitely no stratospheric air should be present...
         LLSTRATAIR=.FALSE.
       ENDIF
@@ -1036,11 +1120,11 @@ DO JK=1,KLEV
         POUT(JL,1,2) = PRSF1(JL,JK)
       ENDIF
 
-      !VH IF (JK < JTROPOP(JL)+4) THEN
+      !VH IF (JK < KTROPOP(JL)+4) THEN
 
       !* Fixed concentrations
-      ZFIX_BASCOE(1) = 0.209*ZDENS(JL,JK)    ! O2 number density
-      ZFIX_BASCOE(2) = 0.781*ZDENS(JL,JK)    ! N2 number density
+      ZFIX_BASCOE(1) = 0.209_JPRB*ZDENS(JL,JK)    ! O2 number density
+      ZFIX_BASCOE(2) = 0.781_JPRB*ZDENS(JL,JK)    ! N2 number density
 
 
       ! ----------------------------------------------------------------------
@@ -1110,7 +1194,7 @@ DO JK=1,KLEV
 
 
     !Apply simplified loss term of tropospheric tracers not active in stratosphere
-    CALL TM5_STRATOLOSS(YGFL,ZCVM0(JL,1:NCHEM),ZCVM(JL,1:NCHEM),PTSTEP)
+    CALL TM5_STRATOLOSS(YGFL,ZCVM0(JL,1:NCHEM),ZCVM(JL,1:NCHEM),PTSTEP,LAERSOA_COUPLED)
 
     ! Set O3S tracer to be identical to O3 tracer in stratosphere
     ZCVM(JL,IO3S)=ZCVM(JL,IO3)
@@ -1131,7 +1215,7 @@ DO JK=1,KLEV
         ZRJ_IN(JT)=ZRJ(JL,JK,JT)
       ENDDO
 
-      IF (JK < JTROPOP(JL)+JPNLBLEND) THEN
+      IF (JK < KTROPOP(JL)+JPNLBLEND) THEN
         ! Merge TM5 rates with selection of corresponding BASCOE photodissociation rates
         ! Note that these BASCOE rates were already merged with the TM5 photolysis rates!
 
@@ -1151,16 +1235,21 @@ DO JK=1,KLEV
 
       !calculate reaction rates ZRR using pre-calculated, temperature-dependent values
       ZRR(:)=0.0_JPRB
-      CALL TM5_CALRATES(YDCHEM,YDCOMPO,YDEAERSNK,YDEAERSRC,YDEAERATM,YGFL, &
-        & 1_JPIM, 1_JPIM, 1_JPIM, 1_JPIM, 1_JPIM, JRATE_TRACER, &
-        & KAERO, IMODES, PTP(JL,JK), PRSF1(JL,JK) , &
-        & PQP(JL,JK),PAP(JL,JK), PIP(JL,JK),PLP(JL,JK), ZRJ_IN(1:NPHOTO), &
-        & ZCLOUD_REFF(JL,JK), PCEN(JL,JK,IO3), PCEN(JL,JK,IHO2),&
-        & PCEN(JL,JK,INH4),PCEN(JL,JK,INO3_A), PCEN(JL,JK,ISO4),&
-        & PWETDIAM(IL_GLOMAP,IK_GLOMAP,1:IMODES), &
-        & PWETVOL(IL_GLOMAP,IK_GLOMAP,1:IMODES),PND(IL_GLOMAP,IK_GLOMAP,1:IMODES), &
-        & PAEROP(JL,JK,:),ZSAD_AER(JL,JK),ZSAD_CLD(JL,JK), ZSAD_ICE(JL,JK), &
+      CALL TM5_CALRATES(YDCHEM,YDCOMPO,YGFL,1_JPIM, 1_JPIM, 1_JPIM, 1_JPIM, 1_JPIM, &
+        & PTP(JL,JK), PRSF1(JL,JK) ,&
+        & PQP(JL,JK),ZRJ_IN(1:NPHOTO), PCEN(JL,JK,IO3), &
         & ZRR)
+
+
+
+      CALL TM5_HETCHEM(YDCHEM,YDCOMPO,YDEAERSNK,YDEAERSRC,YDEAERATM,YGFL, &
+        & 1_JPIM, 1_JPIM, 1_JPIM, 1_JPIM, 1_JPIM, KAERO, NMODES, PTP(JL,JK), PRSF1(JL,JK) ,&
+        & PQP(JL,JK),PAP(JL,JK), PIP(JL,JK),PLP(JL,JK), ZCLOUD_REFF(JL,JK), PCEN(JL,JK,IHO2),&
+        & PCEN(JL,JK,INH4),PCEN(JL,JK,INO3_A), PCEN(JL,JK,ISO4),PWETDIAM(IL_GLOMAP,IK_GLOMAP,1:IMODES), &
+        & PWETVOL,PND(IL_GLOMAP,IK_GLOMAP,1:IMODES), &
+        & PAEROP(JL,JK,:),ZSAD_AER(JL,JK),ZSAD_CLD(JL,JK), ZSAD_ICE(JL,JK),&
+        & ZRR_HET)
+
 
         ! Special fix for HO2+HO2 -> H2O2 reactions.
         ! In tm5_calrates.F90 and in tm5_do_ebi.F90 these are treated as single-body reactions,
@@ -1169,9 +1258,10 @@ DO JK=1,KLEV
         ! to account for it as a self-reaction in KPP solver
         ! To ensure a reasonably small reaction rate assume a minimum HO2 concentration
 
-        ZCONC_HO2 = MAX(ZCVM(JL,IHO2), 1E5_JPRB)
-        ZRR(KHO2L)   =ZRR(KHO2L)    / ZCONC_HO2
-        ZRR(KHO2_AER)=ZRR(KHO2_AER) / ZCONC_HO2
+        ! Update VH; 5 July 2023 with het-chem code change: this scaling is no longer required!
+        ! ZCONC_HO2 = MAX(ZCVM(JL,IHO2), 1E5_JPRB)
+        ! ZRR(KHO2L)   =ZRR(KHO2L)    / ZCONC_HO2
+        ! ZRR(KHO2_AER)=ZRR(KHO2_AER) / ZCONC_HO2
 
 
 
@@ -1181,12 +1271,10 @@ DO JK=1,KLEV
       ZDZ(JL)=PDELP(JL,JK)/(ZRHO*RG)
       ZHPLUS(JL)=0._JPRB
       ZHPLUSR(JL)=0._JPRB
-      CALL TM5_WETCHEM_POINT(YDCOMPO,YGFL,PTSTEP,PTP(JL,JK),PAP(JL,JK),PPRCOV(JL,JK),PRSF1(JL,JK),PLP(JL,JK),&
-               &PFLXR(JL,JK), PFLXS(JL,JK), PFLXRC(JL,JK), PFLXSC(JL,JK), ZDZ(JL), &
-               &PCLOUDPH(JL,JK),PRAINPH(JL,JK),ZHPLUS(JL),ZHPLUSR(JL),ZCVM(JL,1:NCHEM))
 
-
-
+      CALL TM5_WETCHEM(YDCOMPO,YGFL,JWETCHEM_TRACER,1,1,1,PTSTEP,PTP(JL,JK),PAP(JL,JK),PPRCOV(JL,JK),PRSF1(JL,JK), &
+                & PLP(JL,JK), PFLXR(JL,JK), PFLXS(JL,JK), PFLXRC(JL,JK), PFLXSC(JL,JK), ZDZ(JL), &
+                & PCLOUDPH(JL,JK),PRAINPH(JL,JK),ZHPLUS(JL),ZHPLUSR(JL),ZCVM(JL,1:NCHEM))
 
       IF (ZHPLUS(JL) > 0._JPRB) THEN
          PCHEMPH(JL,JK)=-LOG10(ZHPLUS(JL))
@@ -1227,7 +1315,7 @@ DO JK=1,KLEV
       ENDIF
 
       ! Update kpp rates... (Assume dry deposition is done outside chemistry!!!
-      CALL TM5_KPP_RATES(ZRR(1:NREAC),ZRJ_IN(1:NPHOTO),ZRCONST_TM5 )
+      CALL TM5_KPP_RATES(ZRR(1:NREAC),ZRR_HET(1:NREAC_HET),ZRJ_IN(1:NPHOTO),ZRCONST_TM5 )
 
       ! Initialize concentrations to KPP (merge with prepare_kpp_conc)
       CALL TM5_KPP_INITIALIZE(YGFL,ZCVM(JL,1:NCHEM),ZVAR_TM5(1:NVAR_TM5),LAERSOA_COUPLED)
@@ -1250,7 +1338,7 @@ DO JK=1,KLEV
           ENDIF
         ENDDO
         DO JT=1,NCHEM
-          IF( ZCVM(JL,JT)/ZDENS(JL,JK) > VMR_BAD_LARGE/1E3) THEN
+          IF( ZCVM(JL,JT)/ZDENS(JL,JK) > VMR_BAD_LARGE/1E3_JPRB) THEN
             WRITE(NULERR,'(a,2(i5),a,es12.5)') ' Input Tracer ',JT,JK, ' ; reached value: ', ZCVM(JL,JT)/ZDENS(JL,JK)
           ENDIF
         ENDDO
@@ -1260,12 +1348,17 @@ DO JK=1,KLEV
 
       IF (LCHEM_DIAC) THEN
 !3.4           increase budget accumulators ZCR2 and ZCR3 (photolysis / gas-phase chem) at indec JL
-        CALL TM5_IBUD(YGFL,1,1,1,ZRR,ZRJ_IN,ZCVM(JL,1:NCHEM+3),ZCR2(JL,1:NPHOTO),ZCR3(JL,1:NREAC))
+        CALL TM5_IBUD(YGFL,1,1,1,ZRR,ZRR_HET,ZRJ_IN,ZCVM(JL,1:NCHEM),ZCR2(JL,1:NPHOTO),ZCR3(JL,1:NREAC), ZCR4(JL,1:NREAC_HET))
       ENDIF
 
       ! update new preferred time step...
       ! ZHSAVE_KPP(JL,JLEV) = ZSTATE(NHNEW)
 
+      !Apply simplified loss term of stratospheric tracers not active in troposphere
+      ! Only from 500 hPa onwards, not to interfere with trop/strat interface.
+      IF (PRSF1(JL,JK) > 50000._JPRB) THEN
+        CALL BASCOE_TROPOLOSS(YGFL,ZCVM0(JL,1:NCHEM),ZCVM(JL,1:NCHEM),PTSTEP)
+      ENDIF
 
       !4.0 Eqsam solver for aerosol- gas phase interaction
       ! done in aerosols in LAERNITRATE
@@ -1274,7 +1367,7 @@ DO JK=1,KLEV
         ZRH = MAX(0.01_JPRB,MIN(ZRHCL(JL,JK),0.99_JPRB))
         ! scale relative humidity to cloudfree part
         ! assuming 100% rh in the cloudy part, but never smaller than 0.75!
-        IF (ZRH > 0.90) THEN
+        IF (ZRH > 0.90_JPRB) THEN
            ZCCS = PAP(JL,JK)
            IF((1._JPRB - ZCCS) > TINY(ZCCS)) ZRH = MAX(0.75_JPRB, (ZRH-ZCCS)/(1._JPRB - ZCCS))
         ENDIF
@@ -1283,10 +1376,10 @@ DO JK=1,KLEV
         ZNO3 = (ZCVM(JL,INO3_A) + ZCVM(JL,IHNO3))/6.02E23_JPRB * 1E6_JPRB ! molec/cm3 -> mol/m3
         ZSO4 = ZCVM(JL,ISO4)/6.02E23_JPRB*1E6_JPRB ! molec/cm3 -> mol/m3 . SO4 is ony used in input
         CALL TM5_EQSAM(PTP(JL,JK),ZRH,ZNH,ZNO3,ZSO4,ZYEQ)
-        ZCVM(JL,IHNO3) = ZYEQ(1)*6.02E23*1E-6 !  mol/m3 -> molec/cm3
-        ZCVM(JL,INH3)  = ZYEQ(2)*6.02E23*1E-6
-        ZCVM(JL,INH4)  = ZYEQ(3)*6.02E23*1E-6
-        ZCVM(JL,INO3_A)= ZYEQ(4)*6.02E23*1E-6
+        ZCVM(JL,IHNO3) = ZYEQ(1)*6.02E23_JPRB*1E-6_JPRB !  mol/m3 -> molec/cm3
+        ZCVM(JL,INH3)  = ZYEQ(2)*6.02E23_JPRB*1E-6_JPRB
+        ZCVM(JL,INH4)  = ZYEQ(3)*6.02E23_JPRB*1E-6_JPRB
+        ZCVM(JL,INO3_A)= ZYEQ(4)*6.02E23_JPRB*1E-6_JPRB
 
       ENDIF ! NOT LAERNITRATE
 
@@ -1362,33 +1455,6 @@ DO JK=1,KLEV
 
   ENDIF ! Within stratosphere or troposphere
 
-!VH make sure that within troposphere and around tropopause
-!VH we get the tendencies to arrive at ECMWF-H2O
-!VH so impose initial and final concentration fields.
-!    IF (JK > JTROPOP(JL)-8) THEN
-!Test for lower altitude wrt H2O fix
-    IF (JK > JTROPOP(JL)-IRANGE_TROPOP) THEN
-      ZCVM0(JL,IH2O)=PCEN(JL,JK,IH2O) / YCHEM(IH2O)%RMOLMASS *ZAIRDM(JL)
-
-!* Nudge towards ECMWF-H2O, but don't enforce it...
-      ZH2O_ECMWF=PQP(JL,JK)/ YCHEM(IH2O)%RMOLMASS * ZAIRDM(JL)
-      IF (JK < JTROPOP(JL)+IRANGE_TROPOP) THEN
-        ! 3 hour decay time near tropopause
-        ZCVM(JL,IH2O) = ZCVM0(JL,IH2O)+(1._JPRB-EXP(-PTSTEP/(10800._JPRB)))*(ZH2O_ECMWF-ZCVM0(JL,IH2O))
-      ELSE
-        ! 1 day decay time in toposphere
-        ZCVM(JL,IH2O) = ZCVM0(JL,IH2O)+(1._JPRB-EXP(-PTSTEP/(86400._JPRB)))*(ZH2O_ECMWF-ZCVM0(JL,IH2O))
-      ENDIF
-!      IF (JK < JTROPOP(JL)+4 ) THEN
-!        ZCVM(JL,IH2O)=PQP(JL,JK)/ YCHEM(IH2O)%RMOLMASS * ZAIRDM
-!*Overwrite only in tropopause region, where Strat chemistry is solved:
-!        ZCVM(JL,IH2O)=PQP(JL,JK)/ YCHEM(IH2O)%RMOLMASS * ZAIRDM
-!      ELSE
-!* Elsewhere (in troposphere) let H2O decay with 2-day decay rate...
-!        ZCVM(JL,IH2O)=ZCVM0(JL,IH2O)*EXP( -5.787E-6_JPRB*PTSTEP )
-!      ENDIF
-    ENDIF
-
 
 !de-couple VSO2 tracer with SO2 chemistry: split contribution between existing (chemical) SO2 and VSO2
     IF (LCHEM_VSO2_COUPLE) THEN
@@ -1413,7 +1479,7 @@ DO JK=1,KLEV
   ! ----------------------------------------------------------------------
   !4.0 Compute sedimentation in stratosphere... (Here? Or before chemistry?)
   !
-  CALL BASCOE_PSC_PARAM(YGFL,KIDIA,KFDIA,KLON,JPSC_TRACER,PTSTEP,JTROPOP,JK,PTP(1:KLON,JK), &
+  CALL BASCOE_PSC_PARAM(YGFL,KIDIA,KFDIA,KLON,JPSC_TRACER,PTSTEP,KTROPOP,JK,PTP(1:KLON,JK), &
     & PRSF1(1:KLON,JK),ZCVM(1:KLON,1:NCHEM))
 
 
@@ -1421,9 +1487,14 @@ DO JK=1,KLEV
   ! ----------------------------------------------------------------------
   !5.0 convert concentration tendencies to mass mixing ratio
   !
+
   DO JL=KIDIA,KFDIA
 !*  Air density mutiplied with RMD (dry air molar mass) for efficiency
     ZAIRDM(JL) = ZDENS(JL,JK) * RMD
+    ! ZCVM0 for the H2O tracer was updated above to have reasonable H2O input.
+    ! Here we make sure that ZCVM0(H2O) refers to initial field as in PCEN,
+    ! to compute the correct tendencies.
+    ZCVM0(JL,IH2O)=PCEN(JL,JK,IH2O) / YCHEM(IH2O)%RMOLMASS *ZAIRDM(JL)
     DO JT=1,NCHEM
       IF (JT /= ISTRATAER) THEN
         PTENC1(JL,JK,JT) =   (ZCVM(JL,JT)-ZCVM0(JL,JT)) * YCHEM(JT)%RMOLMASS /(ZAIRDM(JL)*PTSTEP)
@@ -1435,7 +1506,7 @@ DO JK=1,KLEV
   !6.0 add budgets for this timestep
   !
   IF (LCHEM_DIAC) THEN
-    CALL TM5_RBUD(YGFL,KIDIA,KFDIA,KLON,KLEV,JK,IOH,1,ZAIRDM,ZCR2,ZCR3,PBUDJ,PBUDR,PBUDX)
+    CALL TM5_RBUD(YGFL,KIDIA,KFDIA,KLON,KLEV,JK,IOH,1,ZAIRDM,ZCR2,ZCR3,ZCR4,PBUDJ,PBUDR,PBUDX)
   ENDIF
 
 ENDDO ! loop over levels

@@ -36,6 +36,7 @@ SAVE
 
 !     IDOM : number of subdomains for each field
 !     IDMP : indexes of subdomains for each field
+!     LMSK : apply land-sea mask for each field
 
 ! === SPECTRAL FIELDS ONLY ===
 
@@ -59,6 +60,7 @@ CHARACTER(LEN=8),   ALLOCATABLE :: CLPREF(:)
 ! Gridpoint fields only (however ...)
 INTEGER(KIND=JPIM), ALLOCATABLE :: IDOM(:)
 INTEGER(KIND=JPIM), ALLOCATABLE :: IDMP(:,:)
+LOGICAL,            ALLOCATABLE :: LMSK(:)
 
 ! Spectral fields only
 

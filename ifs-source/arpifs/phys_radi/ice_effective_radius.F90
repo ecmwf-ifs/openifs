@@ -8,7 +8,7 @@
 ! nor does it submit to any jurisdiction.
 !
 SUBROUTINE ICE_EFFECTIVE_RADIUS &
-     & (YDERAD,YDSPP_CONFIG,KIDIA, KFDIA, KLON, KLEV, &
+     & (YDERAD, YDSPP_CONFIG, YDPERTPAR, KIDIA, KFDIA, KLON, KLEV, &
      &  PPRESSURE, PTEMPERATURE, PCLOUD_FRAC, PQ_ICE, PQ_SNOW, PGEMU, &
      &  PRE_UM, PPERT)
 
@@ -27,7 +27,8 @@ SUBROUTINE ICE_EFFECTIVE_RADIUS &
 ! -------------
 !
 !   M Leutbecher  (Oct 2020) SPP abstraction
-!
+!   L Descamps    (Jul 2023) Perturb Ice effective radius for MF EPS Random
+!                            parameters
 ! -------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -37,7 +38,7 @@ USE YOMLUN   , ONLY : NULERR
 USE YOMCST   , ONLY : RD, RTT
 USE SPP_MOD  , ONLY : TSPP_CONFIG
 USE SPP_GEN_MOD, ONLY:SPP_PERT
-
+USE YOMPERTPAR , ONLY : TPERTPAR
 ! -------------------------------------------------------------------
 
 IMPLICIT NONE
@@ -47,6 +48,7 @@ IMPLICIT NONE
 ! *** Array dimensions and ranges
 TYPE(TERAD)       ,INTENT(IN) :: YDERAD
 TYPE(TSPP_CONFIG) ,INTENT(IN) :: YDSPP_CONFIG
+TYPE(TPERTPAR)    ,INTENT(IN) :: YDPERTPAR
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA    ! Start column to process
 INTEGER(KIND=JPIM),INTENT(IN) :: KFDIA    ! End column to process
 INTEGER(KIND=JPIM),INTENT(IN) :: KLON     ! Number of columns
@@ -127,6 +129,10 @@ CASE(1,2)
       ! Liou and Ou's empirical formula
       PRE_UM(JL,JK) = 326.3_JPRB + ZTEMPERATURE_C * (12.42_JPRB&
            &  + ZTEMPERATURE_C * (0.197_JPRB + ZTEMPERATURE_C * 0.0012_JPRB))
+      IF (YDPERTPAR%LPERTPAR) THEN
+        ! Perturbe Ice effective radius for RP in PEARP
+        PRE_UM(JL,JK) = YDERAD%RFACDICE * PRE_UM(JL,JK)
+      ENDIF
       IF (YDERAD%NRADIP == 1) THEN
         ! Original Liou and Ou (1994) bounds of 40-130 microns
         PRE_UM(JL,JK) = MAX(PRE_UM(JL,JK), 40.0_JPRB)

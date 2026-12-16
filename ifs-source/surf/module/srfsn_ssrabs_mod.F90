@@ -1,63 +1,10 @@
-
-! (C) Copyright 2015- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SRFSN_SSRABS* - Shortwave radiation absorption by snow
-!     PURPOSE.
-!     --------
-!          THIS ROUTINE COMPUTES SW ABSORBED BY EACH SNOWPACK LAYER 
-
-!**   INTERFACE.
-!     ----------
-!          *SRFSN_SSRABS* IS CALLED FROM *SRFSN_DRIVER*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF POINTS LON
-!    *KLEVSN*     NUMBER OF MAX VERTICAL SNOW LAYERS
-
-
-!     INPUT PARAMETERS (REAL):
-!    *PFRTI*      TILE FRACTION                                      S
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LLNOSNOW*     SNOW/NO-SNOW MASK (TRUE IF NO-SNOW)
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!     
-!    *PSSNM1M*    SNOW WATER EQUIVALENT T-1                     kg/m**2
-!    *PRSNM1M*    SNOW DENSITY          T-1                     kg/m**3
-!    *PSSRFLTI*   TILED SHORTWAVE RADIATION AT SURFACE           W/m**2
-
-!     OUTPUT FLUX  (UNFILTERED,REAL):
-!    *PSNOTRS*        SOLAR RADIATION ABSORBED BY EACH SNOW LAYER W/m**2
-
-
-!     METHOD.
-!     -------
-          
-
-!     EXTERNALS.
-!     ----------
-!          NONE.
-
-!     REFERENCE.
-!     ----------
-!          
-
-!     Modifications:
-!     Original   G. Arduini      ECMWF     04/12/2015
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SRFSN_SSRABS_MOD
 CONTAINS

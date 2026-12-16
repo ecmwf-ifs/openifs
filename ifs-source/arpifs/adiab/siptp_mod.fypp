@@ -1,0 +1,227 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def siptp (gp, openmp)
+#:if gp
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SIPTP${suff}$ (YDCST, YDGEOMETRY, YDDYN, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& PDH, PDV, PRNH, PT, PSP)
+
+!**** *SIPTP${suff}$* - Counterpart of SITNU${suff}$ in nonhydrostatic
+
+!     Purpose.
+!     --------
+!           Provide corrections of temperature, surface
+!           pressure and nonhydrostatic perturbation from
+!           3D divergence in semiimplicit
+
+!**   Interface.
+!     ----------
+!        *CALL* *SIPTP${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        YDCST         : structure containing model constants
+!        YDGEOMETRY    : structure containing geometry
+!        YDDYN         : structure containing dynamics from YOMDYN
+!
+#:if gp
+!        KLON : TOTAL NUMBER OF COLUMNS IN THE FIVE PARAMETER ARRAYS 
+!               (PDH,PDV,PRNH,PT,PSP)
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                AND PROCESSED
+!        KDIA : FIRST COLUMN PROCESSED 
+!        KFDIA: LAST COLUMN PROCESSED      
+#:else
+!        KSPEC :TOTAL NUMBER OF COLUMNS IN THE FIVE PARAMETER ARRAYS 
+!               (PDH,PDV,PRNH,PT,PSP), AND PROCESSED
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+#:endif
+!
+!
+!        PDH   : HORIZONTAL DIVERGENCE                       - input
+!        PDV   : VERTICAL DIVERGENCE VARIABLE                - input
+!        PRNH  : NONHYDROSTATIC PRESSURE DEPARTURE VARIABLE  - output
+!        PT    : TEMPERATURE                                 - output
+!        PSP   : LOG(SURFACE PRESSURE)                       - output
+!
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.
+!     ----------
+
+!     Reference.
+!     ----------
+!        Arpege/Aladin Documentation
+
+!     Author.
+!     -------
+!      Radmila Bubnova  *GMAP/COMPAS - stage MRE*
+!      Original : 93-03-24
+
+!     Modifications.
+!     --------------
+!      M.Hamrud      01-Oct-2003 CY28 Cleaning
+!      K. Yessad (Sep 2008): update comments + cleanings.
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+USE SITNU_MOD    , ONLY : SITNU${suff}$
+USE SITNU_NH_MOD , ONLY : SITNU_NH${suff}$
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV 
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA 
+#:endif
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDH(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDV(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PRNH(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PT(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PSP(${dimp}$)
+
+!     ------------------------------------------------------------------
+
+INTEGER(KIND=JPIM) :: ${indp}$, JLEV
+
+REAL(KIND=JPRB) :: ZSDIV_A(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB) :: Z3DIVC
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+IF (LHOOK) CALL DR_HOOK('SIPTP${suff}$',0,ZHOOK_HANDLE)
+!     ------------------------------------------------------------------
+
+!*       1.    SITNU${suff}$ ON PDH TO GET PSP AND PART OF PRNH
+!              ----------------------------------------
+
+
+CALL SITNU${suff}$ (YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&PDH,PRNH,PSP)
+
+!* add extra term from sipra application. 
+IF (YDDYN%NOPT_SIPRA /= 0) THEN
+  CALL SITNU_NH${suff}$ (YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&PDH,ZSDIV_A,.TRUE.)
+ENDIF
+
+!     ------------------------------------------------------------------
+
+!*       2.    FINISH PT AND PRNH CALCULATION.
+!              -------------------------------
+
+IF (YDDYN%NOPT_SIPRA == 0) THEN
+#:if openmp
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(JLEV,${indp}$,Z3DIVC)
+#:endif
+  DO JLEV = 1, KLEV
+!DEC$ IVDEP
+#:if gp
+    DO ${indp}$ = KIDIA,KFDIA
+#:else
+    DO ${indp}$ = 1, ${dimp}$
+#:endif
+      Z3DIVC = (PDH(${inds[0]}$,${inds[1]}$) + PDV(${inds[0]}$,${inds[1]}$))/YDCST%RCVD
+      PT(${inds[0]}$,${inds[1]}$) = YDCST%RD*YDDYN%SITR*Z3DIVC
+      PRNH(${inds[0]}$,${inds[1]}$) = YDCST%RCPD*Z3DIVC - YDCST%RCPD*( &
+       & PRNH(${inds[0]}$,${inds[1]}$)*(1.0_JPRB+YDGEOMETRY%YRVERT_GEOM%YRCVER%RFAC1)) &
+       & /(YDCST%RD*YDDYN%SITR)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END PARALLEL DO
+#:endif
+ELSE
+#:if openmp
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(JLEV,${indp}$,Z3DIVC)
+#:endif
+  DO JLEV = 1, KLEV
+!DEC$ IVDEP
+#:if gp
+    DO ${indp}$ = KIDIA,KFDIA
+#:else
+    DO ${indp}$ = 1, ${dimp}$
+#:endif
+      Z3DIVC = (PDH(${inds[0]}$,${inds[1]}$) + PDV(${inds[0]}$,${inds[1]}$))/YDCST%RCVD
+      PT(${inds[0]}$,${inds[1]}$) = YDCST%RD*YDDYN%SITR*Z3DIVC - ZSDIV_A(${inds[0]}$,${inds[1]}$)
+      PRNH(${inds[0]}$,${inds[1]}$) = YDCST%RCPD*Z3DIVC - YDCST%RCPD*( &
+       & PRNH(${inds[0]}$,${inds[1]}$)*(1.0_JPRB+YDGEOMETRY%YRVERT_GEOM%YRCVER%RFAC1) &
+       & + ZSDIV_A(${inds[0]}$,${inds[1]}$))/(YDCST%RD*YDDYN%SITR)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END PARALLEL DO
+#:endif
+ENDIF
+
+
+!     --------------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('SIPTP${suff}$',1,ZHOOK_HANDLE)
+END SUBROUTINE SIPTP${suff}$
+#:enddef
+
+!!========================================================================
+
+MODULE SIPTP_MOD
+CONTAINS
+
+!! siptp_gp.fypp
+$:siptp (gp=True, openmp=False)
+
+!! siptp_sp_openmp.fypp
+$:siptp (gp=False, openmp=True)
+
+!! siptp_gp_openmp.fypp
+$:siptp (gp=True, openmp=True)
+
+END MODULE SIPTP_MOD

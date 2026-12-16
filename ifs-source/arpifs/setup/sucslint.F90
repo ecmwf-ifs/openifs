@@ -9,7 +9,7 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE SUCSLINT(LDSLHD,LDCOMAD,LDVSPLIP,LDHV,LDQM,LDQMH,LDQM3D,LDQML3D,&
+SUBROUTINE SUCSLINT(LDSLHD,LDCOMAD,LDVSPLIP,LDHV,LDQM,LDQMH,LDQM3D,LDQM3DCONS,LDQML3D,&
   & LDINTLIN,LDVWENO,CDSLINT)
 
 !**** *SUCSLINT*   - Set kind of semi-Lagrangian interpolation
@@ -39,6 +39,8 @@ SUBROUTINE SUCSLINT(LDSLHD,LDCOMAD,LDVSPLIP,LDHV,LDQM,LDQMH,LDQM3D,LDQML3D,&
 !                     for the high order SL interpolation.
 !        LDQM3D    -  key to use quasi-monotonic interpolator directly applied
 !                     in 3-d for the high order SL interpolation.
+!        LDQM3DCONS-  key to use LQM3D as defined above plus conservative vertical adjustment
+!                     resembling in 1D the ILMC limiter proposed by Sorensen et al, GMD 2013.
 !        LDINTLIN  -  key to use linear interpolation
 !        LDVWENO   -  key to use vertical quintic interpolation of WENO family
 
@@ -77,6 +79,7 @@ SUBROUTINE SUCSLINT(LDSLHD,LDCOMAD,LDVSPLIP,LDHV,LDQM,LDQMH,LDQM3D,LDQML3D,&
 !   Feb 2016    M. Diamantakis add LAITQML3D
 !   20-Feb-2019 F. Vana: Vertical quintic interpolation of WENO type
 !   Nov-2019 F. Vana:  new interpolation type LAITRWENOQM3
+!   May 2024    M. Diamantakis: add LAITQM3DCONS, LAIQM3C(MAD)
 !------------------------------------------------------------------------------
 
 USE PARKIND1  ,ONLY : JPRB
@@ -93,6 +96,7 @@ LOGICAL,INTENT(IN)            :: LDHV
 LOGICAL,INTENT(IN)            :: LDQM
 LOGICAL,INTENT(IN)            :: LDQMH
 LOGICAL,INTENT(IN)            :: LDQM3D
+LOGICAL,INTENT(IN)            :: LDQM3DCONS
 LOGICAL,INTENT(IN)            :: LDQML3D
 LOGICAL,INTENT(IN)            :: LDINTLIN
 LOGICAL,INTENT(IN)            :: LDVWENO
@@ -140,6 +144,8 @@ ELSE
       CDSLINT='LAITRWENOQM '
     ELSEIF(LDQM3D) THEN
       CDSLINT='LAITRWENOQM3'
+    ELSEIF(LDQM3DCONS) THEN
+      CDSLINT='LAITWENOQM3C'      
     ELSEIF(LDQMH) THEN
       CDSLINT='LAITRWENOQMH'
     ELSE
@@ -160,6 +166,12 @@ ELSE
       ELSE
         CDSLINT='LAITQM3D    '
       ENDIF
+    ELSEIF(LDQM3DCONS) THEN
+      IF(LDCOMAD) THEN
+        CDSLINT='LAIQM3C(MAD)'
+      ELSE
+        CDSLINT='LAITQM3DCONS'
+      ENDIF      
     ELSEIF(LDQML3D) THEN
       IF(LDCOMAD) THEN
         CDSLINT='LAITQML(MAD)'

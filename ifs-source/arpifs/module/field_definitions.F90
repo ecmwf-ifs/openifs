@@ -125,6 +125,9 @@ type, extends(field_access_base) :: field_access
   real(kind=jprb), pointer :: efb3(:,:) => null()
   real(kind=jprb), pointer :: mxl(:,:) => null()
   real(kind=jprb), pointer :: src(:,:) => null()
+  real(kind=jprb), pointer :: lmf(:,:) => null()
+  real(kind=jprb), pointer :: imf(:,:) => null()
+  real(kind=jprb), pointer :: amf(:,:) => null()
   real(kind=jprb), pointer :: shtur(:,:) => null()
   real(kind=jprb), pointer :: fqtur(:,:) => null()
   real(kind=jprb), pointer :: fstur(:,:) => null()
@@ -200,8 +203,6 @@ type, extends(field_access_base) :: field_access
   real(kind=jprb), pointer :: sl_lmld(:) => null()
   ! Group RR
   real(kind=jprb), pointer :: rr_t(:) => null()
-  real(kind=jprb), pointer :: rr_tir(:) => null()
-  real(kind=jprb), pointer :: rr_tmw(:) => null()
   real(kind=jprb), pointer :: rr_w(:) => null()
   real(kind=jprb), pointer :: rr_fc(:) => null()
   real(kind=jprb), pointer :: rr_ic(:) => null()
@@ -244,10 +245,15 @@ type, extends(field_access_base) :: field_access
   real(kind=jprb), pointer :: vf_tvh(:) => null() 
   real(kind=jprb), pointer :: vf_lail(:) => null() 
   real(kind=jprb), pointer :: vf_laih(:) => null() 
+  real(kind=jprb), pointer :: vf_lailp(:) => null() 
+  real(kind=jprb), pointer :: vf_laihp(:) => null() 
+  real(kind=jprb), pointer :: vf_avgpar(:) => null() 
+  real(kind=jprb), pointer :: vf_isop_ep(:) => null() 
   real(kind=jprb), pointer :: vf_soty(:) => null() 
   real(kind=jprb), pointer :: vf_clk(:) => null() 
   real(kind=jprb), pointer :: vf_dl(:) => null() 
-  real(kind=jprb), pointer :: vf_ci(:) => null() 
+  real(kind=jprb), pointer :: vf_ci(:) => null()
+  real(kind=jprb), pointer :: vf_esic(:) => null()  ! effective sea ice concentration
   real(kind=jprb), pointer :: vf_ucur(:) => null() 
   real(kind=jprb), pointer :: vf_vcur(:) => null()
   real(kind=jprb), pointer :: vf_z0rlf(:) => null()
@@ -273,6 +279,8 @@ type, extends(field_access_base) :: field_access
   real(kind=jprb), pointer :: vf_aerdep(:) => null()  ! dust emission potential 
   real(kind=jprb), pointer :: vf_aerlts(:) => null()  ! dust lifting threshold speed 
   real(kind=jprb), pointer :: vf_aerscc(:) => null()  ! dust soil clay content
+  real(kind=jprb), pointer :: vf_aerhdd(:) => null()  ! hdd climatology
+  real(kind=jprb), pointer :: vf_worldregion(:) => null()  ! socio-economic world region
   real(kind=jprb), pointer :: vf_dsf(:) => null()     ! dust soil clay content
   real(kind=jprb), pointer :: vf_dsz(:) => null()     ! Dust size dist modulate
   real(kind=jprb), pointer :: vf_chemflxo(:,:) => null() !  total chemistry flux (emissions + deposition)
@@ -282,6 +290,93 @@ type, extends(field_access_base) :: field_access
   real(kind=jprb), pointer :: vf_nudm(:) => null()    ! nudging mask
   real(kind=jprb), pointer :: vf_emis2d(:,:) => null()  ! 2D emission fields for composition
   real(kind=jprb), pointer :: vf_emis2daux(:,:) => null()  ! 2D emission auxiliary fields for composition
+
+! * Group S2=VSURF2: 2D surface spatially distributed fields
+  real(kind=jprb), pointer :: s2_RVCOVH2D(:) => null() ! Cover vegetation for high veg.
+  real(kind=jprb), pointer :: s2_RVCOVL2D(:) => null() ! Cover vegetation for low veg.
+  real(kind=jprb), pointer :: s2_RVHSTRH2D(:) => null() ! Param. in humidity stress function high veg.
+  real(kind=jprb), pointer :: s2_RVHSTRL2D(:) => null() ! Param. in humidity stress function low veg.
+  real(kind=jprb), pointer :: s2_RVLAMSKH2D(:) => null() ! Unstable skin layer conduct. High veg.
+  real(kind=jprb), pointer :: s2_RVLAMSKL2D(:) => null() ! Unstable skin layer conduct. Low veg.
+  real(kind=jprb), pointer :: s2_RVLAMSKSH2D(:) => null() ! Stable skin layer conduct. High veg.
+  real(kind=jprb), pointer :: s2_RVLAMSKSL2D(:) => null() ! Stable skin layer conduct. Low veg.
+  real(kind=jprb), pointer :: s2_RVRSMINH2D(:) => null() ! Min. Stomatal resistance. High veg.
+  real(kind=jprb), pointer :: s2_RVRSMINL2D(:) => null() ! Min. Stomatal resistance. Low veg.
+  real(kind=jprb), pointer :: s2_RVZ0HH2D(:) => null() ! Roughness length of heat high veg.
+  real(kind=jprb), pointer :: s2_RVZ0HL2D(:) => null() ! Roughness length of heat low veg.
+  real(kind=jprb), pointer :: s2_RVZ0MH2D(:) => null() ! Roughness length of momentum high veg.
+  real(kind=jprb), pointer :: s2_RVZ0ML2D(:) => null() ! Roughness length of momentum low veg.
+  real(kind=jprb), pointer :: s2_RVAHL2D(:) => null() ! Coef. herbaceous water stress response low veg. 
+  real(kind=jprb), pointer :: s2_RVAMMAXH2D(:) => null() ! Leaf photosynthetic capacity high veg. 
+  real(kind=jprb), pointer :: s2_RVAMMAXL2D(:) => null() ! Leaf photosynthetic capacity low veg.
+  real(kind=jprb), pointer :: s2_RVBHL2D(:) => null() ! Coef. herbaceous water stress response low veg.
+  real(kind=jprb), pointer :: s2_RVCEH2D(:) => null() ! SLA sensitivity to nitrogen concentration high veg.
+  real(kind=jprb), pointer :: s2_RVCEL2D(:) => null() ! SLA sensitivity to nitrogen concentration low veg. 
+  real(kind=jprb), pointer :: s2_RVCFH2D(:) => null() ! Lethal min value of SLA high veg. 
+  real(kind=jprb), pointer :: s2_RVCFL2D(:) => null() ! Lethal min value of SLA low veg.
+  real(kind=jprb), pointer :: s2_RVCNAH2D(:) => null() ! Nitrogen concentration of active biomass high veg.
+  real(kind=jprb), pointer :: s2_RVCNAL2D(:) => null() ! Nitrogen concentration of active biomass low veg.
+  real(kind=jprb), pointer :: s2_RVDMAXH2D(:) => null() ! Max. especific humidity deficit tolerated by high veg. 
+  real(kind=jprb), pointer :: s2_RVDMAXL2D(:) => null() ! Max. especific humidity deficit tolerated by low veg.
+  real(kind=jprb), pointer :: s2_RVEPSOH2D(:) => null() ! Max. initial quantum use efficiency high veg. 
+  real(kind=jprb), pointer :: s2_RVEPSOL2D(:) => null() ! Max. initial quantum use efficiency low veg.
+  real(kind=jprb), pointer :: s2_RVF2IH2D(:) => null() ! Critical normalized swc for stress parameterisation high veg. 
+  real(kind=jprb), pointer :: s2_RVF2IL2D(:) => null() ! Critical normalized swc for stress parameterisation low veg. 
+  real(kind=jprb), pointer :: s2_RVFZEROSTH2D(:) => null() !
+  real(kind=jprb), pointer :: s2_RVFZEROSTL2D(:) => null() !
+  real(kind=jprb), pointer :: s2_RVGAMMH2D(:) => null() ! CO2 compensation concentration high veg. 
+  real(kind=jprb), pointer :: s2_RVGAMML2D(:) => null() ! CO2 compensation concentration low veg.  
+  real(kind=jprb), pointer :: s2_RVGCH2D(:) => null() ! Cuticular conductance high veg.
+  real(kind=jprb), pointer :: s2_RVGCL2D(:) => null() ! Cuticular conductance low veg.
+  real(kind=jprb), pointer :: s2_RVGMESH2D(:) => null() ! Mesophyll conductance high veg.
+  real(kind=jprb), pointer :: s2_RVGMESL2D(:) => null() ! Mesophyll conductance low veg.
+  real(kind=jprb), pointer :: s2_RVLAIMINH2D(:) => null() ! Min. LAI high veg.
+  real(kind=jprb), pointer :: s2_RVLAIMINL2D(:) => null() ! Min. LAI low veg. 
+  real(kind=jprb), pointer :: s2_RVQDAMMAXH2D(:) => null() ! Q10 function leaf photosynt. capacity high veg. 
+  real(kind=jprb), pointer :: s2_RVQDAMMAXL2D(:) => null() ! Q10 function leaf photosynt. capacity low veg.
+  real(kind=jprb), pointer :: s2_RVQDGAMMH2D(:) => null() ! Q10 funct. CO2 compensation concentration high veg.
+  real(kind=jprb), pointer :: s2_RVQDGAMML2D(:) => null() ! Q10 funct. CO2 compensation concentration low veg. 
+  real(kind=jprb), pointer :: s2_RVQDGMESH2D(:) => null() ! Q10 funct. mesophyll conductance high veg.
+  real(kind=jprb), pointer :: s2_RVQDGMESL2D(:) => null() ! Q10 funct. mesophyll conductance low veg.
+  real(kind=jprb), pointer :: s2_RVSEFOLDH2D(:) => null() ! E-folding time senescense high veg.
+  real(kind=jprb), pointer :: s2_RVSEFOLDL2D(:) => null() ! E-folding time senescense low veg.
+  real(kind=jprb), pointer :: s2_RVT1AMMAXH2D(:) => null() ! Min. ref. temp. response funct. leaf photosynt. capacity high veg.
+  real(kind=jprb), pointer :: s2_RVT1AMMAXL2D(:) => null() ! Min. ref. temp. response funct. leaf photosynt. capacity low veg.
+  real(kind=jprb), pointer :: s2_RVT1GMESH2D(:) => null() ! Min. ref. temp. response funct. mesophyll conductance high veg
+  real(kind=jprb), pointer :: s2_RVT1GMESL2D(:) => null() ! Min. ref. temp. response funct. mesophyll conductance low veg.
+  real(kind=jprb), pointer :: s2_RVT2AMMAXH2D(:) => null() ! Max. ref. temp. response funct. leaf photosynt. capacity high veg.
+  real(kind=jprb), pointer :: s2_RVT2AMMAXL2D(:) => null() ! Max. ref. temp. response funct. leaf photosynt. capacity low veg.
+  real(kind=jprb), pointer :: s2_RVT2GMESH2D(:) => null() ! Max. ref. temp. response funct. mesophyll conductance high veg.
+  real(kind=jprb), pointer :: s2_RVT2GMESL2D(:) => null() ! Max. ref. temp. response funct. mesophyll conductance low veg.
+  real(kind=jprb), pointer :: s2_RVTOPTH2D(:) => null() ! Optimum temp. compensation point high veg.
+  real(kind=jprb), pointer :: s2_RVTOPTL2D(:) => null() ! Optimum temp. compensation point low veg.
+  real(kind=jprb), pointer :: s2_RXBOMEGAMH2D(:) => null() ! Foliage scattering coeff. high veg.
+  real(kind=jprb), pointer :: s2_RXBOMEGAML2D(:) => null() ! Foliage scattering coeff. low veg.
+  real(kind=jprb), pointer :: s2_RVRSMINB2D(:) => null() ! Bare soil minimum resistance
+  real(kind=jprb), pointer :: s2_RVANMAXH2D(:) => null() ! derived SDP
+  real(kind=jprb), pointer :: s2_RVANMAXL2D(:) => null() ! derived SDP
+  real(kind=jprb), pointer :: s2_RVBSLAI_NITROH2D(:) => null() ! derived SDP
+  real(kind=jprb), pointer :: s2_RVBSLAI_NITROL2D(:) => null() ! derived SDP
+
+! *Group S3=VSURF3: 3D surface spatially distributed fields
+  real(kind=jprb), pointer :: s3_RCGDRYM3D(:,:) => null() ! Heat capacity of soil 
+  real(kind=jprb), pointer :: s3_RLAMBDAM3D(:,:) => null() ! Lambda factor for van Genuchten
+  real(kind=jprb), pointer :: s3_RMVGALPHA3D(:,:) => null() ! Alpha in van Genuchten
+  real(kind=jprb), pointer :: s3_RNFACM3D(:,:) => null() ! N exponent in van Genuchten
+  real(kind=jprb), pointer :: s3_RWCONSM3D(:,:) => null() ! Water conductivity at saturation
+  real(kind=jprb), pointer :: s3_RWRESTM3D(:,:) => null() ! van Genuchten rwrst
+  real(kind=jprb), pointer :: s3_RWSATM3D(:,:) => null() ! Soil water content at saturation
+  real(kind=jprb), pointer :: s3_RVROOTSAH3D(:,:) => null() ! Percentage of roots in each soil layer high veg.
+  real(kind=jprb), pointer :: s3_RVROOTSAL3D(:,:) => null() ! Percentage of roots in each soil layer low veg.
+  real(kind=jprb), pointer :: s3_RLAMBDADRYM3D(:,:) => null() ! derived SDP 
+  real(kind=jprb), pointer :: s3_RLAMSAT1M3D(:,:) => null() ! derived SDP 
+  real(kind=jprb), pointer :: s3_RRCSOILM3D(:,:) => null() ! derived SDP 
+  real(kind=jprb), pointer :: s3_RWCAPM3D(:,:) => null() ! derived SDP 
+  real(kind=jprb), pointer :: s3_RWPWPM3D(:,:) => null() ! derived SDP 
+  real(kind=jprb), pointer :: s3_RMFACM3D(:,:) => null() ! derived SDP 
+  real(kind=jprb), pointer :: s3_RDMAXM3D(:,:) => null() ! derived SDP 
+  real(kind=jprb), pointer :: s3_RDMINM3D(:,:) => null() ! derived SDP 
+
   ! Group VP=VCLIP: deep soil diagnostic fields
   real(kind=jprb), pointer :: vp_tpc(:) => null()
   real(kind=jprb), pointer :: vp_wpc(:) => null()
@@ -302,6 +397,8 @@ type, extends(field_access_base) :: field_access
   real(kind=jprb), pointer :: vn_acpr(:) => null() 
   real(kind=jprb), pointer :: vn_accpr(:) => null() 
   real(kind=jprb), pointer :: vn_accpr5(:) => null() 
+  real(kind=jprb), pointer :: vn_acclitot(:) => null() 
+  real(kind=jprb), pointer :: vn_acclitot5(:) => null() 
   ! Group VH=VCLIH: convective cloud diagnostic fields
    real(kind=jprb), pointer :: vh_tcch(:) => null()
    real(kind=jprb), pointer :: vh_scch(:) => null()
@@ -362,6 +459,9 @@ type, extends(field_access_base) :: field_access
    real(kind=jprb), pointer :: vd_msl(:) => null() 
    real(kind=jprb), pointer :: vd_sp(:) => null() 
    real(kind=jprb), pointer :: vd_tcc(:) => null() 
+
+   real(kind=jprb), pointer :: vd_scf(:) => null() 
+
    real(kind=jprb), pointer :: vd_10u(:) => null() 
    real(kind=jprb), pointer :: vd_10v(:) => null() 
    real(kind=jprb), pointer :: vd_2t(:) => null() 
@@ -468,7 +568,8 @@ type, extends(field_access_base) :: field_access
    real(kind=jprb), pointer :: vd_ztwetb0(:) => null() 
    real(kind=jprb), pointer :: vd_ztwetb1(:) => null() 
    real(kind=jprb), pointer :: vd_tcghg(:) => null() 
-   real(kind=jprb), pointer :: vd_tcchem(:) => null() 
+   real(kind=jprb), pointer :: vd_tcchem(:) => null()
+   real(kind=jprb), pointer :: vd_trcchem(:) => null() 
    real(kind=jprb), pointer :: vd_aerodiag(:,:) => null() 
    real(kind=jprb), pointer :: vd_aero_wvl_diag(:,:) => null() 
    real(kind=jprb), pointer :: vd_100u(:) => null() 
@@ -507,6 +608,50 @@ type, extends(field_access_base) :: field_access
 
    real(kind=jprb), pointer :: vd_sdsl(:) => null() 
 
+! Mass, ozone, energy budget terms
+   real(kind=jprb), pointer :: vd_vithe(:) => null() 
+   real(kind=jprb), pointer :: vd_vipie(:) => null()   
+   real(kind=jprb), pointer :: vd_vipile(:) => null()      
+   real(kind=jprb), pointer :: vd_vike(:) => null() 
+   real(kind=jprb), pointer :: vd_vitoe(:) => null() 
+   real(kind=jprb), pointer :: vd_viwen(:) => null() 
+   real(kind=jprb), pointer :: vd_tiviem(:) => null()
+   real(kind=jprb), pointer :: vd_tivinm(:) => null()
+   real(kind=jprb), pointer :: vd_tiviewv(:) => null()
+   real(kind=jprb), pointer :: vd_tivinwv(:) => null()
+   real(kind=jprb), pointer :: vd_tivielw(:) => null()
+   real(kind=jprb), pointer :: vd_tivinlw(:) => null()
+   real(kind=jprb), pointer :: vd_tivieiw(:) => null()
+   real(kind=jprb), pointer :: vd_tiviniw(:) => null()
+   real(kind=jprb), pointer :: vd_tivier(:) => null()
+   real(kind=jprb), pointer :: vd_tivinr(:) => null()
+   real(kind=jprb), pointer :: vd_tivies(:) => null()
+   real(kind=jprb), pointer :: vd_tivins(:) => null()
+   real(kind=jprb), pointer :: vd_tivieoz(:) => null()
+   real(kind=jprb), pointer :: vd_tivinoz(:) => null()
+   real(kind=jprb), pointer :: vd_tivisoz(:) => null()
+   real(kind=jprb), pointer :: vd_tivieen(:) => null()
+   real(kind=jprb), pointer :: vd_tivinen(:) => null()
+   real(kind=jprb), pointer :: vd_tivieg(:) => null()
+   real(kind=jprb), pointer :: vd_tiving(:) => null()
+   real(kind=jprb), pointer :: vd_tivieke(:) => null()
+   real(kind=jprb), pointer :: vd_tivinke(:) => null()
+   real(kind=jprb), pointer :: vd_tiviete(:) => null()
+   real(kind=jprb), pointer :: vd_tivinte(:) => null()
+   real(kind=jprb), pointer :: vd_tidvim(:) => null()
+   real(kind=jprb), pointer :: vd_tidviwv(:) => null()
+   real(kind=jprb), pointer :: vd_tidvilw(:) => null()
+   real(kind=jprb), pointer :: vd_tidviiw(:) => null()
+   real(kind=jprb), pointer :: vd_tidvir(:) => null()
+   real(kind=jprb), pointer :: vd_tidvis(:) => null()
+   real(kind=jprb), pointer :: vd_tidvioz(:) => null()
+   real(kind=jprb), pointer :: vd_tidvien(:) => null()
+   real(kind=jprb), pointer :: vd_tidvig(:) => null()
+   real(kind=jprb), pointer :: vd_tidvike(:) => null()
+   real(kind=jprb), pointer :: vd_tidvite(:) => null()
+   real(kind=jprb), pointer :: vd_tidviwen(:) => null()
+   real(kind=jprb), pointer :: vd_tidviwg(:) => null()
+   
 ! * Group SM=SATSIM: (ECMWF) simulated satellite images:
    real(kind=jprb), pointer :: sm_clbt(:,:) => null()
    real(kind=jprb), pointer :: sm_csbt(:,:) => null()
@@ -554,6 +699,21 @@ type, extends(field_access_base) :: field_access
   ! * Group VK=VCLIK: Convective cloud pseudo-historic fields:
    real(kind=jprb), pointer :: vk_udgro(:) => null()
 
+  ! Group for sparky
+  real(kind=jprb), pointer :: vs_fire(:)     => null()
+  real(kind=jprb), pointer :: vs_dfmc1(:)    => null()  
+  real(kind=jprb), pointer :: vs_dfmc10(:)   => null()
+  real(kind=jprb), pointer :: vs_dfmc100(:)  => null()
+  real(kind=jprb), pointer :: vs_dfmc1000(:) => null()
+  real(kind=jprb), pointer :: vs_lfmcl(:)    => null()
+  real(kind=jprb), pointer :: vs_lfmch(:)    => null()
+  real(kind=jprb), pointer :: vs_ipr(:)      => null()
+  real(kind=jprb), pointer :: vs_ppr(:)      => null()
+  real(kind=jprb), pointer :: vs_llfl(:)     => null()
+  real(kind=jprb), pointer :: vs_lwfl(:)     => null()
+  real(kind=jprb), pointer :: vs_dffl(:)     => null()
+  real(kind=jprb), pointer :: vs_dwfl(:)     => null()
+
   class(field_access),pointer :: dm => null()
   class(field_access),pointer :: dl => null()
 
@@ -574,7 +734,7 @@ end type
 
 ! We will always work internally with lists of generic fields, identified 
 ! by their field ID. 
-integer(kind=jpim),parameter :: jpnumfids=4200
+integer(kind=jpim),parameter :: jpnumfids=4300
 ! (F2)
 type type_field_id
 !!$  integer(kind=jpim) :: u, v, div,vor,t, pd, vd, nhx, edot,vcasrs,rdlasr,&
@@ -586,12 +746,12 @@ type type_field_id
 !!$    & uom,ual,dom,dal,uen,unebh,rkth,rktqv,rktqc,&
 !!$    & lrad,irad,rspec,pre, pref, delp, extra3d,ezdiag,&
 !!$    & sp, csppt,dbbc,gws,spnl2,cspnl2,prehyds,u_mean,v_mean,orog, cori, gnordl, gnordm, ccc, lcc, mcc, hcc, tcc, &
-!!$    & sb_q, sg_f, sg_a, sg_r, rr_t, rr_w, rr_ic, cl_tcls, &
+!!$    & sb_q, sg_f, sg_a, sg_r, rr_t, rr_w, rr_ic, rr_tir, rr_tmw, cl_tcls, &
 !!$    & cl_hucls, x2_prwa, x2_prsn, vf_z0f, vf_albf, vf_emisf, vf_getrl, vf_lsm, vf_veg, vf_cvl, vf_co2typ, &
 !!$    & vf_cvh, vf_tvl, vf_tvh, vf_lail, vf_laih, vf_soty, vf_ci, vf_ucur, vf_vcur, &
 !!$    & vf_aluvp, vf_aluvd, vf_alnip, vf_alnid, &
 !!$    & vf_aluvi, vf_aluvv, vf_aluvg, vf_alnii, vf_alniv, vf_alnig, &
-!!$    & vv_arg, vv_sab, vv_hv, vv_z0h, vn_top, vn_bas, vn_acpr, vn_accpr, &
+!!$    & vv_arg, vv_sab, vv_hv, vv_z0h, vn_top, vn_bas, vn_acpr, vn_accpr, vn_acclitot, &
 !!$    & ws_char, vd_10nu, vd_10nv, vd_upd, vd_z0f, vx_oro, vx_tsc, vx_sno, est, esn, et2, eh2, &
 !!$    & ev1, ez, eh, vvel
 ! From GMV
@@ -721,8 +881,11 @@ integer(kind=jpim) :: vvel=166
 integer(kind=jpim) :: unogw=167
 integer(kind=jpim) :: vnogw=168
 integer(kind=jpim) :: nhy=169
-integer(kind=jpim) :: extcv2d=170
-integer(kind=jpim) :: extcv3d=170+jp_necv_2d_max
+integer(kind=jpim) :: lmf=170
+integer(kind=jpim) :: imf=171
+integer(kind=jpim) :: amf=172
+integer(kind=jpim) :: extcv2d=173
+integer(kind=jpim) :: extcv3d=173+jp_necv_2d_max
 
 ! ky: sorry, I don't know the rule of numbering this
 integer(kind=jpim) :: prehyds=999
@@ -752,8 +915,6 @@ integer(kind=jpim) :: rr_w=1402
 integer(kind=jpim) :: rr_fc=1403 
 integer(kind=jpim) :: rr_ic=1404
 integer(kind=jpim) :: rr_fp1=1405
-integer(kind=jpim) :: rr_tir=1406
-integer(kind=jpim) :: rr_tmw=1407
 !Group CL
 integer(kind=jpim) :: cl_tcls=1501
 integer(kind=jpim) :: cl_hucls=1502 
@@ -796,6 +957,7 @@ integer(kind=jpim) :: vf_ci=2024
 integer(kind=jpim) :: vf_ucur=2025 
 integer(kind=jpim) :: vf_vcur=2026
 integer(kind=jpim) :: vf_z0rlf=2027
+integer(kind=jpim) :: vf_esic=2030
 integer(kind=jpim) :: vf_cgpp=2032
 integer(kind=jpim) :: vf_crec=2033
 integer(kind=jpim) :: vf_sdfor=2036
@@ -811,8 +973,10 @@ integer(kind=jpim) :: vf_fca1=2060    ! fraction of calcite over dust 1st bin
 integer(kind=jpim) :: vf_fca2=2061    ! fraction of calcite over dust 2st bin
 integer(kind=jpim) :: vf_aerdep=2062  ! dust emission potential 
 integer(kind=jpim) :: vf_aerlts=2063  ! dust lifting threshold speed 
-integer(kind=jpim) :: vf_aerscc=2064  ! dust soil clay content
-integer(kind=jpim) :: vf_dsf=2065     ! dust source function
+integer(kind=jpim) :: vf_aerscc=2087  ! dust soil clay content
+integer(kind=jpim) :: vf_aerhdd=2064  ! HDD Climatology
+integer(kind=jpim) :: vf_worldregion=2065  ! socio-economic world region
+integer(kind=jpim) :: vf_dsf=2066     ! dust source function
 integer(kind=jpim) :: vf_chemflxo=2067 ! total chemistry flux (emissions + deposition) 
 integer(kind=jpim) :: vf_chemdv=2068  ! chemistry deposition velocity
 integer(kind=jpim) :: vf_nudm=2069    ! nudging mask
@@ -840,6 +1004,14 @@ integer(kind=jpim) :: vf_co2typ=2082 ! C3/C4 CO2 photosynthesis type for low veg
 
 integer(kind=jpim) :: vf_fwet=2083 ! Wetland
 
+! LAI from previous time step, for BVOC emissions
+integer(kind=jpim) :: vf_lailp=2084
+integer(kind=jpim) :: vf_laihp=2085
+! climatological PAR info, for BVOC emissions
+integer(kind=jpim) :: vf_avgpar=2086 
+! isoprene emission potential, for BVOC emissions
+integer(kind=jpim) :: vf_isop_ep=2089 
+
 ! * Group VP=VCLIP: deep soil diagnostic fields
 integer(kind=jpim) :: vp_tpc=2101 ! climatological deep layer temperature
 integer(kind=jpim) :: vp_wpc=2102 ! climatological deep layer moisture
@@ -860,6 +1032,8 @@ integer(kind=jpim) :: vn_bas=2302
 integer(kind=jpim) :: vn_acpr=2303
 integer(kind=jpim) :: vn_accpr=2304
 integer(kind=jpim) :: vn_accpr5=2305
+integer(kind=jpim) :: vn_acclitot=2306
+integer(kind=jpim) :: vn_acclitot5=2307
 ! * Group VH=VCLIH: convective cloud diagnostic fields:
 integer(kind=jpim) :: vh_tcch=2401
 integer(kind=jpim) :: vh_scch=2402
@@ -1064,7 +1238,50 @@ integer(kind=jpim) :: vd_sdsl=3153
 integer(kind=jpim) :: vd_ich4=3154
 integer(kind=jpim) :: vd_ach4=3155
 integer(kind=jpim) :: vd_ptypeocc6=3156
-
+integer(kind=jpim) :: vd_vithe=3157
+integer(kind=jpim) :: vd_vipie=3158
+integer(kind=jpim) :: vd_vipile=3159
+integer(kind=jpim) :: vd_vike=3160
+integer(kind=jpim) :: vd_vitoe=3161
+integer(kind=jpim) :: vd_viwen=3162
+integer(kind=jpim) :: vd_tiviem=3163
+integer(kind=jpim) :: vd_tivinm=3164
+integer(kind=jpim) :: vd_tiviewv=3165
+integer(kind=jpim) :: vd_tivinwv=3166
+integer(kind=jpim) :: vd_tivielw=3167
+integer(kind=jpim) :: vd_tivinlw=3168
+integer(kind=jpim) :: vd_tivieiw=3169
+integer(kind=jpim) :: vd_tiviniw=3170
+integer(kind=jpim) :: vd_tivier=3171
+integer(kind=jpim) :: vd_tivinr=3172
+integer(kind=jpim) :: vd_tivies=3173
+integer(kind=jpim) :: vd_tivins=3174
+integer(kind=jpim) :: vd_tivieoz=3175
+integer(kind=jpim) :: vd_tivinoz=3176
+integer(kind=jpim) :: vd_tivisoz=3177
+integer(kind=jpim) :: vd_tivieen=3178
+integer(kind=jpim) :: vd_tivinen=3179
+integer(kind=jpim) :: vd_tivieg=3180
+integer(kind=jpim) :: vd_tiving=3181
+integer(kind=jpim) :: vd_tivieke=3182
+integer(kind=jpim) :: vd_tivinke=3183
+integer(kind=jpim) :: vd_tiviete=3184
+integer(kind=jpim) :: vd_tivinte=3185
+integer(kind=jpim) :: vd_tidvim=3186
+integer(kind=jpim) :: vd_tidviwv=3187
+integer(kind=jpim) :: vd_tidvilw=3188
+integer(kind=jpim) :: vd_tidviiw=3189
+integer(kind=jpim) :: vd_tidvir=3190
+integer(kind=jpim) :: vd_tidvis=3191
+integer(kind=jpim) :: vd_tidvioz=3192
+integer(kind=jpim) :: vd_tidvien=3193
+integer(kind=jpim) :: vd_tidvig=3194
+integer(kind=jpim) :: vd_tidvike=3195
+integer(kind=jpim) :: vd_tidvite=3196
+integer(kind=jpim) :: vd_tidviwen=3197
+integer(kind=jpim) :: vd_tidviwg=3198
+integer(kind=jpim) :: vd_scf=3199
+integer(kind=jpim) :: vd_trcchem=3200
 
 ! Group SM=SATSIM: (ECMWF) simulated satellite images
 integer(kind=jpim) :: sm_clbt=3201
@@ -1117,8 +1334,109 @@ integer(kind=jpim) :: ww_vstrw=3808
 integer(kind=jpim) :: ww_ucurw=3809 
 integer(kind=jpim) :: ww_vcurw= 3810
 
-end type type_field_id
+! Group S2
+integer(kind=jpim) :: s2_rvcovh2d     = 3901
+integer(kind=jpim) :: s2_rvcovl2d     = 3902
+integer(kind=jpim) :: s2_rvhstrh2d    = 3903
+integer(kind=jpim) :: s2_rvhstrl2d    = 3904
+integer(kind=jpim) :: s2_rvlamskh2d   = 3905
+integer(kind=jpim) :: s2_rvlamskl2d   = 3906
+integer(kind=jpim) :: s2_rvlamsksh2d  = 3907
+integer(kind=jpim) :: s2_rvlamsksl2d  = 3908
+integer(kind=jpim) :: s2_rvrsminh2d   = 3909
+integer(kind=jpim) :: s2_rvrsminl2d   = 3910
+integer(kind=jpim) :: s2_rvz0hh2d     = 3911
+integer(kind=jpim) :: s2_rvz0hl2d     = 3912
+integer(kind=jpim) :: s2_rvz0mh2d     = 3913
+integer(kind=jpim) :: s2_rvz0ml2d     = 3914
+integer(kind=jpim) :: s2_rvahl2d      = 3915
+integer(kind=jpim) :: s2_rvammaxh2d   = 3916
+integer(kind=jpim) :: s2_rvammaxl2d   = 3917
+integer(kind=jpim) :: s2_rvbhl2d      = 3918
+integer(kind=jpim) :: s2_rvceh2d      = 3919
+integer(kind=jpim) :: s2_rvcel2d      = 3920
+integer(kind=jpim) :: s2_rvcfh2d      = 3921
+integer(kind=jpim) :: s2_rvcfl2d      = 3922
+integer(kind=jpim) :: s2_rvcnah2d     = 3923
+integer(kind=jpim) :: s2_rvcnal2d     = 3924
+integer(kind=jpim) :: s2_rvdmaxh2d    = 3925
+integer(kind=jpim) :: s2_rvdmaxl2d    = 3926
+integer(kind=jpim) :: s2_rvepsoh2d    = 3927
+integer(kind=jpim) :: s2_rvepsol2d    = 3928
+integer(kind=jpim) :: s2_rvf2ih2d     = 3929
+integer(kind=jpim) :: s2_rvf2il2d     = 3930
+integer(kind=jpim) :: s2_rvfzerosth2d = 3931
+integer(kind=jpim) :: s2_rvfzerostl2d = 3932
+integer(kind=jpim) :: s2_rvgammh2d    = 3933
+integer(kind=jpim) :: s2_rvgamml2d    = 3934
+integer(kind=jpim) :: s2_rvgch2d      = 3935
+integer(kind=jpim) :: s2_rvgcl2d      = 3936
+integer(kind=jpim) :: s2_rvgmesh2d    = 3937
+integer(kind=jpim) :: s2_rvgmesl2d    = 3938
+integer(kind=jpim) :: s2_rvlaiminh2d  = 3939
+integer(kind=jpim) :: s2_rvlaiminl2d  = 3940
+integer(kind=jpim) :: s2_rvqdammaxh2d = 3941
+integer(kind=jpim) :: s2_rvqdammaxl2d = 3942
+integer(kind=jpim) :: s2_rvqdgammh2d  = 3943
+integer(kind=jpim) :: s2_rvqdgamml2d  = 3944
+integer(kind=jpim) :: s2_rvqdgmesh2d  = 3945
+integer(kind=jpim) :: s2_rvqdgmesl2d  = 3946
+integer(kind=jpim) :: s2_rvsefoldh2d  = 3947
+integer(kind=jpim) :: s2_rvsefoldl2d  = 3948
+integer(kind=jpim) :: s2_rvt1ammaxh2d = 3949
+integer(kind=jpim) :: s2_rvt1ammaxl2d = 3950
+integer(kind=jpim) :: s2_rvt1gmesh2d  = 3951
+integer(kind=jpim) :: s2_rvt1gmesl2d  = 3952
+integer(kind=jpim) :: s2_rvt2ammaxh2d = 3953
+integer(kind=jpim) :: s2_rvt2ammaxl2d = 3954
+integer(kind=jpim) :: s2_rvt2gmesh2d  = 3955
+integer(kind=jpim) :: s2_rvt2gmesl2d  = 3956
+integer(kind=jpim) :: s2_rvtopth2d    = 3957
+integer(kind=jpim) :: s2_rvtoptl2d    = 3958
+integer(kind=jpim) :: s2_rxbomegamh2d = 3959
+integer(kind=jpim) :: s2_rxbomegaml2d = 3960
+integer(kind=jpim) :: s2_rvrsminb2d   = 3961
+integer(kind=jpim) :: s2_rvanmaxh2d   = 3962
+integer(kind=jpim) :: s2_rvanmaxl2d   = 3963
+integer(kind=jpim) :: s2_rvbslai_nitroh2d   = 3964
+integer(kind=jpim) :: s2_rvbslai_nitrol2d   = 3965
 
+! Group S3
+integer(kind=jpim) :: s3_rcgdrym3d = 4001
+integer(kind=jpim) :: s3_rlambdam3d = 4002
+integer(kind=jpim) :: s3_rmvgalpha3d = 4003
+integer(kind=jpim) :: s3_rnfacm3d = 4004
+integer(kind=jpim) :: s3_rwconsm3d = 4005
+integer(kind=jpim) :: s3_rwrestm3d = 4006
+integer(kind=jpim) :: s3_rwsatm3d  = 4007
+integer(kind=jpim) :: s3_rvrootsah3d = 4008
+integer(kind=jpim) :: s3_rvrootsal3d = 4009
+integer(kind=jpim) :: s3_rlambdadrym3d = 4010
+integer(kind=jpim) :: s3_rlamsat1m3d = 4011
+integer(kind=jpim) :: s3_rrcsoilm3d = 4012
+integer(kind=jpim) :: s3_rwcapm3d   = 4013
+integer(kind=jpim) :: s3_rwpwpm3d   = 4014
+integer(kind=jpim) :: s3_rmfacm3d   = 4015
+integer(kind=jpim) :: s3_rdmaxm3d   = 4016
+integer(kind=jpim) :: s3_rdminm3d   = 4017
+
+!Sparky fields
+
+integer(kind=jpim) :: vs_fire=4101
+integer(kind=jpim) :: vs_dfmc1=4102
+integer(kind=jpim) :: vs_dfmc10=4103
+integer(kind=jpim) :: vs_dfmc100=4104
+integer(kind=jpim) :: vs_dfmc1000=4105
+integer(kind=jpim) :: vs_lfmcl=4106
+integer(kind=jpim) :: vs_lfmch=4107
+integer(kind=jpim) :: vs_ipr=4108
+integer(kind=jpim) :: vs_ppr=4109
+integer(kind=jpim) :: vs_llfl=4110
+integer(kind=jpim) :: vs_lwfl=4111
+integer(kind=jpim) :: vs_dffl=4112
+integer(kind=jpim) :: vs_dwfl=4113
+
+end type type_field_id
 ! (F3)
 type type_dynamic_names
   character(len=JP_NAME_MAX_LEN) :: cname=''
@@ -1262,6 +1580,9 @@ call set_fvar(metadata,fid%efb2,   'efb2',    2,d2full,'Second variable EFB sche
 call set_fvar(metadata,fid%efb3,   'efb3',    2,d2full,'Third variable EFB scheme',3)
 call set_fvar(metadata,fid%mxl,   'mxl',    2,d2full,'Prognostic mixing length',3)
 call set_fvar(metadata,fid%src,   'src',    2,d2full,'Second-order flux for AROME s"rc"/2Sigma_s2 multiplied by Lambda_3',3)
+call set_fvar(metadata,fid%lmf,   'lmf',    2,d2full,'ql from AROME shallow convection',3)
+call set_fvar(metadata,fid%imf,   'imf',    2,d2full,'qi from AROME shallow convection',3)
+call set_fvar(metadata,fid%amf,   'amf',    2,d2full,'cloud fraction from AROME shallow convection',3)
 call set_fvar(metadata,fid%shtur,   'shtur',    2,d2full,'Shear source term for turbulence',3)
 call set_fvar(metadata,fid%fqtur,   'fqtur',    2,d2full,'Flux form source term for turbulence -moisture',3)
 call set_fvar(metadata,fid%fstur,   'fstur',    2,d2full,'Flux form source term for turbulence -enthalpy',3)
@@ -1348,8 +1669,6 @@ call set_fvar(metadata,fid%rr_w, 'rr_w', 1,d2none,'Superficial reservoir water c
 call set_fvar(metadata,fid%rr_fc,'rr_fc',1,d2none,'skin water content (Wl) at MF',14)
 call set_fvar(metadata,fid%rr_ic,'rr_ic',1,d2none,'Superficial reservoir ice (group RR=RESVR)',14)
 call set_fvar(metadata,fid%rr_fp1,'rr_fp1',1,d2none,'interpolated Ts for 2nd part of 927-FULLPOS',14)
-call set_fvar(metadata,fid%rr_tir, 'rr_tir', 1,d2none,'Skin temperature (Ts) (IR)',14)
-call set_fvar(metadata,fid%rr_tmw, 'rr_tmv', 1,d2none,'Skin temperature (Ts) (MW)',14)
 ! Group CL
 call set_fvar(metadata,fid%cl_tcls, 'cl_tcls', 1,d2none,'2m temperature (group CL=CLS)',15)
 call set_fvar(metadata,fid%cl_hucls,'cl_hucls',1,d2none,'2m humidity (group CL=CLS)',15)
@@ -1372,7 +1691,8 @@ call set_fvar(metadata,fid%vf_getrl,'vf_getrl',1,d2none,'Standard devaition of o
 call set_fvar(metadata,fid%vf_lsm,  'vf_lsm',  1,d2none,'Land-sea mask (group VF=VARSF)',20,KGRIB=NGRBLSM)
 call set_fvar(metadata,fid%vf_veg,  'vf_veg',  1,d2none,'Vegetation cover (group VF=VARSF)',20)
 call set_fvar(metadata,fid%vf_vrlan,  'vf_vvrlan',  1,d2none,'anisotropy of the sub-grid scale orography',20,KGRIB=NGRBISOR)
-call set_fvar(metadata,fid%vf_vrldi,  'vf_vvrldi',  1,d2none,'angle of the direction of orography with the x axis',20,KGRIB=NGRBANOR)
+call set_fvar(metadata,fid%vf_vrldi,  'vf_vvrldi',  1,d2none,&
+              &'angle of the direction of orography with the x axis',20,KGRIB=NGRBANOR)
 call set_fvar(metadata,fid%vf_sig,  'vf_sig',  1,d2none,'characteristic orographic slope',20,KGRIB=NGRBSLOR)
 call set_fvar(metadata,fid%vf_albsf,  'vf_albsf',  1,d2none,'soil shortwave albedo',20)
 call set_fvar(metadata,fid%vf_lan,  'vf_lan',  1,d2none,'fraction of land',20)
@@ -1380,7 +1700,8 @@ call set_fvar(metadata,fid%vf_sst,  'vf_sst',  1,d2none,'(open) sea surface temp
 call set_fvar(metadata,fid%vf_sss,  'vf_sss',  1,d2none,'sea surface salinity',20,KGRIB=NGRBSSS)
 call set_fvar(metadata,fid%vf_lz0h,  'vf_lz0h',  1,d2none,'logarithm of roughness length for heat',20,KGRIB=NGRBLSRH)
 call set_fvar(metadata,fid%vf_cvl,  'vf_cvl',  1,d2none,'Low vegetation cover (group VF=VARSF)',20,KGRIB=NGRBCVL)
-call set_fvar(metadata,fid%vf_co2typ,'vf_co2typ', 1,d2none,'CO2 photosynthesis type for low vegetation cover (group VF=VARSF)',20,KGRIB=NGRBCO2TYP)
+call set_fvar(metadata,fid%vf_co2typ,'vf_co2typ', 1,d2none,'CO2 photosynthesis type for low vegetation cover (group VF=VARSF)'&
+      &,20,KGRIB=NGRBCO2TYP)
 call set_fvar(metadata,fid%vf_cvh,  'vf_cvh',  1,d2none,'High vegetation cover (group VF=VARSF)',20,KGRIB=NGRBCVH)
 call set_fvar(metadata,fid%vf_fwet, 'vf_fwet',  1,d2none,'Wetland fraction (group VF=VARSF)',20,KGRIB=NGRBFWET)
 call set_fvar(metadata,fid%vf_cur,  'vf_cur',  1,d2none,'Urban cover (group VF=VARSF)',20,KGRIB=NGRBCUR)
@@ -1388,26 +1709,41 @@ call set_fvar(metadata,fid%vf_tvl,  'vf_tvl',  1,d2none,'Low vegetation type (gr
 call set_fvar(metadata,fid%vf_tvh,  'vf_tvh',  1,d2none,'High vegetation type (group VF=VARSF)',20,KGRIB=NGRBTVH)
 call set_fvar(metadata,fid%vf_lail, 'vf_lail', 1,d2none,'Low vegetation LAI (group VF=VARSF)',20,KGRIB=NGRBLAIL)
 call set_fvar(metadata,fid%vf_laih, 'vf_laih', 1,d2none,'High vegetation LAI (group VF=VARSF)',20,KGRIB=NGRBLAIH)
+call set_fvar(metadata,fid%vf_lailp, 'vf_lailp', 1,d2none,'Low vegetation LAI Prev. (group VF=VARSF)',20,KGRIB=NGRBLAILP)
+call set_fvar(metadata,fid%vf_laihp, 'vf_laihp', 1,d2none,'High vegetation LAI Prev. (group VF=VARSF)',20,KGRIB=NGRBLAIHP)
+call set_fvar(metadata,fid%vf_avgpar, 'vf_avgpar', 1,d2none,'Average PAR for BVOC emis (group VF=VARSF)',20,KGRIB=NGRBAVGPAR)
+call set_fvar(metadata,fid%vf_isop_ep, 'vf_isop_ep', 1,d2none,'Isoprene EP for BVOC emis (group VF=VARSF)',20,KGRIB=NGRBISOP_EP)
 call set_fvar(metadata,fid%vf_soty, 'vf_soty', 1,d2none,'Soil type (group VF=VARSF)',20,KGRIB=NGRBSLT)
 call set_fvar(metadata,fid%vf_clk,  'vf_clk',  1,d2none,'lake cover',20,KGRIB=NGRBCL)
 call set_fvar(metadata,fid%vf_dl,   'vf_dl',  1,d2none, 'lake depth',20,KGRIB=NGRBDL)
 call set_fvar(metadata,fid%vf_ci,   'vf_ci',   1,d2none,'Sea ice fraction (group VF=VARSF)',20,KGRIB=NGRBCI)
+call set_fvar(metadata,fid%vf_esic, 'vf_esic', 1,d2none,'Effective sea ice concentration (group VF=VARSF)',20,KGRIB=NGRBESIC)
 call set_fvar(metadata,fid%vf_ucur, 'vf_ucur', 1,d2none,'U-component of the ocean current (group VF=VARSF)',20,KGRIB=NGRBUCUR)
 call set_fvar(metadata,fid%vf_vcur, 'vf_vcur', 1,d2none,'V-component of the ocean current (group VF=VARSF)',20,KGRIB=NGRBVCUR)
 call set_fvar(metadata,fid%vf_z0rlf,'vf_z0rlf',1,d2none,'gravity * vegetation roughness length',20)
 call set_fvar(metadata,fid%vf_cgpp,'vf_cgpp',1,d2none,'GPP bias correction factor',20)
 call set_fvar(metadata,fid%vf_crec,'vf_crec',1,d2none,'REC bias correction factor',20)
 call set_fvar(metadata,fid%vf_sdfor,'vf_sdfor',1,d2none,'SD filtered orography',20,KGRIB=NGRBSDFOR)
-call set_fvar(metadata,fid%vf_aluvp,'vf_aluvp',1,d2none,'MODIS-derived parallel albedo for UV/vis radiation (group VF=VARSF)',20,KGRIB=NGRBALUVP)
-call set_fvar(metadata,fid%vf_aluvd,'vf_aluvd',1,d2none,'MODIS-derived diffuse albedo for UV/vis radiation (group VF=VARSF)',20,KGRIB=NGRBALUVD)
-call set_fvar(metadata,fid%vf_alnip,'vf_alnip',1,d2none,'MODIS-derived parallel albedo for near-IR radiation (group VF=VARSF)',20,KGRIB=NGRBALNIP)
-call set_fvar(metadata,fid%vf_alnid,'vf_alnid',1,d2none,'MODIS-derived diffuse albedo for near-IR radiation  (group VF=VARSF)',20,KGRIB=NGRBALNID)
-call set_fvar(metadata,fid%vf_aluvi,'vf_aluvi',1,d2none,'MODIS-derived isotropic albedo coeff for UV/vis radiation (group VF=VARSF)',20,KGRIB=NGRBALUVI)
-call set_fvar(metadata,fid%vf_aluvv,'vf_aluvv',1,d2none,'MODIS-derived volumetric albedo coeff for UV/vis radiation (group VF=VARSF)',20,KGRIB=NGRBALUVV)
-call set_fvar(metadata,fid%vf_aluvg,'vf_aluvg',1,d2none,'MODIS-derived geometric albedo coeff for UV/vis radiation (group VF=VARSF)',20,KGRIB=NGRBALUVG)
-call set_fvar(metadata,fid%vf_alnii,'vf_alnii',1,d2none,'MODIS-derived isotropic albedo coeff for near-IR radiation (group VF=VARSF)',20,KGRIB=NGRBALNII)
-call set_fvar(metadata,fid%vf_alniv,'vf_alniv',1,d2none,'MODIS-derived volumetric albedo coeff for near-IR radiation (group VF=VARSF)',20,KGRIB=NGRBALNIV)
-call set_fvar(metadata,fid%vf_alnig,'vf_alnig',1,d2none,'MODIS-derived geometric albedo coeff for near-IR radiation (group VF=VARSF)',20,KGRIB=NGRBALNIG)
+call set_fvar(metadata,fid%vf_aluvp,'vf_aluvp',1,d2none,'MODIS-derived parallel albedo for UV/vis radiation (group VF=VARSF)' &
+      &,20,KGRIB=NGRBALUVP)
+call set_fvar(metadata,fid%vf_aluvd,'vf_aluvd',1,d2none,'MODIS-derived diffuse albedo for UV/vis radiation (group VF=VARSF)', &
+      &20,KGRIB=NGRBALUVD)
+call set_fvar(metadata,fid%vf_alnip,'vf_alnip',1,d2none,'MODIS-derived parallel albedo for near-IR radiation (group VF=VARSF)'&
+      &,20,KGRIB=NGRBALNIP)
+call set_fvar(metadata,fid%vf_alnid,'vf_alnid',1,d2none,'MODIS-derived diffuse albedo for near-IR radiation  (group VF=VARSF)'&
+      &,20,KGRIB=NGRBALNID)
+call set_fvar(metadata,fid%vf_aluvi,'vf_aluvi',1,d2none,'MODIS-derived isotropic albedo coeff for UV/vis radiation            &
+      &(group VF=VARSF)',20,KGRIB=NGRBALUVI)
+call set_fvar(metadata,fid%vf_aluvv,'vf_aluvv',1,d2none,'MODIS-derived volumetric albedo coeff for UV/vis radiation           &
+      &(group VF=VARSF)',20,KGRIB=NGRBALUVV)
+call set_fvar(metadata,fid%vf_aluvg,'vf_aluvg',1,d2none,'MODIS-derived geometric albedo coeff for UV/vis radiation            &
+      &(group VF=VARSF)',20,KGRIB=NGRBALUVG)
+call set_fvar(metadata,fid%vf_alnii,'vf_alnii',1,d2none,'MODIS-derived isotropic albedo coeff for near-IR radiation           &
+      &(group VF=VARSF)',20,KGRIB=NGRBALNII)
+call set_fvar(metadata,fid%vf_alniv,'vf_alniv',1,d2none,'MODIS-derived volumetric albedo coeff for near-IR radiation          &
+      &(group VF=VARSF)',20,KGRIB=NGRBALNIV)
+call set_fvar(metadata,fid%vf_alnig,'vf_alnig',1,d2none,'MODIS-derived geometric albedo coeff for near-IR radiation           &
+      &(group VF=VARSF)',20,KGRIB=NGRBALNIG)
 call set_fvar(metadata,fid%vf_fp1 ,    'vf_fp1',1,d2none,' surface orography in the 2nd part of fullpos-927',20)
 call set_fvar(metadata,fid%vf_so2dd ,  'vf_so2dd',1,d2none,' sulphate dry dep velocity',20)
 call set_fvar(metadata,fid%vf_dmso ,   'vf_dmso',1,d2none,' oceanic DMS',20)
@@ -1417,6 +1753,8 @@ call set_fvar(metadata,fid%vf_fca2,    'vf_fca2',1,d2none,' fraction of calcite 
 call set_fvar(metadata,fid%vf_aerdep,  'vf_aerdep',1,d2none,' dust emission potential',20) 
 call set_fvar(metadata,fid%vf_aerlts,  'vf_aerlts',1,d2none,' dust lifting threshold speed ',20)
 call set_fvar(metadata,fid%vf_aerscc,  'vf_aerscc',1,d2none,' dust soil clay content',20)
+call set_fvar(metadata,fid%vf_aerhdd,  'vf_aerhdd',1,d2none,' HDD climatology',20)
+call set_fvar(metadata,fid%vf_worldregion,  'vf_worldregion',1,d2none,' world region type',20)
 call set_fvar(metadata,fid%vf_dsf,  'vf_dsf',1,d2none,' dust source function',20)
 call set_fvar(metadata,fid%vf_dsz,  'vf_dsz',1,d2none,' dust size distribution modulation',20)
 call set_fvar(metadata,fid%vf_chemflxo, 'vf_chemflxo',2,d2chemflxo,' total chemistry flux',20)
@@ -1429,6 +1767,92 @@ call set_fvar(metadata,fid%vf_emis2daux, 'vf_emis2d',2,d2emis2daux,' 2D emission
 ! Group VP
 call set_fvar(metadata,fid%vp_tpc,   'vp_tpc',1,d2none,'climatological deep layer temperature',21)
 call set_fvar(metadata,fid%vp_wpc,   'vp_wpc',1,d2none,'climatological deep layer moisture',21)
+
+! Group S2=VSURF2: 2D surface spatially distributed fields
+call set_fvar(metadata,fid%s2_rvcovh2d,   's2_rvcovh2d',1,d2none,'Cover vegetation for high veg',39)
+call set_fvar(metadata,fid%s2_rvcovl2d,   's2_rvcovl2d',1,d2none,'Cover vegetation for low veg',39)
+call set_fvar(metadata,fid%s2_rvhstrh2d,   's2_rvhstrh2d',1,d2none,'Param. in humidity stress function high veg',39)
+call set_fvar(metadata,fid%s2_rvhstrl2d,   's2_rvhstrl2d',1,d2none,'Param. in humidity stress function low veg',39)
+call set_fvar(metadata,fid%s2_rvlamskh2d,   's2_rvlamskh2d',1,d2none,'Unstable skin layer conduct. High veg',39)
+call set_fvar(metadata,fid%s2_rvlamskl2d,   's2_rvlamskl2d',1,d2none,'Unstable skin layer conduct. Low veg',39)
+call set_fvar(metadata,fid%s2_rvlamsksh2d,   's2_rvlamsksh2d',1,d2none,'Stable skin layer conduct. High veg',39)
+call set_fvar(metadata,fid%s2_rvlamsksl2d,   's2_rvlamsksl2d',1,d2none,'Stable skin layer conduct. Low veg',39)
+call set_fvar(metadata,fid%s2_rvrsminh2d,   's2_rvrsminh2d',1,d2none,'Min. Stomatal resistance. High veg',39)
+call set_fvar(metadata,fid%s2_rvrsminl2d,   's2_rvrsminl2d',1,d2none,'Min. Stomatal resistance. Low veg',39)
+call set_fvar(metadata,fid%s2_rvz0hh2d,   's2_rvz0hh2d',1,d2none,'Roughness length of heat high veg',39)
+call set_fvar(metadata,fid%s2_rvz0hl2d,   's2_rvz0hl2d',1,d2none,'Roughness length of heat low veg',39)
+call set_fvar(metadata,fid%s2_rvz0mh2d,   's2_rvz0mh2d',1,d2none,'Roughness length of momentum high veg',39)
+call set_fvar(metadata,fid%s2_rvz0ml2d,   's2_rvz0ml2d',1,d2none,'Roughness length of momentum low veg',39)
+call set_fvar(metadata,fid%s2_rvahl2d,   's2_rvahl2d',1,d2none,'Coef. herbaceous water stress response low veg',39)
+call set_fvar(metadata,fid%s2_rvammaxh2d,   's2_rvammaxh2d',1,d2none,'Leaf photosynthetic capacity high veg',39)
+call set_fvar(metadata,fid%s2_rvammaxl2d,   's2_rvammaxl2d',1,d2none,'Leaf photosynthetic capacity low veg',39)
+call set_fvar(metadata,fid%s2_rvbhl2d,   's2_rvbhl2d',1,d2none,'Coef. herbaceous water stress response low veg',39)
+call set_fvar(metadata,fid%s2_rvceh2d,   's2_rvceh2d',1,d2none,'SLA sensitivity to nitrogen concentration high veg',39)
+call set_fvar(metadata,fid%s2_rvcel2d,   's2_rvcel2d',1,d2none,'SLA sensitivity to nitrogen concentration low veg',39)
+call set_fvar(metadata,fid%s2_rvcfh2d,   's2_rvcfh2d',1,d2none,'Lethal min value of SLA high veg',39)
+call set_fvar(metadata,fid%s2_rvcfl2d,   's2_rvcfl2d',1,d2none,'Lethal min value of SLA low veg',39)
+call set_fvar(metadata,fid%s2_rvcnah2d,   's2_rvcnah2d',1,d2none,'Nitrogen concentration of active biomass high veg',39)
+call set_fvar(metadata,fid%s2_rvcnal2d,   's2_rvcnal2d',1,d2none,'Nitrogen concentration of active biomass low veg',39)
+call set_fvar(metadata,fid%s2_rvdmaxh2d,   's2_rvdmaxh2d',1,d2none,'Max. especific humidity deficit tolerated by high veg',39)
+call set_fvar(metadata,fid%s2_rvdmaxl2d,   's2_rvdmaxl2d',1,d2none,'Max. especific humidity deficit tolerated by low veg',39)
+call set_fvar(metadata,fid%s2_rvepsoh2d,   's2_rvepsoh2d',1,d2none,'Max. initial quantum use efficiency high veg',39)
+call set_fvar(metadata,fid%s2_rvepsol2d,   's2_rvepsol2d',1,d2none,'Max. initial quantum use efficiency low veg',39)
+call set_fvar(metadata,fid%s2_rvf2ih2d,   's2_rvf2ih2d',1,d2none,'Critical normalized swc for stress parameterisation high veg',39)
+call set_fvar(metadata,fid%s2_rvf2il2d,   's2_rvf2il2d',1,d2none,'Critical normalized swc for stress parameterisation low veg',39)
+call set_fvar(metadata,fid%s2_rvfzerosth2d,   's2_rvfzerosth2d',1,d2none,'None high',39)
+call set_fvar(metadata,fid%s2_rvfzerostl2d,   's2_rvfzerostl2d',1,d2none,'None low',39)
+call set_fvar(metadata,fid%s2_rvgammh2d,   's2_rvgammh2d',1,d2none,'CO2 compensation concentration high veg',39)
+call set_fvar(metadata,fid%s2_rvgamml2d,   's2_rvgamml2d',1,d2none,'CO2 compensation concentration low veg',39)
+call set_fvar(metadata,fid%s2_rvgch2d,   's2_rvgch2d',1,d2none,'Cuticular conductance high veg',39)
+call set_fvar(metadata,fid%s2_rvgcl2d,   's2_rvgcl2d',1,d2none,'Cuticular conductance low veg',39)
+call set_fvar(metadata,fid%s2_rvgmesh2d,   's2_rvgmesh2d',1,d2none,'Mesophyll conductance high veg',39)
+call set_fvar(metadata,fid%s2_rvgmesl2d,   's2_rvgmesl2d',1,d2none,'Mesophyll conductance low veg',39)
+call set_fvar(metadata,fid%s2_rvlaiminh2d,   's2_rvlaiminh2d',1,d2none,'Min. LAI high veg',39)
+call set_fvar(metadata,fid%s2_rvlaiminl2d,   's2_rvlaiminl2d',1,d2none,'Min. LAI low veg',39)
+call set_fvar(metadata,fid%s2_rvqdammaxh2d,   's2_rvqdammaxh2d',1,d2none,'Q10 function leaf photosynt. capacity high veg',39)
+call set_fvar(metadata,fid%s2_rvqdammaxl2d,   's2_rvqdammaxl2d',1,d2none,'Q10 function leaf photosynt. capacity low veg',39)
+call set_fvar(metadata,fid%s2_rvqdgammh2d,   's2_rvqdgammh2d',1,d2none,'Q10 funct. CO2 compensation concentration high veg',39)
+call set_fvar(metadata,fid%s2_rvqdgamml2d,   's2_rvqdgamml2d',1,d2none,'Q10 funct. CO2 compensation concentration low veg',39)
+call set_fvar(metadata,fid%s2_rvqdgmesh2d,   's2_rvqdgmesh2d',1,d2none,'Q10 funct. mesophyll conductance high veg',39)
+call set_fvar(metadata,fid%s2_rvqdgmesl2d,   's2_rvqdgmesl2d',1,d2none,'Q10 funct. mesophyll conductance low veg',39)
+call set_fvar(metadata,fid%s2_rvsefoldh2d,   's2_rvsefoldh2d',1,d2none,'E-folding time senescense high veg',39)
+call set_fvar(metadata,fid%s2_rvsefoldl2d,   's2_rvsefoldl2d',1,d2none,'E-folding time senescense low veg',39)
+call set_fvar(metadata,fid%s2_rvt1ammaxh2d,   's2_rvt1ammaxh2d',1,d2none,'Min. ref. temp. response funct. leaf photosynt. capacity high veg',39)
+call set_fvar(metadata,fid%s2_rvt1ammaxl2d,   's2_rvt1ammaxl2d',1,d2none,'Min. ref. temp. response funct. leaf photosynt. capacity low veg',39)
+call set_fvar(metadata,fid%s2_rvt1gmesh2d,   's2_rvt1gmesh2d',1,d2none,'Min. ref. temp. response funct. mesophyll conductance high veg',39)
+call set_fvar(metadata,fid%s2_rvt1gmesl2d,   's2_rvt1gmesl2d',1,d2none,'Min. ref. temp. response funct. mesophyll conductance low veg',39)
+call set_fvar(metadata,fid%s2_rvt2ammaxh2d,   's2_rvt2ammaxh2d',1,d2none,'Max. ref. temp. response funct. leaf photosynt. capacity high veg',39)
+call set_fvar(metadata,fid%s2_rvt2ammaxl2d,   's2_rvt2ammaxl2d',1,d2none,'Max. ref. temp. response funct. leaf photosynt. capacity low veg',39)
+call set_fvar(metadata,fid%s2_rvt2gmesh2d,   's2_rvt2gmesh2d',1,d2none,'Max. ref. temp. response funct. mesophyll conductance high veg',39)
+call set_fvar(metadata,fid%s2_rvt2gmesl2d,   's2_rvt2gmesl2d',1,d2none,'Max. ref. temp. response funct. mesophyll conductance low veg',39)
+call set_fvar(metadata,fid%s2_rvtopth2d,   's2_rvtopth2d',1,d2none,'Optimum temp. compensation point high veg',39)
+call set_fvar(metadata,fid%s2_rvtoptl2d,   's2_rvtoptl2d',1,d2none,'Optimum temp. compensation point low veg',39)
+call set_fvar(metadata,fid%s2_rxbomegamh2d,   's2_rxbomegamh2d',1,d2none,'Foliage scattering coeff. high veg',39)
+call set_fvar(metadata,fid%s2_rxbomegaml2d,   's2_rxbomegaml2d',1,d2none,'Foliage scattering coeff. low veg',39)
+call set_fvar(metadata,fid%s2_rvrsminb2d,   's2_rvrsminb2d',1,d2none,'Bare soil minimum resistance',39)
+call set_fvar(metadata,fid%s2_rvanmaxh2d,   's2_rvanmaxh2d',1,d2none,'Derived SDP high',39)
+call set_fvar(metadata,fid%s2_rvanmaxl2d,   's2_rvanmaxl2d',1,d2none,'Derived SDP low',39)
+call set_fvar(metadata,fid%s2_rvbslai_nitroh2d,   's2_rvbslai_nitroh2d',1,d2none,'Derived SDP high',39)
+call set_fvar(metadata,fid%s2_rvbslai_nitrol2d,   's2_rvbslai_nitroh2d',1,d2none,'Derived SDP low',39)
+
+! Group S3=VSURF3: 3D surface spatially distributed fields
+call set_fvar(metadata,fid%s3_rcgdrym3d,'s3_rcgdrym3d',2,d2soil,'Heat capacity of soil',40)
+call set_fvar(metadata,fid%s3_rlambdam3d,'s3_rlambdam3d',2,d2soil,'Lambda factor for van Genuchten',40)
+call set_fvar(metadata,fid%s3_rmvgalpha3d,'s3_rmvgalpha3d',2,d2soil,'Alpha in van Genuchten',40)
+call set_fvar(metadata,fid%s3_rnfacm3d,'s3_rnfacm3d',2,d2soil,'N exponent in van Genuchten',40)
+call set_fvar(metadata,fid%s3_rwconsm3d,'s3_rwconsm3d',2,d2soil,'Water conductivity at saturation',40)
+call set_fvar(metadata,fid%s3_rwrestm3d,'s3_rwrestm3d',2,d2soil,'van Genuchten rwrst',40)
+call set_fvar(metadata,fid%s3_rwsatm3d,'s3_rwsatm3d',2,d2soil,'Soil water content at saturation',40)
+call set_fvar(metadata,fid%s3_rvrootsah3d,'s3_rvrootsah3d',2,d2soil,'Percentage of roots in each soil layer high veg',40)
+call set_fvar(metadata,fid%s3_rvrootsal3d,'s3_rvrootsal3d',2,d2soil,'Percentage of roots in each soil layer low veg',40)
+call set_fvar(metadata,fid%s3_rlambdadrym3d,'s3_rlambdadrym3d',2,d2soil,'derived SDP',40)
+call set_fvar(metadata,fid%s3_rlamsat1m3d,'s3_rlamsat1m3d',2,d2soil,'derived SDP',40)
+call set_fvar(metadata,fid%s3_rrcsoilm3d,'s3_rrcsoilm3d',2,d2soil,'derived SDP',40)
+call set_fvar(metadata,fid%s3_rwcapm3d,'s3_rwcapm3d',2,d2soil,'derived SDP',40)
+call set_fvar(metadata,fid%s3_rwpwpm3d,'s3_rwpwpm3d',2,d2soil,'derived SDP',40)
+call set_fvar(metadata,fid%s3_rmfacm3d,'s3_rmfacm3d',2,d2soil,'derived SDP',40)
+call set_fvar(metadata,fid%s3_rdmaxm3d,'s3_rdmaxm3d',2,d2soil,'derived SDP',40)
+call set_fvar(metadata,fid%s3_rdminm3d,'s3_rdminm3d',2,d2soil,'derived SDP',40)
 
 ! Group VV=VCLIV: vegetation diagnostic fields
 call set_fvar(metadata,fid%vv_arg,  'vv_arg',1,d2none,'Silt percentage within soil (group VV=VCLIV)',22)
@@ -1447,6 +1871,8 @@ call set_fvar(metadata,fid%vn_bas,'vn_bas',1,d2none,'index of convective cloud b
 call set_fvar(metadata,fid%vn_acpr,'vn_acpr',1,d2none,'averaged cumulative precipitation (group VN=VCLIN)',23)
 call set_fvar(metadata,fid%vn_accpr,'vn_accpr',1,d2none,'accumulated total precipitation for assimilation (group VN=VCLIN)',23)
 call set_fvar(metadata,fid%vn_accpr5,'vn_accpr5',1,d2none,'accumulated total precipitation trajectory for assimilation (group VN=VCLIN)',23)
+call set_fvar(metadata,fid%vn_acclitot,'vn_acclitot',1,d2none,'accumulated lightning for assimilation (group VN=VCLIN)',23)
+call set_fvar(metadata,fid%vn_acclitot5,'vn_acclitot5',1,d2none,'accumulated lightning trajectory for assimilation (group VN=VCLIN)',23)
 ! Group VH
 call set_fvar(metadata,fid%vh_tcch,'vh_tcch',1,d2none,'total convective cloudiness',24)
 call set_fvar(metadata,fid%vh_scch,'vh_scch',1,d2none,'convective cloud summit',24)
@@ -1510,6 +1936,7 @@ call set_fvar(metadata,fid%vd_rec,'vd_rec',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_msl,'vd_msl',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_sp,'vd_sp',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_tcc,'vd_tcc',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_scf,'vd_scf',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_10u,'vd_10u',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_10v,'vd_10v',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_2t,'vd_2t',1,d2none,'',30)
@@ -1617,6 +2044,7 @@ call set_fvar(metadata,fid%vd_ztwetb0,'vd_ztwetb0',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_ztwetb1,'vd_ztwetb1',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_tcghg,'vd_tcghg',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_tcchem,'vd_tcchem',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_trcchem,'vd_trcchem',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_aerodiag,'vd_aerodiag',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_aero_wvl_diag,'vd_aero_vwl_diag',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_100u,'vd_100u',1,d2none,'',30)
@@ -1652,6 +2080,48 @@ call set_fvar(metadata,fid%vd_licga6,'vd_licga6',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_ptypeocc6,'vd_ptypeocc6',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_200u,'vd_200u',1,d2none,'',30)
 call set_fvar(metadata,fid%vd_200v,'vd_200v',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_vithe,'vd_vithe',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_vipie,'vd_vipie',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_vipile,'vd_vipile',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_vike,'vd_vike',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_vitoe,'vd_vitoe',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_viwen,'vd_viwen',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tiviem,'vd_tiviem',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinm,'vd_tivinm',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tiviewv,'vd_tiviewv',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinwv,'vd_tivinwv',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivielw,'vd_tivielw',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinlw,'vd_tivinlw',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivieiw,'vd_tivieiw',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tiviniw,'vd_tiviniw',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivier,'vd_tivier',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinr,'vd_tivinr',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivies,'vd_tivies',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivins,'vd_tivins',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivieoz,'vd_tivieoz',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinoz,'vd_tivinoz',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivisoz,'vd_tivisoz',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivieen,'vd_tivieen',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinen,'vd_tivinen',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivieg,'vd_tivieg',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tiving,'vd_tiving',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivieke,'vd_tivieke',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinke,'vd_tivinke',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tiviete,'vd_tiviete',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tivinte,'vd_tivinte',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvim,'vd_tidvim',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidviwv,'vd_tidviwv',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvilw,'vd_tidvilw',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidviiw,'vd_tidviiw',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvir,'vd_tidvir',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvis,'vd_tidvis',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvioz,'vd_tidvioz',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvien,'vd_tidvien',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvig,'vd_tidvig',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvike,'vd_tidvike',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidvite,'vd_tidvite',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidviwen,'vd_tidviwen',1,d2none,'',30)
+call set_fvar(metadata,fid%vd_tidviwg,'vd_tidviwg',1,d2none,'',30)
 
 call set_fvar(metadata,fid%vd_sdsl,'vd_sdsl',1,d2none,'',30)
 
@@ -1713,6 +2183,20 @@ do jfid=compo_3d_first+ndyn_names, compo_3d_last
   call set_fvar(metadata,jfid,clname,2,d2full,'Atomospheric composition 3D field',3)
 enddo
 
+! Sparky fields
+call set_fvar(metadata,fid%vs_fire,'vs_fire',1,d2none,'Fire burning',0,kgrib=210097)
+call set_fvar(metadata,fid%vs_dfmc1,'vs_dfmc1',1,d2none,'1h Dead Fuel Moisture',39,kgrib=232012)
+call set_fvar(metadata,fid%vs_dfmc10,'vs_dfmc10',1,d2none,'10h Dead Fuel Moisture',39,kgrib=232013)
+call set_fvar(metadata,fid%vs_dfmc100,'vs_dfmc100',1,d2none,'100h Dead Fuel Moisture',39,kgrib=232014)
+call set_fvar(metadata,fid%vs_dfmc1000,'vs_dfmc1000',1,d2none,'1000h Dead Fuel Moisture',39,kgrib=232015)
+call set_fvar(metadata,fid%vs_lfmcl,'vs_lfmcl',1,d2none,'Low Live Fuel Moisture',39,KGRIB=232006)
+call set_fvar(metadata,fid%vs_lfmch,'vs_lfmch',1,d2none,'High Live Fuel Moisture',39,KGRIB=232011)
+call set_fvar(metadata,fid%vs_ipr,'vs_ipr',1,d2none,'Prior Timestep Total Precipitation',39)
+call set_fvar(metadata,fid%vs_ppr,'vs_ppr',1,d2none,'Prior Timestep Precipitation Flag',39)
+call set_fvar(metadata,fid%vs_llfl,'vs_llfl',1,d2none,'Live Leaf Fuel Load',39,kgrib=232007)
+call set_fvar(metadata,fid%vs_lwfl,'vs_lwfl',1,d2none,'Live Wood Fuel Load',39,kgrib=232008)
+call set_fvar(metadata,fid%vs_dffl,'vs_dffl',1,d2none,'Dead Foliage Fuel Load',39,kgrib=232009)
+call set_fvar(metadata,fid%vs_dwfl,'vs_dwfl',1,d2none,'Dead Wood Fuel Load',39,kgrib=232010)
 
 ! Canari 2D and 3D model errors
 call set_fvar(metadata,fid%est,'est',1,d2none,'2D model errors statistics',0)
@@ -1723,7 +2207,7 @@ call set_fvar(metadata,fid%ev1,'ev1',1,d2none,'2D model errors statistics',0)
 call set_fvar(metadata,fid%ez, 'ez', 2,d2full,'3D model errors statistics',0)
 call set_fvar(metadata,fid%eh, 'eh', 2,d2full,'3D model errors statistics',0)
 ! SLB2 fields (whatever they are - NFTBC AJG)
-call set_fvar(metadata,fid%vvel,'vvel',2,d2full,'Vertical velocity',0)
+call set_fvar(metadata,fid%vvel,'vvel',2,d2full,'Vertical velocity',39)
 
 IF (LHOOK) CALL DR_HOOK('FIELD_DEFINITIONS:MAIN_FIELD_SET_METADATA',1,ZHOOK_HANDLE)
 end subroutine main_field_set_metadata
@@ -1917,6 +2401,12 @@ case(fid%mxl)
   this%mxl  => z2d
 case(fid%src)
   this%src  => z2d
+case(fid%lmf)
+  this%lmf  => z2d
+case(fid%imf)
+  this%imf  => z2d
+case(fid%amf)
+  this%amf  => z2d
 case(fid%shtur)
   this%shtur  => z2d
 case(fid%fqtur)
@@ -2143,6 +2633,14 @@ case(fid%vf_lail)
   this%vf_lail  => z1d
 case(fid%vf_laih)
   this%vf_laih  => z1d
+case(fid%vf_lailp)
+  this%vf_lailp  => z1d
+case(fid%vf_laihp)
+  this%vf_laihp  => z1d
+case(fid%vf_avgpar)
+  this%vf_avgpar  => z1d
+case(fid%vf_isop_ep)
+  this%vf_isop_ep  => z1d
 case(fid%vf_soty)
   this%vf_soty  => z1d
 case(fid%vf_clk)
@@ -2151,6 +2649,8 @@ case(fid%vf_dl)
   this%vf_dl  => z1d
 case(fid%vf_ci)
   this%vf_ci  => z1d
+case(fid%vf_esic)
+  this%vf_esic  => z1d
 case(fid%vf_ucur)
   this%vf_ucur  => z1d
 case(fid%vf_vcur)
@@ -2201,6 +2701,10 @@ case(fid%vf_aerlts)
   this%vf_aerlts  => z1d
 case(fid%vf_aerscc)
   this%vf_aerscc  => z1d
+case(fid%vf_worldregion)
+  this%vf_worldregion  => z1d
+case(fid%vf_aerhdd)
+  this%vf_aerhdd  => z1d
 case(fid%vf_dsf)
   this%vf_dsf  => z1d
 case(fid%vf_dsz)
@@ -2260,6 +2764,10 @@ case(fid%vn_accpr)
   this%vn_accpr  => z1d
 case(fid%vn_accpr5)
   this%vn_accpr5  => z1d
+case(fid%vn_acclitot)
+  this%vn_acclitot  => z1d
+case(fid%vn_acclitot5)
+  this%vn_acclitot5  => z1d
 ! Group VH
 case(fid%vh_tcch)
   this%vh_tcch  => z1d
@@ -2423,6 +2931,8 @@ case(fid%vd_sp)
   this%vd_sp  => z1d
 case(fid%vd_tcc)
   this%vd_tcc  => z1d
+case(fid%vd_scf)
+  this%vd_scf  => z1d
 case(fid%vd_10u)
   this%vd_10u  => z1d
 case(fid%vd_10v)
@@ -2637,6 +3147,8 @@ case(fid%vd_tcghg)
   this%vd_tcghg  => z1d
 case(fid%vd_tcchem)
   this%vd_tcchem  => z1d
+case(fid%vd_trcchem)
+  this%vd_trcchem  => z1d
 case(fid%vd_aerodiag)
   this%vd_aerodiag  => z2d
 case(fid%vd_aero_wvl_diag)
@@ -2709,6 +3221,90 @@ case(fid%vd_200v)
   this%vd_200v  => z1d
 case(fid%vd_sdsl)
   this%vd_sdsl  => z1d
+case(fid%vd_vithe)
+  this%vd_vithe  => z1d
+case(fid%vd_vipie)
+  this%vd_vipie  => z1d
+case(fid%vd_vipile)
+  this%vd_vipile  => z1d  
+case(fid%vd_vike)
+  this%vd_vike  => z1d  
+case(fid%vd_vitoe)
+  this%vd_vitoe  => z1d  
+case(fid%vd_viwen)
+  this%vd_viwen  => z1d  
+case(fid%vd_tiviem)
+  this%vd_tiviem => z1d
+case(fid%vd_tivinm)
+  this%vd_tivinm => z1d
+case(fid%vd_tiviewv)
+  this%vd_tiviewv => z1d
+case(fid%vd_tivinwv)
+  this%vd_tivinwv => z1d
+case(fid%vd_tivielw)
+  this%vd_tivielw => z1d
+case(fid%vd_tivinlw)
+  this%vd_tivinlw => z1d
+case(fid%vd_tivieiw)
+  this%vd_tivieiw => z1d
+case(fid%vd_tiviniw)
+  this%vd_tiviniw => z1d
+case(fid%vd_tivier)
+  this%vd_tivier => z1d
+case(fid%vd_tivinr)
+  this%vd_tivinr => z1d
+case(fid%vd_tivies)
+  this%vd_tivies => z1d
+case(fid%vd_tivins)
+  this%vd_tivins => z1d
+case(fid%vd_tivieoz)
+  this%vd_tivieoz => z1d
+case(fid%vd_tivinoz)
+  this%vd_tivinoz => z1d
+case(fid%vd_tivisoz)
+  this%vd_tivisoz => z1d
+case(fid%vd_tivieen)
+  this%vd_tivieen => z1d
+case(fid%vd_tivinen)
+  this%vd_tivinen => z1d
+case(fid%vd_tivieg)
+  this%vd_tivieg => z1d
+case(fid%vd_tiving)
+  this%vd_tiving => z1d
+case(fid%vd_tivieke)
+  this%vd_tivieke => z1d
+case(fid%vd_tivinke)
+  this%vd_tivinke => z1d
+case(fid%vd_tiviete)
+  this%vd_tiviete => z1d
+case(fid%vd_tivinte)
+  this%vd_tivinte => z1d
+case(fid%vd_tidvim)
+  this%vd_tidvim => z1d
+case(fid%vd_tidviwv)
+  this%vd_tidviwv => z1d
+case(fid%vd_tidvilw)
+  this%vd_tidvilw => z1d
+case(fid%vd_tidviiw)
+  this%vd_tidviiw => z1d
+case(fid%vd_tidvir)
+  this%vd_tidvir => z1d
+case(fid%vd_tidvis)
+  this%vd_tidvis => z1d
+case(fid%vd_tidvioz)
+  this%vd_tidvioz => z1d
+case(fid%vd_tidvien)
+  this%vd_tidvien => z1d
+case(fid%vd_tidvig)
+  this%vd_tidvig => z1d
+case(fid%vd_tidvike)
+  this%vd_tidvike => z1d
+case(fid%vd_tidvite)
+  this%vd_tidvite => z1d
+case(fid%vd_tidviwen)
+  this%vd_tidviwen => z1d
+case(fid%vd_tidviwg)
+  this%vd_tidviwg => z1d
 
 ! Group SM
 case(fid%sm_clbt)
@@ -2750,9 +3346,207 @@ case(fid%vx_lai)
 case(fid%vx_veg)
   this%vx_veg   => z1d
 
+!Group VS (Sparky)
+case(fid%vs_fire)
+  this%vs_fire   => z1d
+case(fid%vs_dfmc1)
+  this%vs_dfmc1   => z1d
+case(fid%vs_dfmc10)
+  this%vs_dfmc10   => z1d
+case(fid%vs_dfmc100)
+  this%vs_dfmc100   => z1d
+case(fid%vs_dfmc1000)
+  this%vs_dfmc1000   => z1d
+case(fid%vs_lfmcl)
+  this%vs_lfmcl   => z1d
+case(fid%vs_lfmch)
+  this%vs_lfmch   => z1d
+case(fid%vs_ipr)
+  this%vs_ipr   => z1d
+case(fid%vs_ppr)
+  this%vs_ppr   => z1d
+case(fid%vs_llfl)
+  this%vs_llfl   => z1d
+case(fid%vs_lwfl)
+  this%vs_lwfl   => z1d
+case(fid%vs_dffl)
+  this%vs_dffl   => z1d
+case(fid%vs_dwfl)
+  this%vs_dwfl   => z1d
+
+
+
 ! SLB2
 case(fid%vvel)
   this%vvel   => z2d
+
+! S2
+case(fid%s2_rvcovh2d)
+    this%s2_rvcovh2d => z1d
+case(fid%s2_rvcovl2d)
+   this%s2_rvcovl2d => z1d
+case(fid%s2_rvhstrh2d)
+   this%s2_rvhstrh2d => z1d
+case(fid%s2_rvhstrl2d)
+   this%s2_rvhstrl2d => z1d
+case(fid%s2_rvlamskh2d)
+   this%s2_rvlamskh2d => z1d
+case(fid%s2_rvlamskl2d)
+   this%s2_rvlamskl2d => z1d
+case(fid%s2_rvlamsksh2d)
+   this%s2_rvlamsksh2d => z1d
+case(fid%s2_rvlamsksl2d)
+   this%s2_rvlamsksl2d => z1d
+case(fid%s2_rvrsminh2d)
+   this%s2_rvrsminh2d => z1d
+case(fid%s2_rvrsminl2d)
+   this%s2_rvrsminl2d => z1d
+case(fid%s2_rvz0hh2d)
+   this%s2_rvz0hh2d => z1d
+case(fid%s2_rvz0hl2d)
+   this%s2_rvz0hl2d => z1d
+case(fid%s2_rvz0mh2d)
+   this%s2_rvz0mh2d => z1d
+case(fid%s2_rvz0ml2d)
+   this%s2_rvz0ml2d => z1d
+case(fid%s2_rvahl2d)
+   this%s2_rvahl2d => z1d
+case(fid%s2_rvammaxh2d)
+   this%s2_rvammaxh2d => z1d
+case(fid%s2_rvammaxl2d)
+   this%s2_rvammaxl2d => z1d
+case(fid%s2_rvbhl2d)
+   this%s2_rvbhl2d => z1d
+case(fid%s2_rvceh2d)
+   this%s2_rvceh2d => z1d
+case(fid%s2_rvcel2d)
+   this%s2_rvcel2d => z1d
+case(fid%s2_rvcfh2d)
+   this%s2_rvcfh2d => z1d
+case(fid%s2_rvcfl2d)
+   this%s2_rvcfl2d => z1d
+case(fid%s2_rvcnah2d)
+   this%s2_rvcnah2d => z1d
+case(fid%s2_rvcnal2d)
+   this%s2_rvcnal2d => z1d
+case(fid%s2_rvdmaxh2d)
+   this%s2_rvdmaxh2d => z1d
+case(fid%s2_rvdmaxl2d)
+   this%s2_rvdmaxl2d => z1d
+case(fid%s2_rvepsoh2d)
+   this%s2_rvepsoh2d => z1d
+case(fid%s2_rvepsol2d)
+   this%s2_rvepsol2d => z1d
+case(fid%s2_rvf2ih2d)
+   this%s2_rvf2ih2d => z1d
+case(fid%s2_rvf2il2d)
+   this%s2_rvf2il2d => z1d
+case(fid%s2_rvfzerosth2d)
+   this%s2_rvfzerosth2d => z1d
+case(fid%s2_rvfzerostl2d)
+   this%s2_rvfzerostl2d => z1d
+case(fid%s2_rvgammh2d)
+   this%s2_rvgammh2d => z1d
+case(fid%s2_rvgamml2d)
+   this%s2_rvgamml2d => z1d
+case(fid%s2_rvgch2d)
+   this%s2_rvgch2d => z1d
+case(fid%s2_rvgcl2d)
+   this%s2_rvgcl2d => z1d
+case(fid%s2_rvgmesh2d)
+   this%s2_rvgmesh2d => z1d
+case(fid%s2_rvgmesl2d)
+   this%s2_rvgmesl2d => z1d
+case(fid%s2_rvlaiminh2d)
+   this%s2_rvlaiminh2d => z1d
+case(fid%s2_rvlaiminl2d)
+   this%s2_rvlaiminl2d => z1d
+case(fid%s2_rvqdammaxh2d)
+   this%s2_rvqdammaxh2d => z1d
+case(fid%s2_rvqdammaxl2d)
+   this%s2_rvqdammaxl2d => z1d
+case(fid%s2_rvqdgammh2d)
+   this%s2_rvqdgammh2d => z1d
+case(fid%s2_rvqdgamml2d)
+   this%s2_rvqdgamml2d => z1d
+case(fid%s2_rvqdgmesh2d)
+   this%s2_rvqdgmesh2d => z1d
+case(fid%s2_rvqdgmesl2d)
+   this%s2_rvqdgmesl2d => z1d
+case(fid%s2_rvsefoldh2d)
+   this%s2_rvsefoldh2d => z1d
+case(fid%s2_rvsefoldl2d)
+   this%s2_rvsefoldl2d => z1d
+case(fid%s2_rvt1ammaxh2d)
+   this%s2_rvt1ammaxh2d => z1d
+case(fid%s2_rvt1ammaxl2d)
+   this%s2_rvt1ammaxl2d => z1d
+case(fid%s2_rvt1gmesh2d)
+   this%s2_rvt1gmesh2d => z1d
+case(fid%s2_rvt1gmesl2d)
+   this%s2_rvt1gmesl2d => z1d
+case(fid%s2_rvt2ammaxh2d)
+   this%s2_rvt2ammaxh2d => z1d
+case(fid%s2_rvt2ammaxl2d)
+   this%s2_rvt2ammaxl2d => z1d
+case(fid%s2_rvt2gmesh2d)
+   this%s2_rvt2gmesh2d => z1d
+case(fid%s2_rvt2gmesl2d)
+   this%s2_rvt2gmesl2d => z1d
+case(fid%s2_rvtopth2d)
+   this%s2_rvtopth2d => z1d
+case(fid%s2_rvtoptl2d)
+   this%s2_rvtoptl2d => z1d
+case(fid%s2_rxbomegamh2d)
+   this%s2_rxbomegamh2d => z1d
+case(fid%s2_rxbomegaml2d)
+   this%s2_rxbomegaml2d => z1d
+case(fid%s2_rvrsminb2d)
+   this%s2_rvrsminb2d => z1d
+case(fid%s2_rvanmaxh2d)
+   this%s2_rvanmaxh2d => z1d
+case(fid%s2_rvanmaxl2d)
+   this%s2_rvanmaxl2d => z1d
+case(fid%s2_rvbslai_nitroh2d)
+   this%s2_rvbslai_nitroh2d => z1d
+case(fid%s2_rvbslai_nitrol2d)
+   this%s2_rvbslai_nitrol2d => z1d
+
+! S3
+case(fid%s3_rcgdrym3d)
+   this%s3_rcgdrym3d => z2d
+case(fid%s3_rlambdam3d)
+   this%s3_rlambdam3d => z2d
+case(fid%s3_rmvgalpha3d)
+   this%s3_rmvgalpha3d => z2d
+case(fid%s3_rnfacm3d)
+   this%s3_rnfacm3d => z2d
+case(fid%s3_rwconsm3d)
+   this%s3_rwconsm3d => z2d
+case(fid%s3_rwrestm3d)
+   this%s3_rwrestm3d => z2d
+case(fid%s3_rwsatm3d)
+   this%s3_rwsatm3d => z2d
+case(fid%s3_rvrootsah3d)
+   this%s3_rvrootsah3d => z2d
+case(fid%s3_rvrootsal3d)
+   this%s3_rvrootsal3d => z2d
+case(fid%s3_rlambdadrym3d)
+   this%s3_rlambdadrym3d => z2d
+case(fid%s3_rlamsat1m3d)
+   this%s3_rlamsat1m3d => z2d
+case(fid%s3_rrcsoilm3d)
+   this%s3_rrcsoilm3d => z2d
+case(fid%s3_rwcapm3d)
+   this%s3_rwcapm3d => z2d
+case(fid%s3_rwpwpm3d)
+   this%s3_rwpwpm3d => z2d
+case(fid%s3_rmfacm3d)
+   this%s3_rmfacm3d => z2d
+case(fid%s3_rdmaxm3d)
+   this%s3_rdmaxm3d => z2d
+case(fid%s3_rdminm3d)
+   this%s3_rdminm3d => z2d
 
 case default
 

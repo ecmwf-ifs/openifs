@@ -57,6 +57,13 @@ TYPE TTOPH
 !       TPSCLIM   : Temperature threshold for activation of heterogeneous
 !                   chemistry (polar stratospheric clouds temperature formation)
 
+!       ETELEM    : Molecule conservation is ensured at pressures below ETELEM (arpclim_repro and arpclim_relacs chemistry)
+!       ETRELA    : Concentrations are relaxed at pressures higher than ETRELA (arpclim_repro and arpclim_relacs chemistry)
+!       ETPSCT    : Heterogenous chemistry is computed between the ETPSCT and ETPSCB pressures (arpclim_repro and arpclim_relacs chemistry)
+!       ETPSCB    :
+!       ETHOXF    : HOx as a family at pressures below ETHOXF (arpclim_repro and arpclim_relacs chemistry)
+!       ETCHEMNO  : Vertical profiles imposed to chemical species at pressures below ETCHEMNO (arpclim_repro and arpclim_relacs chemistry)
+
 REAL(KIND=JPRB),ALLOCATABLE:: RMESOU(:)
 REAL(KIND=JPRB),ALLOCATABLE:: RMESOT(:)
 REAL(KIND=JPRB),ALLOCATABLE:: RMESOQ(:)
@@ -94,6 +101,12 @@ INTEGER(KIND=JPIM) :: NTAJUC
 INTEGER(KIND=JPIM) :: NTRELAXT
 INTEGER(KIND=JPIM) :: NTRELAXQ
 INTEGER(KIND=JPIM) :: NTRELAXU
+INTEGER(KIND=JPIM) :: CHEM_HPSC_NTOP  ! arpclim_repro and arpclim_relacs heterogeneous chemistry
+INTEGER(KIND=JPIM) :: CHEM_HPSC_NBOT  ! arpclim_repro and arpclim_relacs heterogeneous chemistry
+INTEGER(KIND=JPIM) :: CHEM_HOXF_NBOT  ! arpclim_repro and arpclim_relacs chemistry
+INTEGER(KIND=JPIM) :: CHEM_ELEM_NTOP  ! arpclim_repro and arpclim_relacs chemistry
+INTEGER(KIND=JPIM) :: CHEM_RELA_NIV   ! arpclim_repro and arpclim_relacs chemistry
+INTEGER(KIND=JPIM) :: CHEM_NO_NIV     ! arpclim_repro and arpclim_relacs chemistry  level above which the chemistry is not computed (in the mesophere)
 REAL(KIND=JPRB) :: ETQSAT
 REAL(KIND=JPRB) :: ETDIFU
 REAL(KIND=JPRB) :: ETCOEF
@@ -124,6 +137,13 @@ REAL(KIND=JPRB) :: XDRMQX
 REAL(KIND=JPRB) :: RCLX
 
 REAL(KIND=JPRB) :: TPSCLIM
+
+REAL(KIND=JPRB) :: ETELEM
+REAL(KIND=JPRB) :: ETRELA
+REAL(KIND=JPRB) :: ETPSCT 
+REAL(KIND=JPRB) :: ETPSCB
+REAL(KIND=JPRB) :: ETHOXF
+REAL(KIND=JPRB) :: ETCHEMNO
 
 END TYPE TTOPH
 

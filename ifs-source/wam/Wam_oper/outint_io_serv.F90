@@ -6,7 +6,7 @@
 ! granted to it by virtue of its status as an intergovernmental organisation
 ! nor does it submit to any jurisdiction
 
-SUBROUTINE OUTINT_IO_SERV (NIPRMOUT, BOUT, INFOBOUT, MARSTYPE, CDATE, IFCST)
+SUBROUTINE OUTINT_IO_SERV (NIPRMOUT, NINFOBOUT, BOUT, INFOBOUT, MARSTYPE, CDATE, IFCST)
 
 !----------------------------------------------------------------------
 
@@ -45,8 +45,10 @@ USE IOMULTIBUF_MOD, ONLY : IOMULTIBUF_INCR_IDX, IOMULTIBUF_INIT_IDX
 IMPLICIT NONE
 
 INTEGER(KIND=JWIM), INTENT(IN)  :: NIPRMOUT                              ! Number of integrated params
+INTEGER(KIND=JWIM), INTENT(IN)  :: NINFOBOUT                             ! 
 REAL(KIND=JWRB), DIMENSION(NPROMA_WAM, NIPRMOUT, NCHNK), INTENT(IN) :: BOUT             ! Data
-INTEGER(KIND=JWIM), DIMENSION(NIPRMOUT, 3), INTENT(IN) :: INFOBOUT      ! grib table num, grib paramid, grib ref level
+INTEGER(KIND=JWIM), DIMENSION(NIPRMOUT, NINFOBOUT), INTENT(IN) :: INFOBOUT  ! grib table num, grib paramid, grib ref level,
+                                                                            ! min wave period, max wave period
 CHARACTER(LEN=2), INTENT(IN)    :: MARSTYPE 
 CHARACTER(LEN=14), INTENT(IN)   :: CDATE
 INTEGER (KIND=JWIM), INTENT(IN) :: IFCST
@@ -91,6 +93,8 @@ IF (LHOOK) CALL DR_HOOK('OUTINT_IO_SERV',0,ZHOOK_HANDLE)
         WAMFLD%ITABLE = INFOBOUT(IFNUM,1)
         WAMFLD%IPARAM = INFOBOUT(IFNUM,2)
         WAMFLD%KLEV =   INFOBOUT(IFNUM,3)
+        WAMFLD%ITMIN =  INFOBOUT(IFNUM,4)
+        WAMFLD%ITMAX =  INFOBOUT(IFNUM,5)
         WAMFLD%CDATE = CDATE
         WAMFLD%IFCST = IFCST
         WAMFLD%MARSTYPE = MARSTYPE

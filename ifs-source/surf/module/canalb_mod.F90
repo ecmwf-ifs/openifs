@@ -1,37 +1,10 @@
-
-! (C) Copyright 2010- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!     PURPOSE
-!     -------
-!     THIS ROUTINE CALCULATES LOCAL URBAN ALBEDO AS A FUNCTION OF SOLAR ZENITH ANGLE
-
-!     INTERFACE.
-!     ----------
-!     CALLLED FROM *Surfrad*
-
-!     METHOD.
-!     canyon albedo is calculated at each timestep to account for 
-!     solar zenith angle
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     Albedo scheme based Masson 2000 shadowing, Harman 2004 matrix exchanges 
-!     and Porson 2010 formulation
-!     Original    J. McNorton      Aug 2022
-
-!     MODIFICATIONS
-!     -------------
-!==============================================================================
-
-! Modules used : 
+! nor does it submit to any jurisdiction
 
 MODULE CANALB_MOD
 CONTAINS

@@ -534,9 +534,9 @@ SUBROUTINE UPDATE(SELF, KYEAR, PMONTH, P_ETA_HL)
   ! Weight is the decimal part of PMONTH
   ZWEIGHT = PMONTH - INT(PMONTH)
 
-  ! Fold indices into the range 1-12
-  IM1 = MOD(INT(PMONTH)-1, 12)+1
-  IM2 = MOD(INT(PMONTH),   12)+1
+  ! Fold indices into the range 1-12, modulo function needed for pmonth<1.0
+  IM1 = MODULO(INT(PMONTH)-1, 12)+1
+  IM2 = MODULO(INT(PMONTH),   12)+1
 
   IY1 = KYEAR
   IY2 = KYEAR

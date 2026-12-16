@@ -103,6 +103,8 @@ SUBROUTINE CUCTRACER &
 !        M.Hamrud      01-Oct-2003 CY28 Cleaning
 !        P.Bechtold    07-Oct-2009 add scavenging
 !     R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
+!        P.Bechtold    22-May-2024 additional necessary protections for mass flux and entr/detr rates when
+!                      using averaged values from the ERA5/6 archive
 
 !----------------------------------------------------------------------
 
@@ -147,6 +149,7 @@ REAL(KIND=JPRB)   ,INTENT(INOUT) :: PTENC(KLON,KLEV,KTRAC)
 INTEGER(KIND=JPIM) :: IK, IM, JK, JL, JN
 
 REAL(KIND=JPRB) :: ZZP, ZMFA, ZIMP, ZERATE, ZPOSI, ZTSPHY, ZC, ZADVW(KLON)
+REAL(KIND=JPRB) :: ZMFU(KLON,KLEV), ZMFD(KLON,KLEV), ZUDRATE, ZDDRATE
 REAL(KIND=JPRB) :: ZRMFCMIN, ZRMFSOLCT
 
 !     ALLOCATABLE ARAYS
@@ -221,14 +224,17 @@ DO JN=1,KTRAC
     IK=JK+1
     DO JL=KIDIA,KFDIA
       IF ( LLCUMASK(JL,JK) ) THEN
-        ZERATE=PMFU(JL,JK)-PMFU(JL,IK)+PUDRATE(JL,JK)
-        ZMFA=1.0_JPRB/MAX(ZRMFCMIN,PMFU(JL,JK))
+        ZMFU(JL,JK)=MAX(PMFU(JL,JK),ZRMFCMIN)
+        ZERATE=MAX(0.0_JPRB,ZMFU(JL,JK)-PMFU(JL,IK)+PUDRATE(JL,JK))
+        ZERATE=MIN(ZERATE,ZMFU(JL,JK))
+        ZUDRATE=ZERATE-ZMFU(JL,JK)+PMFU(JL,IK)
+        ZMFA=1.0_JPRB/ZMFU(JL,JK)
         IF (JK >=KCTOP(JL) )  THEN
           ZCU(JL,JK,JN)=( PMFU(JL,IK)*ZCU(JL,IK,JN)+ZERATE*PCEN(JL,JK,JN) &
-           & -(PUDRATE(JL,JK)+PDMFUP(JL,JK)*PSCAV(JN))*ZCU(JL,IK,JN) )*ZMFA   
+           & -(ZUDRATE+PDMFUP(JL,JK)*PSCAV(JN))*ZCU(JL,IK,JN) )*ZMFA   
 ! if you have a source term dc/dt=dcdt write 
 !             ZCU(JL,JK,JN)=( PMFU(JL,IK)*ZCU(JL,IK,JN)+ZERATE*PCEN(JL,JK,JN) &
-!                           -PUDRATE(JL,JK)*ZCU(JL,IK,JN) )*ZMFA 
+!                           -ZUDRATE*ZCU(JL,IK,JN) )*ZMFA 
 !                           +dcdt(jl,ik,jn)*ptsphy
         ENDIF
       ENDIF
@@ -248,13 +254,16 @@ DO JN=1,KTRAC
             !ZCD(JL,JK,JN)=0.5_JPRB*ZCU(JL,JK,JN)+0.5_JPRB*PCEN(JL,IK,JN)
              ZCD(JL,JK,JN)=0.1_JPRB*ZCU(JL,JK,JN)+0.9_JPRB*PCEN(JL,IK,JN)
         ELSEIF ( LDDRAF(JL).AND.JK>KDTOP(JL) ) THEN
-             ZERATE=-PMFD(JL,JK)+PMFD(JL,IK)+PDDRATE(JL,JK)
-             ZMFA=1._JPRB/MIN(-ZRMFCMIN,PMFD(JL,JK))
+             ZMFD(JL,JK)=MIN(-ZRMFCMIN,PMFD(JL,JK))
+             ZERATE=MAX(0.0_JPRB,-ZMFD(JL,JK)+PMFD(JL,IK)+PDDRATE(JL,JK))
+             ZERATE=MIN(ZERATE,-ZMFD(JL,JK))
+             ZDDRATE=ZERATE-PMFD(JL,IK)+ZMFD(JL,JK)
+             ZMFA=1._JPRB/ZMFD(JL,JK)
              ZCD(JL,JK,JN)=( PMFD(JL,IK)*ZCD(JL,IK,JN)-ZERATE*PCEN(JL,IK,JN) &
-                           &+(PDDRATE(JL,JK)+PDMFDP(JL,JK)*PSCAV(JN))*ZCD(JL,IK,JN) )*ZMFA 
+                           &+(ZDDRATE+PDMFDP(JL,JK)*PSCAV(JN))*ZCD(JL,IK,JN) )*ZMFA 
 ! if you have a source term dc/dt=dcdt write 
 !             ZCD(JL,JK,JN)=( PMFD(JL,IK)*ZCD(JL,IK,JN)-ZERATE*PCEN(JL,IK,JN) &
-!                           &+PDDRATE(JL,JK)*ZCD(JL,IK,JN) &
+!                           &+ZDDRATE*ZCD(JL,IK,JN) &
 !                           &+dcdt(jl,ik,jn)*ptsphy
         ENDIF
     ENDDO

@@ -258,7 +258,7 @@ subroutine setup(                         &
   ! We need to strip the 0. and 1. and provide these limits as interval instead
   allocate(vetaf(nflevg))
   do jlev=1,nflevg
-    vetaf(jlev) = ydgeometry%yrveta%vetaf(jlev)
+    vetaf(jlev) = ydgeometry%yrvert_geom%yrveta%vetaf(jlev)
   enddo
   vertical = atlas_Vertical( levels=vetaf(1:nflevg), interval=[0._jprd,1._jprd] )
   call this%dwarf_sladv_setup(             &
@@ -527,4 +527,4 @@ end subroutine
 !------------------------------------------------------------------------------
 
 #endif
-end module
+end module mgrids_sladv_module

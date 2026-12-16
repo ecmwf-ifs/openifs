@@ -12,7 +12,6 @@
 MODULE TM5_TRACERS
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
-USE TM5_CHEM_MODULE, ONLY : NTEMP
 
 IMPLICIT NONE
 
@@ -109,25 +108,13 @@ SAVE
   ! Volcanic SO2 tracer initialize to -999
   INTEGER(KIND=JPIM) :: IVSO2=-999
 
-  ! Dummy index to track jo2 budget (but it doesn't work). Keep io2 < NCHEM+3
-  INTEGER(KIND=JPIM), PARAMETER :: IO2 = NTRACE + 2
-
 !
 ! corresponding nrr used for reaction budget calculations
 ! This table contains the information about which species 
 ! are involved in each reaction.
 !
-  REAL(KIND=JPRB),DIMENSION(NTRACE,NTEMP) :: HENRY   ! heterogeneous removal rates
-
-  INTEGER(KIND=JPIM)         :: IACID, IAIR, IH2O
 
   INTEGER(KIND=JPIM), DIMENSION(30) :: NRJ 
-
-  ! nrj and nrr used for reaction budget calculations
-  ! INTEGER(KIND=JPIM),DIMENSION(20),PARAMETER    ::  NRJ=(/ &
-  ! &         IO3,INO2,IH2O2,IHNO3,IHNO4,IN2O5,ICH2O,ICH2O, &
-  ! &         ICH3O2H,INO3,INO3,IPAN,IORGNTR,IALD2,IMGLY,IROOH, & 
-  ! &         IO2,IISPD, IACET,IACET, IISOPOOH/) 
 
 
   ! Flexible tracer number for additional chemistry schemes

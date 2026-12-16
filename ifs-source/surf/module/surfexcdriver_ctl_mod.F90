@@ -1,11 +1,86 @@
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
 
+MODULE SURFEXCDRIVER_CTL_MOD
+CONTAINS
+SUBROUTINE SURFEXCDRIVER_CTL(CDCONF &
+ & , KIDIA, KFDIA, KLON, KLEVS, KTILES, KVTYPES, KDIAG, KSTEP &
+ & , KLEVSN, KLEVI, LDLAND, KDHVTLS, KDHFTLS, KDHVTSS, KDHFTSS &
+ & , KDHVTTS, KDHFTTS, KDHVTIS, KDHFTIS, K_VMASS &
+ & , PTSTEP,PTSTEPF &
+ & , PPPFD_TOA &
+! input data, non-tiled
+ & , KTVL, KCO2TYP, KTVH, PCVL, PCVH, PCUR &
+ & , PLAIL, PLAIH &
+ & , PLAILP, PLAIHP, PAVGPAR, PISOP_EP &
+ & , PFWET, PLAT &
+ & , PSNM , PRSN &
+ & , PMU0 , PCARDI &
+ & , PUMLEV, PVMLEV, PTMLEV, PQMLEV, PCMLEV, PAPHMS, PGEOMLEV, PCPTGZLEV &
+ & , PSST, PTSKM1M, PCHAR, PCHARHQ, PSSRFL, PSLRFL, PEMIS, PTICE, PTSN &
+ & , PHLICE,PTLICE,PTLWML &   
+ & , PTHKICE, PSNTICE &
+ & , PWLMX, PUCURR, PVCURR, PI10FGCV &
+ & , PSSDP2, PSSDP3 &
+! input data, soil
+ & , PTSAM1M, PWSAM1M, KSOTY &
+! input data, tiled
+ & , PFRTI, PALBTI &
+! updated data, tiled
+ & , PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI &
+ & , PANDAYVT,PANFMVT &
+! updated data, non-tiled
+ & , PZ0M, PZ0H &
+! output data, tiled
+ & , PSSRFLTI, PQSTI, PDQSTI, PCPTSTI, PCFHTI, PCFQTI, PCSATTI, PCAIRTI &
+ & , PCPTSTIU,PCSATTIU, PCAIRTIU,PRAQTI,PTSRF,PLAMSK &
+ & , PZ0MTIW, PZ0HTIW, PZ0QTIW, PZDLTI, PQSAPPTI, PCPTSPPTI &
+! output data, non-tiled
+ & , PKHLEV, PKCLEV, PCFMLEV, PKMFL, PKHFL, PKQFL, PEVAPSNW &
+ & , PZ0MW, PZ0HW, PZ0QW, PBLENDPP, PCPTSPP, PQSAPP, PBUOMPP, PZDLPP &
+! output data, non-tiled CO2
+ & , PAN,PAG,PRD,PRSOIL_STR,PRECO,PCO2FLUX,PCH4FLUX&
+! output data: Biogenic VOC (BVOC) emissions
+ & , PBVOCFLUX & 
+! output canopy resistance  
+ & , PWETB, PWETL, PWETLU, PWETH, PWETHS &
+! output data, diagnostics
+ & , PDHTLS, PDHTSS, PDHTTS, PDHTIS &
+ & , PDHVEGS, PEXDIAG, PDHCO2S,PDHBVOCS &
+ & , PRPLRG &
+! LIM switch
+ & , LSICOUP, LDSICE, LBLEND &
+ & , YDCST, YDEXC, YDVEG, YDBVOC, YDAGS, YDAGF, YDSOIL, YDFLAKE, YDURB & 
+ & )
+
+USE PARKIND1  , ONLY : JPIM, JPRB
+USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_EXC   , ONLY : TEXC
+USE YOS_CST   , ONLY : TCST
+USE YOS_VEG   , ONLY : TVEG
+USE YOS_BVOC  , ONLY : TBVOC
+USE YOS_AGS   , ONLY : TAGS
+USE YOS_AGF   , ONLY : TAGF
+USE YOS_SOIL  , ONLY : TSOIL
+USE YOS_FLAKE , ONLY : TFLAKE
+USE YOS_URB   , ONLY : TURB
+USE YOS_THF   , ONLY : R4LES, R5LES, R2ES, R4IES, R3LES, R3IES, R5IES
+USE VUPDZ0_MOD
+USE VSURF_MOD
+USE VEXCS_MOD
+USE VEVAP_MOD
+USE SURFSEB_CTL_MOD
+USE SRFCOTWO_MOD
+USE SRFBVOC_MOD
+USE VSFLX_MOD
+USE VLAMSK_MOD 
+
+USE EC_LUN       , ONLY : NULERR
 !------------------------------------------------------------------------
 
 !  PURPOSE:
@@ -230,290 +305,6 @@
 
 !------------------------------------------------------------------------
 
-MODULE SURFEXCDRIVER_CTL_MOD
-CONTAINS
-SUBROUTINE SURFEXCDRIVER_CTL(CDCONF &
- & , KIDIA, KFDIA, KLON, KLEVS, KTILES, KVTYPES, KDIAG, KSTEP &
- & , KLEVSN, KLEVI, LDLAND, KDHVTLS, KDHFTLS, KDHVTSS, KDHFTSS &
- & , KDHVTTS, KDHFTTS, KDHVTIS, KDHFTIS, K_VMASS &
- & , PTSTEP,PTSTEPF &
-! input data, non-tiled
- & , KTVL, KCO2TYP, KTVH, PCVL, PCVH, PCUR &
- & , PLAIL, PLAIH, PFWET, PLAT &
- & , PSNM , PRSN &
- & , PMU0 , PCARDI &
- & , PUMLEV, PVMLEV, PTMLEV, PQMLEV, PCMLEV, PAPHMS, PGEOMLEV, PCPTGZLEV &
- & , PSST, PTSKM1M, PCHAR, PCHARHQ, PSSRFL, PSLRFL, PEMIS, PTICE, PTSN &
- & , PHLICE,PTLICE,PTLWML &   
- & , PTHKICE, PSNTICE &
- & , PWLMX, PUCURR, PVCURR, PI10FGCV &
-! input data, soil
- & , PTSAM1M, PWSAM1M, KSOTY &
-! input data, tiled
- & , PFRTI, PALBTI &
-! updated data, tiled
- & , PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI &
- & , PANDAYVT,PANFMVT &
-! updated data, non-tiled
- & , PZ0M, PZ0H &
-! output data, tiled
- & , PSSRFLTI, PQSTI, PDQSTI, PCPTSTI, PCFHTI, PCFQTI, PCSATTI, PCAIRTI &
- & , PCPTSTIU,PCSATTIU, PCAIRTIU,PRAQTI,PTSRF,PLAMSK &
- & , PZ0MTIW, PZ0HTIW, PZ0QTIW, PZDLTI, PQSAPPTI, PCPTSPPTI &
-! output data, non-tiled
- & , PKHLEV, PKCLEV, PCFMLEV, PKMFL, PKHFL, PKQFL, PEVAPSNW &
- & , PZ0MW, PZ0HW, PZ0QW, PBLENDPP, PCPTSPP, PQSAPP, PBUOMPP, PZDLPP &
-! output data, non-tiled CO2
- & , PAN,PAG,PRD,PRSOIL_STR,PRECO,PCO2FLUX,PCH4FLUX&
-! output canopy resistance  
- & , PWETB, PWETL, PWETLU, PWETH, PWETHS &
-! output data, diagnostics
- & , PDHTLS, PDHTSS, PDHTTS, PDHTIS &
- & , PDHVEGS, PEXDIAG, PDHCO2S &
- & , PRPLRG &
-! LIM switch
- & , LSICOUP, LBLEND &
- & , YDCST, YDEXC, YDVEG, YDAGS, YDAGF, YDSOIL, YDFLAKE, YDURB & 
- & )
-
-USE PARKIND1  , ONLY : JPIM, JPRB
-USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_EXC   , ONLY : TEXC
-USE YOS_CST   , ONLY : TCST
-USE YOS_VEG   , ONLY : TVEG
-USE YOS_AGS   , ONLY : TAGS
-USE YOS_AGF   , ONLY : TAGF
-USE YOS_SOIL  , ONLY : TSOIL
-USE YOS_FLAKE , ONLY : TFLAKE
-USE YOS_URB   , ONLY : TURB
-USE YOS_THF   , ONLY : R4LES, R5LES, R2ES, R4IES, R3LES, R3IES, R5IES
-USE VUPDZ0_MOD
-USE VSURF_MOD
-USE VEXCS_MOD
-USE VEVAP_MOD
-USE SURFSEB_CTL_MOD
-USE SRFCOTWO_MOD
-USE VSFLX_MOD
-USE VLAMSK_MOD 
-
-!------------------------------------------------------------------------
-
-!  PURPOSE:
-!    Routine SURFEXCDRIVER controls the ensemble of routines that prepare
-!    the surface exchange coefficients and associated surface quantities
-!    needed for the solution of the vertical diffusion equations. 
-
-!  SURFEXCDRIVER is called by VDFMAIN
-
-!  METHOD:
-!    This routine is only a shell needed by the surface library
-!    externalisation.
-
-!  AUTHOR:
-!    P. Viterbo       ECMWF May 2005   
-
-!  REVISION HISTORY:
-!    A. Beljaars      10/12/2005  TOFD
-!    A. Beljaars      17/05/2007  clean-up of roughness length initialization
-!    G. Balsamo       15/11/2007  Use aggregated Z0M for drag and dominant low
-!                                 for post-processing of 2m T/TD.
-!    E. Dutra/G. Balsamo  01/05/2008  lake tile
-!    A. Beljaars/M.Koehler 14/01/2009 Surfcae flux bugfix for stability
-!    S. Boussetta/G.Balsamo May 2009 Add lai
-!    G. Balsamo       15/09/2009  Fix lake tile temperature initialization
-!    S. Boussetta/G.Balsamo May 2010 Add CTESSEL
-!    I. Sandu        May 2010 Reduce blending height for post-processing
-!    N.Semane+P.Bechtold 04-10-2012 Add PRPLRG factor for small planet
-!    Linus Magnusson      10-09-28 Sea-ice
-!    I. Sandu    24-02-2014  Lambda skin values by vegetation type instead of tile
-!    A. Beljaars      26/02/2014  Compute unstressed evaporation
-!    A. Agusti-Panareda 26/10/2017 Call CTESSEL at step 0
-!    G. Balsamo+I. Sandu 22/03/2018 - correction 2T for wet skin tile and lakes
-!    A. Agusti-Panareda Nov 2020  couple atm CO2 tracer (new input) with photosynthesis  
-!    V.Bastrikov,F.Maignan,P.Peylin,A.Agusti-Panareda/S.Boussetta Feb 2021 Add Farquhar photosynthesis model
-!    J. McNorton           24/08/2022  urban tile
-!    A. van Niekerk 05/2023 Added LBLEND option to make blending height function of z0m
-
-!  INTERFACE: 
-
-!    Characters (In):
-!      CDCONF   :    IFS Configuration
-
-!    Integers (In):
-!      KIDIA    :    Begin point in arrays
-!      KFDIA    :    End point in arrays
-!      KLON     :    Length of arrays
-!      KLEVS    :    Number of soil layers
-!      KTILES   :    Number of tiles
-!      KVTYPES  :    Number of biomes for carbon
-!      KDIAG    :    Number of diagnostic fields
-!      KSTEP    :    Time step index
-!      KLEVSN   :    Number of snow layers (diagnostics) 
-!      KLEVI    :    Number of sea ice layers (diagnostics)
-!      KDHVTLS  :    Number of variables for individual tiles
-!      KDHFTLS  :    Number of fluxes for individual tiles
-!      KDHVTSS  :    Number of variables for snow energy budget
-!      KDHFTSS  :    Number of fluxes for snow energy budget
-!      KDHVTTS  :    Number of variables for soil energy budget
-!      KDHFTTS  :    Number of fluxes for soil energy budget
-!      KDHVTIS  :    Number of variables for sea ice energy budget
-!      KDHFTIS  :    Number of fluxes for sea ice energy budget
-!      K_VMASS  :    Controls the use of vector functions in the IBM scientific
-!                     library. Set K_VMASS=0 to use standard functions
-!      KTVL     :    Dominant low vegetation type
-!      KCO2TYP :    Type of photosynthetic pathway for low vegetation type (c3/c4)
-!      KTVH     :    Dominant high vegetation type
-!      KSOTY    :    SOIL TYPE                                        (1-6)
-
-!    Reals (In):
-!      PTSTEP   :    Timestep 
-!      PTSTEPF  :    Full actual model timestep (PTSTEP can be a sub-step)
-
-!    Reals with tile index (In): 
-!      PFRTI    :    TILE FRACTIONS                                   (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-!            9 : LAKE                  10 : URBAN
-!      PALBTI   :    Tile albedo                                      (0-1)
-
-!    Reals independent of tiles (In):
-!      PCVL     :    LOW VEGETATION COVER (CLIMATOLOGICAL)
-!      PCVH     :    HIGH VEGETATION COVER (CLIMATOLOGICAL)
-!      PCUR     :    URBAN COVER                                     (0-1)
-!      PLAIL    :    LOW VEGETATION LAI                              m2/m2
-!      PLAIH    :    HIGH VEGETATION LAI                             m2/m2
-
-!     PSNM      :       SNOW MASS (per unit area)                      kg/m**2
-!     PRSN      :      SNOW DENSITY                                   kg/m**3
-
-!      PMU0     : COS SOLAR
-!      PCARDI   : CONCENTRATION ATMOSPHERIC CO2
-!    Logicals independent of tiles (In):
-!     LDLAND    :    LAND SEA MASK INDICATOR                       -
-
-
-!      PUMLEV   :    X-VELOCITY COMPONENT, lowest atmospheric level   m/s
-!      PVMLEV   :    Y-VELOCITY COMPONENT, lowest atmospheric level   m/s
-!      PTMLEV   :    TEMPERATURE,   lowest atmospheric level          K
-!      PQMLEV   :    SPECIFIC HUMIDITY                                kg/kg
-!      PCMLEV   :    ATMOSPHERIC CO2                                  kg/kg
-!      PAPHMS   :    Surface pressure                                 Pa
-!      PGEOMLEV :    Geopotential, lowest atmospehric level           m2/s2
-!      PCPTGZLEV:    Geopotential, lowest atmospehric level           J/kg
-!      PSST     :    (OPEN) SEA SURFACE TEMPERATURE                   K
-!      PUSTRTI  :    X-STRESS                                         N/m2
-!      PVSTRTI  :    Y-STRESS                                         N/m2
-!      PTSKM1M  :    SKIN TEMPERATURE                                 K
-!      PCHAR    :    CHARNOCK PARAMETER                               -
-!      PCHARHQ  :    CHARNOCK PARAMETER FOR HEAT AND MOISTURE         -
-!      PSSRFL   :    NET SHORTWAVE RADIATION FLUX AT SURFACE          W/m2
-!      PSLRFL   :    NET LONGWAVE RADIATION FLUX AT SURFACE           W/m2
-!      PEMIS    :    MODEL SURFACE LONGWAVE EMISSIVITY
-!      PTSAM1M  :    SURFACE TEMPERATURE                              K
-!      PWSAM1M  :    SOIL MOISTURE ALL LAYERS                         m**3/m**3
-!      PTICE    :    Ice temperature, top slab                        K
-!      PTSN     :    Snow temperature                                 K
-!      PHLICE   :    Lake ice thickness                               m
-!      PTLICE   :    Lake ice temperature                             K
-!      PTLWML   :    Lake mean water temperature                      K
-!      PTHKICE  :    Sea-ice thickness
-!      PSNTICE  :    Snow thickness on sea-ice
-!      PWLMX    :    Maximum interception layer capacity              kg/m**2
-!      PUCURR   :    u component of ocean surface current             m/s
-!      PVCURR   :    v component of ocean surface current             m/s
-!      PI10FGCV :    gust velocity from deep convcetion               m/s
-
-!    Reals with tile index (In/Out):
-!      PUSTRTI  :    SURFACE U-STRESS                                 N/m2 
-!      PVSTRTI  :    SURFACE V-STRESS                                 N/m2
-!      PAHFSTI  :    SURFACE SENSIBLE HEAT FLUX                       W/m2
-!      PEVAPTI  :    SURFACE MOISTURE FLUX                            KG/m2/s
-!      PTSKTI   :    SKIN TEMPERATURE                                 K
-
-!    UPDATED PARAMETERS FOR VEGETATION TYPES (REAL):
-!      PANDAYVT :    DAILY NET CO2 ASSIMILATION OVER CANOPY           kg_CO2/m**2
-!      PANFMVT  :    MAXIMUM LEAF ASSIMILATION                        kg_CO2/kg_Air m/s
-
-
-!    Reals independent of tiles (In/Out):
-!      PZ0M     :    AERODYNAMIC ROUGHNESS LENGTH                     m
-!      PZ0H     :    ROUGHNESS LENGTH FOR HEAT                        m
-
-!    Reals with tile index (Out):
-!      PSSRFLTI :    Tiled NET SHORTWAVE RADIATION FLUX AT SURFACE    W/m2
-!      PQSTI    :    Tiled SATURATION Q AT SURFACE                    kg/kg
-!      PDQSTI   :    Tiled DERIVATIVE OF SATURATION Q-CURVE           kg/kg/K
-!      PCPTSTI  :    Tiled DRY STATIC ENERGY AT SURFACE               J/kg
-!      PCFHTI   :    Tiled transfer coefficient heat     Rho*Ch*U     kgm-2s-1
-!      PCFQTI   :    Tiled transfer coefficient moisture Rho*Cq*U     kgm-2s-1
-!      PCSATTI  :    MULTIPLICATION FACTOR FOR QS AT SURFACE          -
-!                      FOR SURFACE FLUX COMPUTATION
-!      PCAIRTI  :    MULTIPLICATION FACTOR FOR Q AT  LOWEST MODEL     - 
-!                      LEVEL FOR SURFACE FLUX COMPUTATION
-!      PCPTSTIU :    AS PCPTSTI FOR UNSTRESSED LOW VEGETATION         J/kg
-!      PCSATTIU :    AS PCSATTI FOR UNSTRESSED LOW VEGETATION         -
-!      PCAIRTIU :    AS PCAIRTI FOR UNSTRESSED LOW VEGETATION         -
-!      PRAQTI   :    AERODYNAMIC RESISTANCE, tiled                    s/m
-!      PTSRF    :    Tiled surface temperature for each tile 
-!                    Boundary condition in surfseb                    K
-!      PLAMSK   :    Tiled skin layer conductivity                    W m-2 K-1
-
-!    Reals independent of tiles (Out):
-!      PKHLEV   :    Scaled transfer Coeff. heat         Ch*U         m/s
-!      PKCLEV   :    Scaled transfer Coeff. for tracers  Ch*U         m/s
-!      PCFMLEV  :    Transfer coeff. for momentum    Rho*Cm*U         kgm-2s-1
-!      PKMFL    :    Kinematic momentum flux                          m2s-2
-!      PKHFL    :    Kinematic heat flux                              Kms-1
-!      PKQFL    :    Kinematic moisture flux                          kgkg-1ms-1
-!      PEVAPSNW :    Evaporation from snow under forest               kgm-2s-1
-!      PZ0MW    :    Roughness length for momentum, WMO station       m
-!      PZ0HW    :    Roughness length for heat, WMO station           m
-!      PZ0QW    :    Roughness length for moisture, WMO station       m
-!      PBLENDPP :    Blending weight for 10 m wind postprocessing     m
-!      PCPTSPP  :    Cp*Ts for post-processing of weather parameters  J/kg
-!      PQSAPP   :    Apparent surface humidity for post-processing    kg/kg
-!                     of weather parameters
-!      PBUOMPP  :    Buoyancy flux, for post-processing of gustiness  ???? 
-!      PZDLPP   :    z/L for post-processing of weather parameters    -
-!      PDHTLS   :    Diagnostic array for tiles (see module yomcdh)
-!                      (Wm-2 for energy fluxes, kg/(m2s) for water fluxes)
-!      PDHTSS   :    Diagnostic array for snow T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!      PDHTTS   :    Diagnostic array for soil T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!      PDHTIS   :    Diagnostic array for ice T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!     *PDHVEGS*      Diagnostic array for vegetation (see module yomcdh) 
-!     *PEXDIAG*      Extra diagnostics for pp of canopy stresses
-!     *PDHCO2S*      Diagnostic array for CO2 (see module yomcdh)
-!       PWETB        Surface resistance bare soild 
-!       PWETL        Canopy resistance of low vegetation  
-!       PWETLU       Canopy resistance of low vegetation , unstressed 
-!       PWETH        Canopy resistance of high vegetation  
-!       PWETHS       Canopy resistance of high vegetation snow cover  
-!       LBLEND       Option to make blending height function of z0m (Logical)
-
-
-!     EXTERNALS.
-!     ----------
-
-!     ** SURFEXCDRIVER_CTL CALLS SUCCESSIVELY:
-!         *VUPDZ0*
-!         *VSURF*
-!         *CO2* 
-!         *VEXCS*
-!         *VEVAP*
-!         *SURFSEB_CTL*
-
-!         *VSFLX* (may be not needed as fluxes are computed within this routine)
-
-!  DOCUMENTATION:
-!    See Physics Volume of IFS documentation
-
-!------------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments
@@ -541,6 +332,7 @@ INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFTIS
 INTEGER(KIND=JPIM),INTENT(IN)    :: K_VMASS
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSTEP
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSTEPF
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PPPFD_TOA
 
 LOGICAL           ,INTENT(IN)    :: LDLAND(:)
 INTEGER(KIND=JPIM),INTENT(IN)    :: KTVL(:) 
@@ -552,6 +344,10 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PCVH(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCUR(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIL(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIH(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAILP(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIHP(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PAVGPAR(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PISOP_EP(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFWET(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAT(:)
 
@@ -586,6 +382,8 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PWLMX(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PUCURR(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PVCURR(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PI10FGCV(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP2(:,:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP3(:,:,:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSAM1M(:,:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PWSAM1M(:,:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFRTI(:,:) 
@@ -645,8 +443,10 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   :: PRSOIL_STR(:)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PRECO(:)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PCO2FLUX(:)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PCH4FLUX(:)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PBVOCFLUX(:,:)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHVEGS(:,:,:) 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHCO2S(:,:,:) 
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHBVOCS(:,:,:)
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PEXDIAG(:,:) 
 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHTLS(:,:,:) 
@@ -656,6 +456,7 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHTIS(:,:,:)
 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRPLRG
 LOGICAL           ,INTENT(IN)    :: LSICOUP  
+LOGICAL           ,INTENT(IN)    :: LDSICE(:)
 LOGICAL           ,INTENT(IN)    :: LBLEND  
 
 !canopy / bare soild resistances 
@@ -668,6 +469,7 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   :: PWETHS(:)
 TYPE(TCST)        ,INTENT(IN)    :: YDCST
 TYPE(TEXC)        ,INTENT(IN)    :: YDEXC
 TYPE(TVEG)        ,INTENT(IN)    :: YDVEG
+TYPE(TBVOC)       ,INTENT(IN)    :: YDBVOC
 TYPE(TAGS)        ,INTENT(IN)    :: YDAGS
 TYPE(TAGF)        ,INTENT(IN)    :: YDAGF
 TYPE(TSOIL )      ,INTENT(IN)    :: YDSOIL
@@ -694,9 +496,15 @@ REAL(KIND=JPRB) :: ZZ0MTI(KLON,KTILES) , ZZ0HTI(KLON,KTILES) ,&
 REAL(KIND=JPRB) :: ZANTI(KLON,KTILES)  , ZAGTI(KLON,KTILES),&
                  & ZRDTI(KLON,KTILES)  , ZLAMSK(KLON,KTILES)
 
+REAL(KIND=JPRB) :: ZBVOCFLUXVT(KLON,YDBVOC%NEMIS_BVOC,KTILES)
+REAL(KIND=JPRB) :: ZBVOCDIAGVT(KLON,2,KTILES)
+
 REAL(KIND=JPRB) :: ZLAIVT(KLON,2+1),& ! number vegetation tiles
+                   ZLAIVT_WET(KLON,2+1),& ! LAI, including wet skin tile
+                   ZLAIVTP_WET(KLON,2+1),& ! LAI at previous time step, including wet skin tile
                    ZCVT(KLON,2+1)
 INTEGER(KIND=JPIM) :: KVEG(KLON,KTILES)
+INTEGER(KIND=JPIM) :: KVEG_WET(KLON) ! dominant vegetation on wet skin tile (3)
 INTEGER(KIND=JPIM)  :: KVTTL(KTILES) !link tile number/veg type
 
 
@@ -711,6 +519,9 @@ REAL(KIND=JPRB) :: ZFRMAX(KLON)   , ZFRLMAX(KLON)  , ZALB(KLON)     , &
                  & ZWETLU(KLON)   , ZDSN(KLON)     , ZKCLEV(KLON) 
 
 
+REAL(KIND=JPRD) :: PUMLEV_TOT,PVMLEV_TOT,PTMLEV_TOT,PQMLEV_TOT,PAPHMS_TOT,PGEOMLEV_TOT,&
+   & PCPTGZLEV_TOT,PCPTSTI_TOT,ZQSATI_TOT,ZZ0MTI_TOT,ZZ0HTI_TOT,&
+   & ZZ0QTI_TOT,ZZDLTI_TOT,ZBUOMTI_TOT, ZCFMTI_TOT,PCFHTI_TOT
 
 INTEGER(KIND=JPIM) :: JL, JTILE, IITT,JK
 LOGICAL :: LLINIT
@@ -730,12 +541,14 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('SURFEXCDRIVER_CTL_MOD:SURFEXCDRIVER_CTL',0,ZHOOK_HANDLE)
 ASSOCIATE(LEOCWA=>YDEXC%LEOCWA, LEOCCO=>YDEXC%LEOCCO, REPDU2=>YDEXC%REPDU2, &
- & RKAP=>YDEXC%RKAP, RZ0ICE=>YDEXC%RZ0ICE, &
- & RALFMAXSN=>YDSOIL%RALFMAXSN, &
- & LEFLAKE=>YDFLAKE%LEFLAKE,LEURBAN=>YDURB%LEURBAN,RH_ICE_MIN_FLK=>YDFLAKE%RH_ICE_MIN_FLK, &
+ & RKAP=>YDEXC%RKAP, RZ0ICE=>YDEXC%RZ0ICE, RBLENDWMO=>YDEXC%RBLENDWMO, &
+ & RZ0MWMO=>YDEXC%RZ0MWMO, RALFMAXSN=>YDSOIL%RALFMAXSN, &
+ & LEFLAKE=>YDFLAKE%LEFLAKE, LEURBAN=>YDURB%LEURBAN, RH_ICE_MIN_FLK=>YDFLAKE%RH_ICE_MIN_FLK, &
  & RTT=>YDCST%RTT, RCPD=>YDCST%RCPD, RD=>YDCST%RD, RSIGMA=>YDCST%RSIGMA, &
- & RG=>YDCST%RG, RETV=>YDCST%RETV, &
- & RVZ0M=>YDVEG%RVZ0M, LECTESSEL=>YDVEG%LECTESSEL, RVTRSR=>YDVEG%RVTRSR)
+ & RG=>YDCST%RG, RETV=>YDCST%RETV, RSSRFLTIMAX=>YDEXC%RSSRFLTIMAX, &
+ & LEMIS_BVOC=>YDBVOC%LEMIS_BVOC, &
+ & RVZ0M=>YDVEG%RVZ0M, LECTESSEL=>YDVEG%LECTESSEL, RVTRSR=>YDVEG%RVTRSR, RBLENDZ0=>YDEXC%RBLENDZ0, &
+ & LESNICE=>YDSOIL%LESNICE)
 
 ZRG         = 1.0_JPRB/RG        !     -"-
 DO JL=KIDIA,KFDIA
@@ -749,6 +562,9 @@ ZANTI(KIDIA:KFDIA,:)=0._JPRB
 ZAGTI(KIDIA:KFDIA,:)=0._JPRB
 ZRDTI(KIDIA:KFDIA,:)=0._JPRB
 
+ZBVOCFLUXVT(KIDIA:KFDIA,:,:)=0._JPRB
+ZBVOCDIAGVT(KIDIA:KFDIA,:,:)=0._JPRB
+
 !mapping betwen tiles and vegetation TYPE
 KVEG(KIDIA:KFDIA,:)=0_JPIM
 KVEG(KIDIA:KFDIA,4)=KTVL(KIDIA:KFDIA) !type low veg
@@ -759,6 +575,16 @@ KVEG(KIDIA:KFDIA,7)=KTVH(KIDIA:KFDIA) !shaded snow same type high veg !why ?
 ZLAIVT(KIDIA:KFDIA,:)=0.0_JPRB
 ZLAIVT(KIDIA:KFDIA,1)=PLAIL(KIDIA:KFDIA)
 ZLAIVT(KIDIA:KFDIA,2)=PLAIH(KIDIA:KFDIA)
+
+!initialisation Wet LAI
+ZLAIVT_WET(KIDIA:KFDIA,:)=0.0_JPRB
+ZLAIVT_WET(KIDIA:KFDIA,1)=PLAIL(KIDIA:KFDIA)
+ZLAIVT_WET(KIDIA:KFDIA,2)=PLAIH(KIDIA:KFDIA)
+
+!initialisation Wet LAI previous time step
+ZLAIVTP_WET(KIDIA:KFDIA,:)=0.0_JPRB
+ZLAIVTP_WET(KIDIA:KFDIA,1)=PLAILP(KIDIA:KFDIA)
+ZLAIVTP_WET(KIDIA:KFDIA,2)=PLAIHP(KIDIA:KFDIA)
 
 !intialisation vegetation type fraction
 ZCVT(KIDIA:KFDIA,:)=0.0_JPRB
@@ -784,13 +610,13 @@ IF ( KSTEP == 0 ) THEN
 ENDIF
 
 !*         1.2  UPDATE Z0
-CALL VUPDZ0(KIDIA,KFDIA,KLON,KTILES,KSTEP,CDCONF,&
+CALL VUPDZ0(KIDIA,KFDIA,KLON,KTILES,KSTEP,CDCONF,LDSICE,LESNICE,&
    & KTVL,KTVH,PCVL,PCVH,PCUR,PUMLEV,PVMLEV,&
    & PTMLEV,PQMLEV,PAPHMS,PGEOMLEV,ZDSN,&
    & PUSTRTI,PVSTRTI,PAHFSTI,PEVAPTI,&
    & PHLICE,& 
    & PTSKTI,PCHAR,PCHARHQ,PFRTI,PUCURR,PVCURR,&
-   & YDCST,YDEXC,YDVEG,YDFLAKE,YDURB,&
+   & PSSDP2,YDCST,YDEXC,YDVEG,YDFLAKE,YDURB, &
    & ZZ0MTI,ZZ0HTI,ZZ0QTI,ZBUOMTI,ZZDLTI,PRAQTI)
 
 !*         1.3  FIND DOMINANT SURFACE TYPE and DOMINANT LOW
@@ -814,6 +640,7 @@ DO JTILE=2,KTILES
 !* low-vegetation (4) if present or bare soil (8) 
          IF (PFRTI(JL,8).GT.0.0_JPRB) IFRLMAX(JL)=8
          IF (PFRTI(JL,4).GT.0.0_JPRB) IFRLMAX(JL)=4
+!        IF (PFRTI(JL,4).GT.PFRTI(JL,8)) IFRLMAX(JL)=4
 !        IF (PFRTI(JL,8).GT.0.0_JPRB) IFRLMAX(JL)=8
 !        IF (PFRTI(JL,4).GT.PFRTI(JL,8)) IFRLMAX(JL)=4
 !        IF (PFRTI(JL,5).GT.PFRTI(JL,4) .AND. PFRTI(JL,5).GT.PFRTI(JL,8) ) IFRLMAX(JL)=5
@@ -822,8 +649,21 @@ DO JTILE=2,KTILES
   ENDDO
 ENDDO
 
+! Separate check on wet tile - make sure to have always a definition of LAI and KVEG
+DO JL=KIDIA,KFDIA
+   IF (PCVL(JL) .GT. PCVH (JL)) THEN
+      ZLAIVT_WET(JL,3) =PLAIL(JL)
+      ZLAIVTP_WET(JL,3)=PLAILP(JL)
+      KVEG_WET(JL)=KTVL(JL)
+    ELSE
+      ZLAIVT_WET(JL,3) =PLAIH(JL)
+      ZLAIVTP_WET(JL,3)=PLAIHP(JL)
+      KVEG_WET(JL)=KTVH(JL)
+   ENDIF
+ENDDO
+
 !*         Use tile average (log) Z0 for M and H
-ZBLENDZ0=10._JPRB/PRPLRG
+ZBLENDZ0=RBLENDZ0/PRPLRG
 ZCBLENDM(KIDIA:KFDIA)=PFRTI(KIDIA:KFDIA,1)&
            &/(LOG(ZBLENDZ0/ZZ0MTI(KIDIA:KFDIA,1)))**2
 ZCBLENDH(KIDIA:KFDIA)=PFRTI(KIDIA:KFDIA,1)&
@@ -891,9 +731,9 @@ DO JTILE=1,KTILES
 !  with albedo)
     PSSRFLTI(JL,JTILE)=((1.0_JPRB-PALBTI(JL,JTILE))/&
    & (1.0_JPRB-ZALB(JL)))*PSSRFL(JL)
-    IF (PSSRFLTI(JL,JTILE) > 700._JPRB) THEN
+    IF (PSSRFLTI(JL,JTILE) > RSSRFLTIMAX) THEN
       LLHISSR(JL)=.TRUE.
-      PSSRFLTI(JL,JTILE)=700._JPRB
+      PSSRFLTI(JL,JTILE)=RSSRFLTIMAX
     ENDIF
 
 ! Compute averaged net solar flux after limiting to 700 W/m2
@@ -919,7 +759,7 @@ KVTTL(JTILE)=2 !type high veg
 ELSEIF (JTILE  ==  7) THEN
 KVTTL(JTILE)=2 !type high veg 
 ELSE
-KVTTL(JTILE)=3
+KVTTL(JTILE)=3 ! wet skin - can be both low/high veg.
 ENDIF
 
 ENDDO
@@ -942,10 +782,12 @@ DO JTILE=1,KTILES
 
   CALL VSURF(KIDIA,KFDIA,KLON,KTILES,KLEVS,JTILE,&
    & KTVL,KCO2TYP,KTVH,&
-   & KVTTL(JTILE),KVEG,&
-   & ZLAIVT(:,KVTTL(JTILE)),& 
-   & PMU0,PCO2FLUX,&
-   & PFRTI, PLAIL, PLAIH,&
+   & KVTTL(JTILE),KVEG,KVEG_WET,&
+   & PPPFD_TOA, &
+   & ZLAIVT(:,KVTTL(JTILE)),ZLAIVT_WET(:,KVTTL(JTILE)),&
+   & ZLAIVTP_WET(:,KVTTL(JTILE)),&
+   & PMU0,PLAT, PCO2FLUX,&
+   & PFRTI, PLAIL, PLAIH,PAVGPAR,PISOP_EP,&
    & PTMLEV  ,PQMLEV  , PCMLEV, PAPHMS,&
    & PTSKTI(:,JTILE),PWSAM1M,PTSAM1M,KSOTY,&
    & ZSRFD,PRAQTI(:,JTILE),ZQSATI(:,JTILE),&
@@ -953,8 +795,9 @@ DO JTILE=1,KTILES
    & ZWETB ,PCPTSTI(:,JTILE) ,ZWETL, ZWETLU, ZWETH, ZWETHS ,&
    & PEVAPTI(:,JTILE) ,&
    & ZANTI(:,JTILE),ZAGTI(:,JTILE),ZRDTI(:,JTILE) ,&
-   & PWLIQ(:,:,JTILE), PDHVEGS , PEXDIAG,&
-   & YDCST, YDVEG, YDEXC, YDAGS, YDAGF, YDSOIL, YDFLAKE, YDURB)
+   & PWLIQ(:,:,JTILE),&
+   & ZBVOCFLUXVT(:,:,JTILE),ZBVOCDIAGVT(:,:,JTILE),PDHVEGS , PEXDIAG,&
+   & PSSDP2, PSSDP3, YDCST, YDVEG, YDBVOC, YDEXC, YDAGS, YDAGF, YDSOIL, YDFLAKE, YDURB)
 ENDDO
 
 ! cp arraysi, later repalce local copy  
@@ -980,11 +823,12 @@ PWETHS(KIDIA:KFDIA)=ZWETHS(KIDIA:KFDIA)
         PANFMVT(KIDIA:KFDIA,:)=0._JPRB
         IF (SIZE(PDHVEGS) > 0) PDHVEGS(KIDIA:KFDIA,:,:)=0._JPRB
         IF (SIZE(PDHCO2S) > 0) PDHCO2S(KIDIA:KFDIA,:,:)=0._JPRB
+        IF (SIZE(PDHBVOCS) > 0) PDHBVOCS(KIDIA:KFDIA,:,:)=0._JPRB
       ENDIF
 
 !orig      ELSE
         CALL SRFCOTWO(KIDIA,KFDIA,KLON,KLEVS,KTILES,&
-   & KVEG,KVTTL,KCO2TYP,KSOTY,& 
+   & KVEG,KVTTL,KCO2TYP,& 
    & PTSTEP ,&
    & PTMLEV,PQMLEV,PAPHMS,&
    & ZCVT,PFRTI,ZLAIVT,PWLIQ,&
@@ -992,11 +836,23 @@ PWETHS(KIDIA:KFDIA)=ZWETHS(KIDIA:KFDIA)
    & PWSAM1M(:,:),PTSAM1M(:,:),&
      & ZDSN,PFWET,PLAT,&
    & ZANTI,ZAGTI,ZRDTI,&
+   & PSSDP3,&
    & YDCST,YDVEG,YDSOIL,YDAGS,&
    & PANDAYVT,PANFMVT,&
    & PAG,PRD,PAN,PRSOIL_STR,&
    & PRECO,PCO2FLUX,PCH4FLUX,&
    & PDHCO2S)
+
+  IF ( LEMIS_BVOC ) THEN
+    CALL SRFBVOC(KIDIA,KFDIA,KLON,KTILES,&
+     & PTSTEP ,&
+     & PFRTI,&
+     & YDBVOC,&
+     & ZBVOCFLUXVT, &
+     & ZBVOCDIAGVT, &
+     & PBVOCFLUX, &
+     & PDHBVOCS)
+  ENDIF
 
 !orig      ENDIF
     ENDIF
@@ -1035,25 +891,26 @@ PTSRF(KIDIA:KFDIA,10)=PTSAM1M(KIDIA:KFDIA,1)
 ENDIF
 !! PLAMSK with Full time-step (this is wrong but should is kept for now 
 !! to allow bit identical results 
-CALL VLAMSK(KIDIA,KFDIA,KLON,KTILES,KTVL,KTVH,&
+CALL VLAMSK(KIDIA,KFDIA,KLON,KTILES,LDSICE,KTVL,KTVH,&
             PTSTEPF,PTSKTI,PTSRF,&
             PSNM,PRSN,PSNTICE,&
-            PWSAM1M,KSOTY,&
+            PWSAM1M,PSSDP2,PSSDP3,&
             YDCST,YDVEG,YDSOIL,YDURB,LSICOUP,&
             PLAMSK)
 
 !! PLAMSK with actual VDF* time-step 
-CALL VLAMSK(KIDIA,KFDIA,KLON,KTILES,KTVL,KTVH,&
+CALL VLAMSK(KIDIA,KFDIA,KLON,KTILES,LDSICE,KTVL,KTVH,&
             PTSTEP,PTSKTI,PTSRF,&
             PSNM,PRSN,PSNTICE,&
-            PWSAM1M,KSOTY,&
+            PWSAM1M,PSSDP2,PSSDP3,&
             YDCST,YDVEG,YDSOIL,YDURB,LSICOUP,&
             ZLAMSK)
 
 ! DDH diagnostics
 
 IF (SIZE(PDHTLS) > 0 .AND. SIZE(PDHTSS) > 0 .AND. SIZE(PDHTTS) > 0 .AND. &
-  & SIZE(PDHTIS) > 0 .AND. SIZE(PDHVEGS) > 0 .AND. SIZE(PDHCO2S) > 0) &
+  & SIZE(PDHTIS) > 0 .AND. SIZE(PDHVEGS) > 0 .AND. SIZE(PDHCO2S) > 0 .AND. &
+  & SIZE(PDHBVOCS) > 0 ) &
   & CALL COMPUTE_DDH
 
 !*         3.     EXCHANGE COEFFICIENTS
@@ -1071,7 +928,7 @@ ENDIF
 
 DO JTILE=1,KTILES
 
-  CALL VEXCS(KIDIA,KFDIA,KLON,IITT,K_VMASS,LLINIT,&
+  CALL VEXCS(KIDIA,KFDIA,KLON,IITT,JTILE,K_VMASS,LLINIT,&
    & PUMLEV,PVMLEV,PTMLEV,PQMLEV,PAPHMS,PGEOMLEV,PCPTGZLEV,&
    & PCPTSTI(:,JTILE),ZQSATI(:,JTILE),&
    & ZZ0MTI(:,JTILE),ZZ0HTI(:,JTILE),&
@@ -1176,7 +1033,7 @@ IF (KSTEP == 0) THEN
    & PSLRFL,PTSKM1M,PEMIS,&
    & ZASL,ZBSL,ZAQL,ZBQL,&
    & PTHKICE, PSNTICE, &
-   & YDCST,YDEXC,YDVEG,YDFLAKE,YDSOIL,YDURB,&
+   & PSSDP2,YDCST,YDEXC,YDVEG,YDFLAKE,YDSOIL,YDURB,&
    !out
    & ZJS,ZJQ,ZSSK,ZTSK,&
    & ZSSH,ZSLH,ZSTR,ZG0,&
@@ -1220,8 +1077,9 @@ ENDDO
 !          WMO-TYPE WIND STATIONS I.E. OPEN TERRAIN WITH GRASS
 
 
-ZBLENDWMO=40._JPRB/PRPLRG
-ZZ0MWMO=0.03_JPRB/PRPLRG
+ZBLENDWMO=RBLENDWMO/PRPLRG
+ZZ0MWMO=RZ0MWMO/PRPLRG
+
 DO JL=KIDIA,KFDIA
   ! Only apply blending height over land
   IF ( ( PFRTI(JL,1)+PFRTI(JL,2) ) <=  0.5_JPRB) THEN ! Land

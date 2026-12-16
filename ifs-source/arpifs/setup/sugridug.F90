@@ -108,10 +108,6 @@ TYPE(TYPE_IOREQUEST) :: YL_IOREQUEST
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 
-#include "gpnorm_trans.h"
-#include "gpnorm1.intfb.h"
-
-
 #include "gpnorm3.intfb.h"
 
 !     ------------------------------------------------------------------
@@ -128,7 +124,7 @@ ASSOCIATE(NCHEM=>YGFL%NCHEM, NDIM=>YGFL%NDIM, NUMFLDS=>YGFL%NUMFLDS, &
  & NGPTOT=>YDGEM%NGPTOT, &
  & GFL=>YDGFL%GFL, &
  & LPHYLIN=>YDEPHLI%LPHYLIN)
-LLINCR  = (KFILE == 6. .OR. KFILE/10 == 6 .OR. KFILE == 7)
+LLINCR  = (KFILE == 6._JPRB .OR. KFILE/10 == 6 .OR. KFILE == 7)
 LLSPINT = LSPINT.AND.LLINCR
 
 IF (LPHYLIN .AND. LTL4DREP) THEN

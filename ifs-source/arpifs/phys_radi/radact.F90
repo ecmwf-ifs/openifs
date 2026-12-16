@@ -79,6 +79,7 @@ USE YOEAERD  , ONLY : TEAERD
 USE YOERAD   , ONLY : TERAD
 USE YOEAEROP , ONLY : ALF_SU
 USE YOEAERSNK, ONLY : TEAERSNK
+USE YOESTRATVOLC, ONLY : REPAER
 USE SPP_MOD  , ONLY : TSPP_CONFIG
 USE SPP_GEN_MOD, ONLY : SPP_PERT
 USE REGLATLON_FIELD_MIX,ONLY : INTPOL_REGLATLON
@@ -126,6 +127,9 @@ REAL(KIND=JPRB) :: ZSO4SN(KDLON), ZSO4SO(KDLON)
 REAL(KIND=JPRB) :: ZAERBC(KDLON), ZAEROR(KDLON), ZAERSD(KDLON)
 REAL(KIND=JPRB) :: ZAERSS(KDLON), ZAERSU(KDLON), ZAERVO(KDLON)
 
+REAL(KIND=JPRB) :: ZAERVO2DFULL(KDLON,KLEV)
+REAL(KIND=JPRB), ALLOCATABLE, DIMENSION(:,:) :: ZAERVO2D
+
 !--
 
 REAL(KIND=JPRB) :: ZAETRN(KDLON), ZAETRO(KDLON)
@@ -143,8 +147,8 @@ REAL(KIND=JPRB) :: ZRH(KDLON)
 INTEGER(KIND=JPIM) :: IRH(KDLON)
 
 INTEGER(KIND=JPIM) :: IL, IMM, IMNC, IMNS, INLA, INLA1, INLA2, INLO1, INLO2, &
- & ITOTPT, JAER, JK, JL, JLR, JMM, JNN, JTAB, &
- & INLATR, INLONR, ITOT
+ & JAER, JK, JL, JLR, JMM, JNN, JTAB, &
+ & INLATR, INLONR, IC
 !Local SPP array integers
 INTEGER(KIND=JPIM) :: IPZHSVDAERO, IPDELTAAERO, IPPAERO
 
@@ -152,6 +156,7 @@ REAL(KIND=JPRB) :: ZAETR, ZAETRV, ZCOS1, ZCOS2, ZCOS3, ZCOS4, ZCOS5, ZCPHN3, &
  & ZCPHO3, ZDPNMO, ZGRIDR, ZLATR, ZSDPN3, ZSDPO3
 REAL(KIND=JPRD) :: ZSIN, ZSIN1, ZSIN2, ZSIN3, ZSIN4, ZSIN5
 REAL(KIND=JPRB) :: ZSSIN
+REAL(KIND=JPRB) :: ZWEIGHT,ZPRESSUREF
 REAL(KIND=JPRB) :: ZAERBC1, ZAERBC2, ZAEROR1, ZAEROR2, ZAERSD1, ZAERSD2, &
  & ZAERSS1, ZAERSS2, ZAERSU1, ZAERSU2, ZDSO4S
 REAL(KIND=JPRB) :: ZVDAEL, ZVDAES, ZVDAEU, ZVDAED
@@ -194,6 +199,9 @@ ASSOCIATE(CVDAED=>YDEAERD%CVDAED, CVDAEL=>YDEAERD%CVDAEL, &
  & LVOLCDAMP=>YDERAD%LVOLCDAMP, LVOLCSPEC=>YDERAD%LVOLCSPEC, &
  & NAERMACC=>YDERAD%NAERMACC, NVOLCVERT=>YDERAD%NVOLCVERT, &
  & RVOLCSPEC=>YDERAD%RVOLCSPEC, STBKG=>YDERAD%STBKG, &
+ & RTAEVO=>YDRIP%YRESTRATVOLC%RTAEVO, RLATV=>YDRIP%YRESTRATVOLC%RLATV, &
+ & RPRESSUREV=>YDRIP%YRESTRATVOLC%RPRESSUREV, IVLEV=>YDRIP%YRESTRATVOLC%IVLEV, &
+ & NVOLCFORMAT=>YDRIP%YRESTRATVOLC%NVOLCFORMAT, &
  & NSTADD=>YDRIP%NSTADD,LAER3D=>YDERAD%LAER3D)
 !     ------------------------------------------------------------------
 
@@ -207,6 +215,7 @@ ASSOCIATE(CVDAED=>YDEAERD%CVDAED, CVDAEL=>YDEAERD%CVDAEL, &
 !                 ----------------------------------------------
 
 IF (LHVOLCA) THEN
+IF((NVOLCFORMAT==1).OR.LVOLCSPEC) THEN
   INLATR=46
   ZGRIDR=180._JPRB/(INLATR-1)
   DO JLR=1,INLATR
@@ -217,26 +226,8 @@ IF (LHVOLCA) THEN
   IL=KSHIFT
   DO JL=KIDIA,KFDIA,KRINT
     IL=IL+1
-    INLA=0
     ZSILAT(IL)=-9999._JPRB
     ZSIN=PSIN(JL)
-    DO JLR=1,INLATR-1
-      IF (ZSIN <= ZSINR(JLR) .AND. ZSIN > ZSINR(JLR+1)) THEN
-        INLA=JLR
-        ZSILAT(IL)=(ZSIN-ZSINR(INLA))/(ZSINR(INLA+1)-ZSINR(INLA))
-        ZAERVO(IL)=YDRIP%YREAERC_TEGEN%RTAEVO(INLA)+ZSILAT(IL)*(YDRIP%YREAERC_TEGEN%RTAEVO(INLA+1) &
-             &                                                 -YDRIP%YREAERC_TEGEN%RTAEVO(INLA))
-      ENDIF
-    ENDDO
-    IF (ZSIN <= ZSINR(INLATR-1) .AND. ZSIN >= ZSINR(INLATR))THEN
-      INLA=INLATR
-      ZSILAT(IL)=(ZSIN-ZSINR(INLA-1))/(ZSINR(INLA)-ZSINR(INLA-1))
-      ZAERVO(IL)=YDRIP%YREAERC_TEGEN%RTAEVO(INLA-1)&
-       & +ZSILAT(IL)*(YDRIP%YREAERC_TEGEN%RTAEVO(INLA)-YDRIP%YREAERC_TEGEN%RTAEVO(INLA-1))  
-    ENDIF
-    IF (INLA == 0) THEN
-      CALL ABOR1(' Problem with lat. interpolation in radact!')
-    ENDIF
     IF(LVOLCSPEC) THEN
       IF(ZSIN > 0.64_JPRB) THEN
         ZAERVO(IL)=RVOLCSPEC(1)
@@ -253,6 +244,24 @@ IF (LHVOLCA) THEN
       ENDIF
       IF(LVOLCDAMP) THEN
         ZAERVO(IL)=STBKG+(ZAERVO(IL)-STBKG)*EXP(-NSTADD/400.0_JPRB)
+      ENDIF
+    ELSE
+      INLA=0
+      DO JLR=1,INLATR-1
+        IF (ZSIN <= ZSINR(JLR) .AND. ZSIN > ZSINR(JLR+1)) THEN
+          INLA=JLR
+          ZSILAT(IL)=(ZSIN-ZSINR(INLA))/(ZSINR(INLA+1)-ZSINR(INLA))
+          ZAERVO(IL)=RTAEVO(INLA,1)+ZSILAT(IL)*(RTAEVO(INLA+1,1)-RTAEVO(INLA,1))
+        ENDIF
+      ENDDO
+      IF (ZSIN <= ZSINR(INLATR-1) .AND. ZSIN >= ZSINR(INLATR))THEN
+        INLA=INLATR
+        ZSILAT(IL)=(ZSIN-ZSINR(INLA-1))/(ZSINR(INLA)-ZSINR(INLA-1))
+        ZAERVO(IL)=RTAEVO(INLA-1,1)&
+         & +ZSILAT(IL)*(RTAEVO(INLA,1)-RTAEVO(INLA-1,1))  
+      ENDIF
+      IF (INLA == 0) THEN
+        CALL ABOR1(' Problem with lat. interpolation in radact!')
       ENDIF
     ENDIF
     ZDPO(IL)=PAPRS(JL,1)
@@ -331,17 +340,84 @@ IF (LHVOLCA) THEN
     ZAERVO(IL)=ZAERVO(IL)/ZSTRDEP(IL)
   ENDDO
 
-!                 TANRE ET AL. CLIMATOLOGY 
-!                 ------------------------
+ELSEIF(NVOLCFORMAT==2) THEN
+
+  ALLOCATE(ZAERVO2D(KDLON,IVLEV))
+
+! Interpolate in latitude first, then in pressure
+! WARNING: For now we continue to interpolate in sin(lat), but this should be changed to (lat).
+
+  INLATR=YDRIP%YRESTRATVOLC%IVLAT
+  DO JLR=1,INLATR
+    ZSINR(JLR)=SIN(RLATV(JLR)*RPI/180._JPRB)
+  ENDDO
+
+  IL=KSHIFT
+  DO JL=KIDIA,KFDIA,KRINT
+    IL=IL+1
+    INLA=0
+    ZSILAT(IL)=-9999._JPRB
+    ZSIN=PSIN(JL)
+
+    DO JLR=1,INLATR-1
+      IF (ZSIN <= ZSINR(JLR) .AND. ZSIN > ZSINR(JLR+1)) THEN
+        INLA=JLR
+        ZSILAT(IL)=(ZSIN-ZSINR(INLA))/(ZSINR(INLA+1)-ZSINR(INLA))
+        DO JK=1,IVLEV
+          ZAERVO2D(IL,JK)=RTAEVO(INLA,JK)+ZSILAT(IL)*(RTAEVO(INLA+1,JK)-RTAEVO(INLA,JK))
+        ENDDO
+      ENDIF
+    ENDDO
+    IF (ZSIN <= ZSINR(INLATR-1) .AND. ZSIN >= ZSINR(INLATR))THEN
+      INLA=INLATR
+      ZSILAT(IL)=(ZSIN-ZSINR(INLA-1))/(ZSINR(INLA)-ZSINR(INLA-1))
+      DO JK=1,IVLEV
+        ZAERVO2D(IL,JK)=RTAEVO(INLA-1,JK)&
+ &      +ZSILAT(IL)*(RTAEVO(INLA,JK)-RTAEVO(INLA-1,JK))  
+      ENDDO
+    ENDIF
+    IF (INLA == 0) THEN
+      CALL ABOR1(' Problem with lat. interpolation in radact!')
+    ENDIF
+
+! Input data is defined on a specified set of pressure levels
+! Linear interpolation in pressure with extrapolation for pressures outside rage of data
+
+    IC=0 ! Index to climatology profile
+    DO JK=1,KLEV
+        ! Compute full level pressure
+        ZPRESSUREF = 0.5_JPRB * (PAPRS(JL,JK)+PAPRS(JL,JK+1))
+        ! Seek IC such that ZPRESSUREF is bracketed by climatology
+        ! pressures RPRESSUREV(IC) and RPRESSUREV(IC+1)
+        DO WHILE (RPRESSUREV(IC+1) < ZPRESSUREF)
+          IC = IC+1
+        ENDDO
+        IF (IC==0) THEN
+          ZAERVO2DFULL(IL,JK)=ZAERVO2D(IL,1)
+        ELSEIF(IC==IVLEV) THEN
+          ZAERVO2DFULL(IL,JK)=ZAERVO2D(IL,IVLEV)
+        ELSE
+          ZWEIGHT = (RPRESSUREV(IC+1)-ZPRESSUREF)/(RPRESSUREV(IC+1)-RPRESSUREV(IC))
+          ZAERVO2DFULL(IL,JK) = ZWEIGHT * ZAERVO2D(IL,IC)  &
+             &      + (1.0_JPRB-ZWEIGHT)* ZAERVO2D(IL,IC+1)
+        ENDIF
+     ENDDO
+
+  ENDDO
+
+  DEALLOCATE(ZAERVO2D)
+
+ENDIF
 
 ELSE
+! constant volcanic background
   IL = KSHIFT
   DO JL=KIDIA,KFDIA,KRINT
     IL = IL+1
     ZAERVO(IL)=RCSTBGA
   ENDDO
 ENDIF
-ITOTPT=IL
+
 
 !*         1.2    TROPOSPHERIC AEROSOL DISTRIBUTION PARAMETERS
 !                 --------------------------------------------
@@ -396,7 +472,7 @@ ITOTPT=IL
     IL=IL+1
     IINLO1(IL)=0
     IINLO2(IL)=0
-    ZLON(IL)=-9999.
+    ZLON(IL)=-9999._JPRB
     DO JLR=1,71
       IF (PGELAM(JL) < ZLONR(JLR+1) .AND. PGELAM(JL) >= ZLONR(JLR))&
          & THEN  
@@ -731,20 +807,23 @@ DO JK=1,KLEV
       ZAETRN(IL)=ZAETRO(IL)*(MIN(1.0_JPRB,     ZGRTH(IL)         ))**RCTRPT
     ENDIF
     ZAETR=SQRT  (ZAETRN(IL)*ZAETRO(IL))
+
+    ! Set vertical structure for limiting volcanic aerosol to the stratosphere
     IF(NVOLCVERT==0) THEN
       ZAETRV=ZAETR
     ELSEIF(NVOLCVERT==1) THEN
 ! Use temperature profile, but no volcanic aerosol above 10hPa
-      IF (0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 999._JPRB) THEN
+      IF (((NVOLCFORMAT==1).OR.LVOLCSPEC).AND.(0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 999._JPRB)) THEN
         ZAETRV=0.0_JPRB
       ELSE
         ZAETRV=ZAETR
       ENDIF
     ELSEIF(NVOLCVERT==2) THEN
 ! Use prognostic ozone to define lower edge of aerosol distribution
-      IF (0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 999._JPRB) THEN
-        ZAETRV=0.0_JPRB
-      ELSEIF(0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 7000._JPRB) THEN
+!  Above 70 hPa: always stratosphere
+!  Below 400 hPa: always troposphere
+!  Inbetween, ramp from strat to trop between 0.4 and 0.2 ppmm ozone
+      IF(0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 7000._JPRB) THEN
         ZAETRV=1.0_JPRB
       ELSEIF(PAPRS(JL,JK) > 40000._JPRB) THEN
         ZAETRV=0.0_JPRB
@@ -756,6 +835,10 @@ DO JK=1,KLEV
         ELSE
           ZAETRV=0.0_JPRB
         ENDIF
+      ENDIF
+! If input has no vertical information, suppress volcanic aerosol above 10 hPa
+      IF(((NVOLCFORMAT==1).OR.LVOLCSPEC).AND.(0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 999._JPRB)) THEN
+        ZAETRV=0.0_JPRB
       ENDIF
     ENDIF
 
@@ -772,13 +855,18 @@ DO JK=1,KLEV
     PAER(IL,2,JK)=(1.0_JPRB-ZAETR)*(ZAEQSN(IL)-ZAEQSO(IL))
     PAER(IL,3,JK)=(1.0_JPRB-ZAETR)*(ZAEQDN(IL)-ZAEQDO(IL))
     PAER(IL,4,JK)=(1.0_JPRB-ZAETR)*(ZAEQUN(IL)-ZAEQUO(IL))
-! volcanic ash at fixed (low) background value
+! volcanic ash at fixed (low) background value (set to zero in radintg anyway)
     PAER(IL,5,JK)=   ZAETRV  * RCVOBGA*ZDPNMO
-! volcanic sulphate aerosol either fixed or varying according to GISS 
-    PAER(IL,6,JK)=   ZAETRV  * ZAERVO(IL) * ZDPNMO
+! volcanic sulphate aerosol, fixed or varying, in either 1-d or 2-d format
+    IF((NVOLCFORMAT==1).OR.LVOLCSPEC) THEN
+      PAER(IL,6,JK)= ZAETRV * ZAERVO(IL) * ZDPNMO
+    ELSE
+      PAER(IL,6,JK)= ZAETRV * ZAERVO2DFULL(IL,JK) * ZDPNMO
+    ENDIF
     POZON(IL,JK)=ZQOFN(IL)-ZQOFO(IL)
 
- ENDDO
+    ENDDO ! end of loop on JL/IL
+
   IL=KSHIFT
   DO JL=KIDIA,KFDIA,KRINT
     IL=IL+1
@@ -793,18 +881,24 @@ DO JK=1,KLEV
     ZAETRO(IL)=ZAETRN(IL)
 
   ENDDO
-!-- diagnostics on Tegen climatology in case of problem  
-  DO JAER=1,6
+!-- limits on Tegen climatology in case of problem  
+  DO JAER=1,5
     IL=KSHIFT
     DO JL=KIDIA,KFDIA,KRINT
       IL=IL+1
       PAER(IL,JAER,JK)=MAX(PAER(IL,JAER,JK),YDRIP%YREAERC_TEGEN%REPAER)
     ENDDO
-    ITOT=IL
   ENDDO   
+!-- limit on volcanic aerosol in case of problem  
+  JAER=6
+  IL=KSHIFT
+  DO JL=KIDIA,KFDIA,KRINT
+    IL=IL+1
+    PAER(IL,JAER,JK)=MAX(PAER(IL,JAER,JK),REPAER)
+  ENDDO
 !--
    
-ENDDO
+ENDDO  ! end of loop on JK
 
 ! Load CAMS aerosol climatology as mass mixing ratio
 IF (YDERAD%YAER_RAD_DESC%NCLIMATOLOGICAL > 0) THEN

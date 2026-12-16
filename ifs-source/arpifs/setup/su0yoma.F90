@@ -81,14 +81,17 @@ SUBROUTINE SU0YOMA(YDGEOMETRY,YDMODEL)
 !      S. Massart   19-Feb-2019 Augmented control variable
 !      F. Vana      11-Sep-2020 Cleaning & moving SLAVEPP setup to better location
 !      R. El Khatib 07-Jul-2021 move SETUP_CLMICST to suphmf
+!      I. Ayan-Miguez (Jan 2021): Add SU0PHY_SURF call to initialize surface global params.
 !     ------------------------------------------------------------------
 
 USE TYPE_MODEL         , ONLY : MODEL
 USE GEOMETRY_MOD       , ONLY : GEOMETRY
 USE PARKIND1           , ONLY : JPIM, JPRB
 USE YOMHOOK            , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOMLUN             , ONLY : NULOUT
-USE YOMCT0             , ONLY : LMINIM, LR2D, NCONF, LOBSC1
+USE YOMLUN             , ONLY : NULOUT, NULNAM
+USE YOMCT0             , ONLY : LMINIM, LR2D, NCONF, LOBSC1, LREAD_OROGRAPHY_FIRST
+USE YOMOPH0            , ONLY : CFNISH
+USE GEOMETRY_SETUP_MOD , ONLY : GEOMETRY_SETUP
 
 !     ------------------------------------------------------------------
 
@@ -97,6 +100,8 @@ IMPLICIT NONE
 TYPE(GEOMETRY), INTENT(INOUT) :: YDGEOMETRY
 TYPE(MODEL)   , INTENT(INOUT) :: YDMODEL
 CHARACTER (LEN = 35) ::  CLINE
+CHARACTER(LEN=16)    :: CLNAM
+CHARACTER(LEN=8)     :: CLNUL
 INTEGER(KIND=JPIM) :: IGFLCONF
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -120,6 +125,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 #include "susatsim.intfb.h"
 #include "sutrajp.intfb.h"
 #include "suoph.intfb.h"
+#include "su0phy_surf.intfb.h"
 
 !     ------------------------------------------------------------------
 
@@ -136,9 +142,16 @@ CALL GSTATS(1934,0)
 !*       3. GEOMETRY SET-UP.
 !           ----------------
 
+
 !*    Setup model geometry
 WRITE(NULOUT,*) '------ Set up model geometry  ------',CLINE
-CALL SUGEOMETRY(YDGEOMETRY)
+IF (LREAD_OROGRAPHY_FIRST) THEN
+  WRITE(UNIT=CLNUL,FMT='(I8)') NULNAM
+  CLNAM=TRIM('fort.'//ADJUSTL(CLNUL))
+  CALL GEOMETRY_SETUP(YDGEOMETRY,CLNAM,CFNISH)
+ELSE
+  CALL SUGEOMETRY(YDGEOMETRY)
+ENDIF
 
 !     ------------------------------------------------------------------
 !*       4. "MODEL" PART SET-UP.
@@ -183,6 +196,11 @@ CALL SUFA
 !*    Initialize number of fields dimensions (part 1)
 WRITE(NULOUT,*) '------ Set up number of fields dimensions, part 1  ------',CLINE
 CALL SUDIMF1(YDMODEL)
+
+!*    Initialize the surface global parameters
+WRITE(NULOUT,*) '------ Set up TESURF variables ------',CLINE
+CALL SU0PHY_SURF(YDMODEL)
+
 
 !*    Set up unified_treatment grid-point fields
 WRITE(NULOUT,*) '---- Set up unified_treatment grid-point fields -',CLINE

@@ -1,38 +1,10 @@
-
-! (C) Copyright 2008- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-! Purpose :
-! -------
-! Compute Specific heat
-
-! Interface :
-! ---------
-!       PRESSURE        P0       dbar
-!       TEMPERATURE     PT1      deg.C (IPTS-68)
-!       SALINITY        PS       (IPSS-78)
-!       SPECIFIC HEAT   PCPSW    J/(KG DEG C)
-
-! Method :
-! ------
-
-! Externals :
-! ---------
-
-! Reference :
-! ---------
-!   Millero et al., 1973, JGR, 78, 4499-4507
-!   Millero et al., 1981, UNESCO Report No. 38 pp. 99-188.
-
-! Modifications :
-! -------------
-!     07-Oct-2008  Yuhei Takaya,    E.C.M.W.F.    Implemented to IFS.
-! End Modifications :
-!---------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE KPP_CPSW_MOD
 CONTAINS

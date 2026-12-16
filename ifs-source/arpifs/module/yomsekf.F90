@@ -23,10 +23,10 @@ SAVE
 !                     analysis window
 !     N_ANALTIME_MAX: Maximum number of analysis times in one sekf
 !                     analysis window
-!     N_SOILM_MAX:    Maximum number of analysed soil layers (moisture)
+!     N_CV_MAX:       Maximum number of control variables
 
 !     ------------------------------------------------------------------
-!*    Variables for the simplfied EKF soil moisture analysis.
+!*    Variables for the simplfied EKF analysis.
 !*    ------------------------------------------------------------------
 
 !     Control variables for the EKF
@@ -143,7 +143,7 @@ SAVE
 !     SM_BIAS  :       Estimated surface soil moisture observation bias
 !     T2M_FG     :     Temperature at 2 m from the fg & pert. runs
 !     TD2M_FG    :     Dew point temperature at 2 m from the fg & pert. runs
-!                               *FG are global 5D (NPROMA, NSLAY, NBLOCK, NSTEP, N_SEKF_CV+1)
+!                               *FG are global 5D (NPROMA, N_SEKF_CV, NBLOCK, NSTEP, N_SEKF_CV+1)
 !     TTB_FG     :     CMEM radiances from the fg & pert. runs
 !     STYPE      :     Soil type for 3D-error structure in the SEKF background error matrix 
 
@@ -191,9 +191,9 @@ SAVE
 !     VSM_ANAL_INC   : Soil moisture analysis increment
 !                      (local) 1D (N_SEKF_CV)
 !     SEKF_INC       : Soil moisture analysis increments at t0
-!                      (global) 3D (NPROMA,NSLAY,1)
+!                      (global) 3D (NPROMA,N_SEKF_CV,1)
 !     SEKF_F         : Soil moisture analyses at analyses times
-!                      (global) 3D (NPROMA,NSLAY*NANAL,1)
+!                      (global) 3D (NPROMA,N_SEKF_CV*NANAL,1)
 !     VSM_INC_L1     : Increment layer 1 (NPROMA, NBLOCK)
 !     VSM_INC_L2     : Increment layer 2 (NPROMA, NBLOCK)
 !     VSM_INC_L3     : Increment layer 3 (NPROMA, NBLOCK)
@@ -237,12 +237,13 @@ SAVE
 !     2018-04-14 - Patricia de Rosnay - EDA Jacobians, add the EDA post processing to archive var and covar needed for the EDA Jacobians
 !     2018-05-   - Patricia de Rosnay - introduce SMOS soil moisture variables
 !     2011-11-21 - David Fairbairn - introduce ASCAT and SMOS soil moisture bias correction variables
+!     2023-06-09 - Hans Hersbach - Allow up to hourly archiving in a 24-hour window with boundaries included
 
 !     ------------------------------------------------------------------
 
 INTEGER(KIND=JPIM), PARAMETER :: N_OBSTIME_MAX=10
-INTEGER(KIND=JPIM), PARAMETER :: N_ANALTIME_MAX=10
-INTEGER(KIND=JPIM), PARAMETER :: N_SOILM_MAX=4
+INTEGER(KIND=JPIM), PARAMETER :: N_ANALTIME_MAX=25 ! allows up to hourly archiving in a 24-hour window with boundaries include
+INTEGER(KIND=JPIM), PARAMETER :: N_CV_MAX=7
 
 INTEGER(KIND=JPIM) :: N_SEKF_OUPT
 INTEGER(KIND=JPIM) :: N_SEKF_CV
@@ -276,10 +277,10 @@ INTEGER(KIND=JPIM), ALLOCATABLE :: STYPE(:,:)
 INTEGER(KIND=JPIM) :: ASCAT_ADAPTIVE_BC_START
 INTEGER(KIND=JPIM) :: SMOS_ADAPTIVE_BC_START
 
-REAL(KIND=JPRB)    :: VSM_PERT_INC(N_SOILM_MAX)
+REAL(KIND=JPRB)    :: VSM_PERT_INC(N_CV_MAX)
 
 REAL(KIND=JPRB)    :: MOD_ERR
-REAL(KIND=JPRB)    :: BACK_ERR
+REAL(KIND=JPRB)    :: BACK_ERR(N_CV_MAX)
 REAL(KIND=JPRB)    :: BACK_ERR_L1
 REAL(KIND=JPRB)    :: BACK_ERR_L2
 REAL(KIND=JPRB)    :: BACK_ERR_L3

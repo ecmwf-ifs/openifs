@@ -17,7 +17,8 @@ This module is intended to be used with the Fypp preprocesser to
 concisely define ``Variable`` objects from which templated Fortran
 type hierarchies can be created through templating.
 """
-import yaml
+from fckit_yaml_reader import YAML
+yaml = YAML()
 
 __all__ = ['Variable', 'VariableGroup', 'VariableConfiguration']
 

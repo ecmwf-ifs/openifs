@@ -35,6 +35,7 @@ SAVE
 !     LUSEFLT,LUSERPNM,LKEEPRPNM - see TRANS package
 !     LALLOPERM : allocate certain arrays permanently
 !     LFFTW     : Use FFTW if true (see TRANS package)
+!     LALL_FFTW : T=do kfields ffts in one batch, F=do kfields ffts one at a time
 !     NSTACK_MEMORY_TR : optional memory strategy in gridpoint transpositions
 !     = 0 : prefer heap (slower but less memory consuming)
 !     > 0 : prefer stack (faster but more memory consuming)
@@ -51,5 +52,6 @@ LOGICAL         :: LUSERPNM
 LOGICAL         :: LKEEPRPNM
 LOGICAL         :: LALLOPERM
 LOGICAL         :: LFFTW
+LOGICAL         :: LALL_FFTW
 !     ------------------------------------------------------------------
 END MODULE YOMTRANS

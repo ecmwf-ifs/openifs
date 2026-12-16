@@ -60,7 +60,7 @@ SAVE
 
 !                  801 : sensitivity with 3-D P.E. model
 
-!                  901 : set up initial conditions (CPREP1)
+!                  903 : Off-line post-processing
 !                  923 : initialisation of climatologic files
 !                  931 : creation of an ARPEGE file containing the SST (INCLITC).
 !                  932 : interpolates the sea-ice concentration field from
@@ -420,6 +420,9 @@ LOGICAL :: LSUSPECA_GP_UV = .FALSE.
 LOGICAL :: LGRIB_API = .TRUE.
 
 INTEGER(KIND=JPIM) :: NITER_ADTEST
+
+! Read orography before dyn setup
+LOGICAL :: LREAD_OROGRAPHY_FIRST
 
 !     ------------------------------------------------------------------
 END MODULE YOMCT0

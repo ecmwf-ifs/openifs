@@ -1,11 +1,12 @@
-MODULE YOMDPHY
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE YOMDPHY
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 USE ISO_C_BINDING
@@ -190,7 +191,9 @@ INTEGER(KIND=JPIM) :: NVLA ! ENDUTRA
 TYPE(C_PTR)      :: YDSURF
 
 INTEGER(KIND=JPIM) :: NPOIG
+INTEGER(KIND=JPIM) :: NPOIALL
 INTEGER(KIND=JPIM),ALLOCATABLE :: NPOIOFF(:)
 INTEGER(KIND=JPIM),ALLOCATABLE :: NPOIP(:)
+INTEGER(KIND=JPIM),ALLOCATABLE :: NPOIPALL(:)
 !     ------------------------------------------------------------------
 END MODULE YOMDPHY

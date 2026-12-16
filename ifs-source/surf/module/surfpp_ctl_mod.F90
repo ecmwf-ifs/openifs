@@ -1,122 +1,10 @@
-
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!------------------------------------------------------------------------
-
-!  PURPOSE:
-!    Routine SURFPP controls the computation of quantities at the end of
-!     vertical diffusion, including routines to post-process weather elements
-!     and gustiness.
-
-!  SURFPP is called by VDFMAIN
-
-!  METHOD:
-!    This routine is a shell needed by the surface library  externalisation.
-
-!  AUTHOR:
-!    P. Viterbo       ECMWF May 2005
-
-!  REVISION HISTORY:
-!    05-01-2006    T. Stockdale   ocean surface currents
-!    A. Beljaars      ECMWF Feb 2006  Revised gust to accomodate stochastic physics
-!    E. Dutra/G. Balsamo    May 2008  Add lake tile
-!    N.Semane+P.Bechtold 04-10-2012 Add PRPLRG factor for small planet
-!    J. McNorton           24/08/2022 urban tile
-
-!  INTERFACE: 
-
-!    Integers (In):
-!      KIDIA    :    Begin point in arrays
-!      KFDIA    :    End point in arrays
-!      KLON     :    Length of arrays
-!      KTILES   :    Number of files
-!      KDHVTLS  :    Number of variables for individual tiles
-!      KDHFTLS  :    Number of fluxes for individual tiles
-
-
-!    Reals (In):
-!      PTSTEP    :  Timestep                                          s
-!      PFRTI     :  TILE FRACTIONS                                   (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-!            9 : LAKE                  10 : URBAN
-!      PAHFLTI   :  Surface latent heat flux                         Wm-2
-!      PG0TI     :  Surface ground heat flux                         W/m2
-!      PSTRTULEV :  TURBULENT FLUX OF U-MOMEMTUM                     kg/(m*s2)
-!      PSTRTVLEV :  TURBULENT FLUX OF V-MOMEMTUM                     kg/(m*s2)
-!      PTSKM1M   :  Skin temperature, t                              K
-!      PUMLEV    :  X-VELOCITY COMPONENT, lowest atmospheric level   m/s
-!      PVMLEV    :  Y-VELOCITY COMPONENT, lowest atmospheric level   m/s
-!      PQMLEV    :  SPECIFIC HUMIDITY                                kg/kg
-!      PGEOMLEV  :  Geopotential, lowest atmospehric level           m2/s2
-!      PCPTSPP   :  Cp*Ts for post-processing of weather parameters  J/kg
-!      PCPTGZLEV :  Geopotential, lowest atmospehric level           J/kg
-!      PAPHMS    :  Surface pressure                                 Pa
-!      PZ0MW     :  Roughness length for momentum, WMO station       m
-!      PZ0HW     :  Roughness length for heat, WMO station           m
-!      PZ0QW     :  Roughness length for moisture, WMO station       m
-!      PZDL      :  z/L                                              -
-!      PQSAPP    :  Apparent surface humidity                        kg/kg
-!      PBLEND    :  Blending weight for 10 m wind postprocessing     m
-!      PFBLEND   :  Wind speed at blending weight for 10 m wind PP   m/s
-!      PBUOM     :  Buoyancy flux, for post-processing of gustiness  ????
-!      PZ0M     :    AERODYNAMIC ROUGHNESS LENGTH                    m
-!      PEVAPSNW :    Evaporation from snow under forest              kgm-2s-1
-!      PSSRFLTI  :  NET SOLAR RADIATION AT THE SURFACE, TILED        Wm-2
-!      PSLRFL    :  NET THERMAL RADIATION AT THE SURFACE             Wm-2
-!      PSST      :  Sea surface temperatute                          K
-!      PUCURR    :  U component of ocean surface current             m/s
-!      PVCURR    :  V component of ocean surface current             m/s
-!      PUSTOKES  :  U component of surface Stokes velocity           m/s
-!      PVSTOKES  :  V component of surface Stokes velocity           m/s
-
-!    Reals (Updated):
-!      PAHFSTI   :  SURFACE SENSIBLE HEAT FLUX                       W/m2
-!      PEVAPTI   :  SURFACE MOISTURE FLUX                            kg/m2/s
-!      PTSKE1    :  SKIN TEMPERATURE TENDENCY                        K/s
-!      PTSKTIP1  :  Tile skin temperature, t+1                       K
-
-!    Reals (Out):
-!      PDIFTSLEV :  TURBULENT FLUX OF HEAT                           J/(m2*s)
-!      PDIFTQLEV :  TURBULENT FLUX OF SPECIFIC HUMIDITY              kg/(m2*s)
-!      PUSTRTI   :  SURFACE U-STRESS                                 N/m2 
-!      PVSTRTI   :  SURFACE V-STRESS                                 N/m2 
-!      PTSKTI    :  SKIN TEMPERATURE                                 K
-!      PAHFLEV   :  LATENT HEAT FLUX  (SNOW/ICE FREE PART)           W/m2
-!      PAHFLSB   :  LATENT HEAT FLUX  (SNOW/ICE COVERED PART)        W/m2
-!      PFWSB     :  EVAPORATION OF SNOW                              kg/(m**2*s)
-!      PU10M     :  U-COMPONENT WIND AT 10 M                         m/s
-!      PV10M     :  V-COMPONENT WIND AT 10 M                         m/s
-!      P10NU     :  U-COMPONENT NEUTRAL WIND AT 10 M                 m/s
-!      P10NV     :  V-COMPONENT NEUTRAL WIND AT 10 M                 m/s
-!      PUST      :  FRICTION VELOCITY                                m/s
-!      PT2M      :  TEMPERATURE AT 2M                                K
-!      PD2M      :  DEW POINT TEMPERATURE AT 2M                      K
-!      PQ2M      :  SPECIFIC HUMIDITY AT 2M                          kg/kg
-!      PGUST     :  GUST AT 10 M                                     m/s
-!      PDHTLS    :  Diagnostic array for tiles (see module yomcdh)
-!                      (Wm-2 for energy fluxes, kg/(m2s) for water fluxes)
-
-!     EXTERNALS.
-!     ----------
-
-!     ** SURFPP_CTL CALLS SUCCESSIVELY:
-!         *SPPCFL*
-!         *SPPGUST*
-!         *VOSKIN*
-
-!  DOCUMENTATION:
-!    See Physics Volume of IFS documentation
-
-!------------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SURFPP_CTL_MOD
 CONTAINS
@@ -532,7 +420,6 @@ DO JTILE=1,KTILES
 ENDDO
 
 !      4.3 2M DIAGNOSTICS (t2m,d2m,q2m) AVERAGING OVER TILES 
-!          For ocean tiles (1 and 2), we still use dominant .
 IF (LT2MTILE)THEN
   PT2M(KIDIA:KFDIA)=0._JPRB
   PD2M(KIDIA:KFDIA)=0._JPRB
@@ -546,15 +433,6 @@ IF (LT2MTILE)THEN
       PQ2M(JL)=PQ2M(JL)+&
                        &PFRTI(JL,JTILE)*ZQ2M(JL,JTILE)
     ENDDO
-  ENDDO
-  ! Overwrite where dominant water or sea-ice. 
-  ! Using PLSM would be cleaner, but this should be eq.
-  DO JL=KIDIA,KFDIA
-    IF ((PFRTI(JL,3)+PFRTI(JL,4)+PFRTI(JL,5)+PFRTI(JL,6)+PFRTI(JL,7)+PFRTI(JL,8)+PFRTI(JL,9))<1.0_JPRB)THEN
-       PT2M(JL)=ZT2M_DL(JL)
-       PD2M(JL)=ZD2M_DL(JL)
-       PQ2M(JL)=ZQ2M_DL(JL)
-    ENDIF
   ENDDO
 ENDIF
 

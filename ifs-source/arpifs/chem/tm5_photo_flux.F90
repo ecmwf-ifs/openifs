@@ -158,7 +158,7 @@ REAL(KIND=JPRB)    :: ZLEVELS(0:KLEV)
 REAL(KIND=JPRB)    :: ZRGI, ZQY, ZA1, ZA2, ZA4, ZPTORR, ZY_AIR,ZRDIF_SZALIMS
 INTEGER(KIND=JPIM) :: ITABLE_POS
 !
-REAL(KIND=JPRB), PARAMETER   :: ZTOMOL = 1.255E+21   ! O3 from kg/m2 --> mol/cm2
+REAL(KIND=JPRB), PARAMETER   :: ZTOMOL = 1.255E+21_JPRB   ! O3 from kg/m2 --> mol/cm2
 REAL(KIND=JPRB)              :: ZSP  ! O2 column
 
 REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
@@ -179,7 +179,7 @@ IF (LHOOK) CALL DR_HOOK('TM5_PHOTO_FLUX',0,ZHOOK_HANDLE )
 !VH LLCLOUDY = .TRUE.
 
 ZRGI=1.0_JPRB/RG
-ZSP = 6.022E23*1.E-4*0.2095/(RMD*1.E-3*RG)
+ZSP = 6.022E23_JPRB*1.E-4_JPRB*0.2095_JPRB/(RMD*1.E-3_JPRB*RG)
 
 ! Inverse of SZA difference in limits,i.e. 1./(94-85)
 ZRDIF_SZALIMS=1.0_JPRB/(SZA_WIDELIMIT-SZA_LIMIT)
@@ -200,7 +200,7 @@ ENDDO
    
 ! define temperature index array from the lookup table
 DO JK = 1, NTEMP_MAX
-   ZTEMP_IND(JK) = 182.5 + (JK-1) * 5.0
+   ZTEMP_IND(JK) = 182.5_JPRB + (JK-1) * 5.0_JPRB
 ENDDO 
 
 
@@ -228,12 +228,12 @@ DO JL=KIDIA,KFDIA
       ! * switch to the formulation by Chen et al, JPC, 104, 
       ! * 11126-11131, 2000 for wav > 420nm
       DO JK = 40,NWAV_CH3COCHO
-        ZQY_CH3COCHO_COL(JLEV,JK)   = MIN(1.0_JPRB, PHI0(JK)/(1.+(PHI0(JK)*RD(JK)*ZPTORR)))
+        ZQY_CH3COCHO_COL(JLEV,JK)   = MIN(1.0_JPRB, PHI0(JK)/(1._JPRB+(PHI0(JK)*RD(JK)*ZPTORR)))
       ENDDO
 
       ! Air concentration (molec/cm3)
       !ZY_AIR=ZRHO * RNAVO / (RMD*1e3) * 1e-6
-      ZY_AIR= PRSF1(JL,JLEV)/(RKBOL*PTP(JL,JLEV))*1E-6
+      ZY_AIR= PRSF1(JL,JLEV)/(RKBOL*PTP(JL,JLEV))*1E-6_JPRB
 
       ITABLE_POS=INT( ( PTP(JL,JLEV)- (ZTEMP_IND(1)-0.5_JPRB*5._JPRB) )/5_JPRB )+1_JPIM      
       ITABLE_POS=MIN(NTEMP_MAX,MAX(1_JPIM,ITABLE_POS))     
@@ -266,11 +266,11 @@ DO JL=KIDIA,KFDIA
     ! determine oxygen columns (can directly be calculated on levels)
     ZV2_COL(1:KLEV) = PRS1(JL,1:KLEV)*ZSP
     ! upper BC
-    ZV2_COL(0)=ZV2_COL(1)*0.5
+    ZV2_COL(0)=ZV2_COL(1)*0.5_JPRB
     ! Set O3 columns to correct units...
     ZV3_COL(1:KLEV) = PV3(JL,1:KLEV) * ZTOMOL ! Conversion of kg O3/m2 -> molec O3/ cm2
     ! upper BC
-    ZV3_COL(0)=ZV3_COL(1)*0.5
+    ZV3_COL(0)=ZV3_COL(1)*0.5_JPRB
     ! Zqy_ch3cocho_col(:,:) =  pqy_ch3cocho(JL,:,:)
     ! Zqy_c2o3_col(:,:) = pqy_c2o3(JL,:,:)
     ! column_cloud(:) = PCC(JL,:)
@@ -281,7 +281,7 @@ DO JL=KIDIA,KFDIA
     ! assign the cross-sections here to avoid the exporting of large arrays
     !
     DO JLEV=1,KLEV
-      ITABLE_POS=INT((PTP(JL,JLEV) - (ZTEMP_IND(1)-0.5*5_JPRB)) / 5_JPRB) + 1_JPIM
+      ITABLE_POS=INT((PTP(JL,JLEV) - (ZTEMP_IND(1)-0.5_JPRB*5_JPRB)) / 5_JPRB) + 1_JPIM
       ! stops spurious temperatures affecting run         
       ITABLE_POS=MIN(NTEMP_MAX,MAX(1_JPIM,ITABLE_POS))      
       ZCST_O3_COL(JLEV,1:MAXWAV)      = XS_O3_LOOK(1:MAXWAV,ITABLE_POS)

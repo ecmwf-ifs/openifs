@@ -56,6 +56,7 @@ SUBROUTINE SU_AERW(YDMODEL)
 !     S.Remy (Sep 2016): nitrates added
 !     S.Remy (Jul 2017): new dust scheme: LAERDUSTSOURCE and LAERDUST_NEWBIN
 !     added
+!     P.Nabat (Sept 2019): add TACTIC aerosol scheme
 !     ------------------------------------------------------------------
 
 USE TYPE_MODEL , ONLY : MODEL
@@ -98,10 +99,11 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 LOGICAL, POINTER :: LAERCLIMG, LAERCLIMZ, LAERCLIST, LAERDRYDP, LAERELVS,&
  & LAEREXTR, LAERGBUD, LAERHYGRO, LAERNGAT, LAERPRNT, &
- & LAERSEDIM, LAERSURF, LAERGTOP, LAER6SDIA, LAERCCN, LAERSEDIMSS, &
+ & LAERSEDIM, LAERSURF, LAERGTOP, LAER6SDIA, LAERCCN, LAERSEDIMCN, &
  & LAERINIT, LAERCSTR, LAERRRTM, LAERFILLCLIM, LAERDIAG1, LAERDIAG2, LAERUVP,&
- & LAERVOL, LEPAERO, LAEROMIN, LOCNDMS, LPROGAERVIS, &
- & LSEASALT_RH80, LAERDUSTSOURCE, LAERDUST_NEWBIN, LAERDUSTSIZEVAR
+ & LAERVOL, LAERRADCPL, LEPAERO, LAEROMIN, LOCNDMS, LPROGAERVIS, &
+ & LSEASALT_RH80, LAERDUSTSOURCE, LAERDUST_NEWBIN, LAERDUSTSIZEVAR, &
+ & LDUST_SFXSOIL
 
 INTEGER(KIND=JPIM), POINTER :: NAERCONF, NXT3DAER, NINIDAY, NBCOPTP,&
  & NDDOPTP, NOMOPTP, NSSOPTP, NSUOPTP, NVISWL, NDRYDEP,  NDRYDEPVEL_DYN, &
@@ -111,6 +113,7 @@ INTEGER(KIND=JPIM), POINTER :: NAERCONF, NXT3DAER, NINIDAY, NBCOPTP,&
  & NAERAGING
 REAL(KIND=JPRB), POINTER :: RAERDUB, RDDUAER(:), RFCTDUR, RFCTSSR, RLATVOL,&
  & RLONVOL, RSUCV1, RSUCV2, RAERDUST_REBOUND, &
+ & RCOEFDUST, &
  & RAERVOLC(:,:), RAERVOLE(:,:), RVOLERUZ(:)
 
 TYPE(TYPE_AERO_DESC), POINTER :: YAERO_DESC(:)
@@ -166,7 +169,7 @@ LAERHYGRO => YDEAERATM%LAERHYGRO
 LAERNGAT  => YDEAERATM%LAERNGAT
 LAERPRNT  => YDEAERATM%LAERPRNT
 LAERSEDIM => YDEAERATM%LAERSEDIM
-LAERSEDIMSS => YDEAERATM%LAERSEDIMSS
+LAERSEDIMCN => YDEAERATM%LAERSEDIMCN
 LAERSURF  => YDEAERATM%LAERSURF
 LAERGTOP  => YDEAERATM%LAERGTOP
 LAER6SDIA => YDEAERATM%LAER6SDIA
@@ -180,6 +183,7 @@ LAERDIAG1 => YDEAERATM%LAERDIAG1
 LAERDIAG2 => YDEAERATM%LAERDIAG2
 LAERUVP   => YDEAERATM%LAERUVP
 LAERVOL   => YDEAERATM%LAERVOL
+LAERRADCPL => YDEAERATM%LAERRADCPL
 NAERCONF  => YDEAERATM%NAERCONF
 NXT3DAER  => YDEAERATM%NXT3DAER
 NINIDAY   => YDEAERATM%NINIDAY
@@ -197,6 +201,7 @@ YAERO_DESC=> YDEAERATM%YAERO_DESC
 LEPAERO   => YDEAERSRC%LEPAERO
 LAEROMIN  => YDEAERSRC%LAEROMIN
 LOCNDMS   => YDEAERSRC%LOCNDMS
+LDUST_SFXSOIL => YDEAERSRC%LDUST_SFXSOIL
 NDDUST    => YDEAERSRC%NDDUST
 NSO4SCHEME    => YDEAERSRC%NSO4SCHEME
 NAER_BLNUCL    => YDEAERATM%NAER_BLNUCL
@@ -209,6 +214,7 @@ NAERWND   => YDEAERSRC%NAERWND
 NAERLISI  => YDMODEL%YRML_PHY_AER%YREAERLID%NAERLISI
 NDUSRCP   => YDEAERMAP%NDUSRCP
 RAERDUB   => YDEAERSRC%RAERDUB
+RCOEFDUST => YDEAERSRC%RCOEFDUST
 RDDUAER   => YDEAERMAP%RDDUAER
 RFCTDUR   => YDEAERSRC%RFCTDUR
 RFCTSSR   => YDEAERSRC%RFCTSSR
@@ -263,7 +269,7 @@ ENDDO
 ! the 10 types and assumed number of bins are:
 !  NTYPAER    bins  type
 !     1       1- 3  sea-salt  0.03 - 0.5 -  5  - 20 microns
-!     2       4- 6  dust      0.03 - 0.5 - 0.9 - 20 microns
+!     2       4- 6  dust      0.03 - 0.5 - 0.9 - 20 microns or 6 bins : 0.03 - 0.5 - 0.9 - 2.5 - 5 - 10 - 20
 !     3       7- 8  POM    hydrophilic, hydrophobic
 !     4       9-10  BC     hydrophilic, hydrophobic
 !     5      11-12  SO4/SO2 including sulfate prognostic stratospheric aerosols (SO4 is 11)
@@ -318,7 +324,7 @@ IF (NAERO == 0) THEN
   LAERDUSTSIZEVAR =.FALSE.
   RAERDUST_REBOUND = 0._JPRB
   LAERSEDIM=.FALSE.
-  LAERSEDIMSS=.FALSE.
+  LAERSEDIMCN=.FALSE.
   LAERSURF =.FALSE.
   LAERELVS =.FALSE.
   LAER6SDIA=.FALSE.
@@ -340,6 +346,7 @@ IF (NAERO == 0) THEN
   LAERDIAG2=.FALSE.
 
   LAERVOL = .FALSE.
+  LAERRADCPL = .FALSE.
   NAERVOLC= 0
   NAERVOLE= 0
   NINTERPT= 0
@@ -356,6 +363,7 @@ IF (NAERO == 0) THEN
   NSSALT = 0
   NDDUST = 0
   NSO4SCHEME = 0
+  LDUST_SFXSOIL = .FALSE.
 
   RFCTDU = 0._JPRB
   RFCTSS = 0._JPRB
@@ -367,10 +375,10 @@ IF (NAERO == 0) THEN
   RDMSMIN = 0._JPRB
 
   IF (YDERAD%NAERMACC == 1) THEN
-    LAERRRTM=.TRUE.
+    !LAERRRTM=.TRUE. : useless since LAERADCLI should be used here instead of LAERRRTM
     LAERFILLCLIM=.FALSE.
     CALL SU_AERP(YDEAERATM,YDMODEL%YRML_PHY_AER,YDCOMPO)
-    CALL SU_AEROP(YDEAERATM,YDMODEL%YRML_PHY_AER%YREAERLID,YDEAERSRC)
+    CALL SU_AEROP(YDEAERATM,YDMODEL%YRML_PHY_AER%YREAERLID,YDEAERSRC,YDCOMPO)
   ENDIF
 
 ELSE
@@ -391,7 +399,7 @@ ELSE
 ! the 8 types and assumed number of bins are:
 !  NTYPAER    bins  type
 !     1       1- 3  sea-salt  0.03 - 0.5 -  5  - 20 microns
-!     2       4- 6  dust      0.03 - 0.5 - 0.9 - 20 microns
+!     2       4- 6  dust      0.03 - 0.5 - 0.9 - 2.5 - 5 - 10 - 20 microns
 !     3       7- 8  POM    hydrophilic, hydrophobic
 !     4       9-10  BC     hydrophilic, hydrophobic
 !     5      11-12  SO4/SO2 including sulfate prognostic stratospheric aerosols
@@ -402,7 +410,7 @@ ELSE
 !     9      17-18   volcanic SO2/SO4
 
   NTYPAER(1)=3
-  NTYPAER(2)=3
+  NTYPAER(2)=6
   NTYPAER(3)=2
   NTYPAER(4)=2
 
@@ -456,7 +464,7 @@ ELSE
   LAERDUSTSIZEVAR =.FALSE.
   RAERDUST_REBOUND = 0._JPRB
   LAERSEDIM=.TRUE.
-  LAERSEDIMSS=.FALSE.
+  LAERSEDIMCN=.FALSE.
   LAERSURF =.TRUE.
   LAERELVS =.FALSE.
   LAER6SDIA=.FALSE.
@@ -477,6 +485,7 @@ ELSE
 
 !-- NB: if volcanic activity is to be accounted for, LAERVOL has to appear in naerad
   LAERVOL = .FALSE.
+  LAERRADCPL = .FALSE.
 !-- and the other parameters have to be potentially defined in naervol
   NAERVOLC= 0
   NAERVOLE= 0
@@ -514,6 +523,7 @@ ELSE
   RAERDUB=1.E-11_JPRB   !  dust emission potential modulated by the areas' RDDUAER
 !                       !  (default value when gustiness is accounted for in dust emission)
 ! NB: if no gustiness is accounted for (NAERWND=0, explicit need to enter RAERDUB ~5.E-11
+  RCOEFDUST = 1.0_JPRB   !
 
 !-- default values are for use of 10-m wind as predictor for SS and DU
   RFCTDU     = 1.0_JPRB
@@ -539,6 +549,246 @@ ELSE
 
     ! This is no longer used by the negative fixer (as we use CHEM_NEGAT instead)
     ! - only as a minimum value in the radiation code
+    REPSCAER=1.E-20_JPRB
+
+  CASE ("tactic")
+
+! the 8 types and assumed number of bins are:
+!  NTYPAER    bins  type
+!     1       1- 3  sea-salt  0.03 - 0.5 -  5  - 20 microns
+!     2       4- 6  dust      0.03 - 0.5 - 0.9 - 20 microns
+!     3       7- 8  POM    hydrophilic, hydrophobic
+!     4       9-10  BC     hydrophilic, hydrophobic
+!     5      11-12  SO4/SO2 including sulfate prognostic stratospheric aerosols
+!     (SO4 is 11)
+!     6      13-14  Nitrate fine and coarse
+!     7      15     Ammonium
+!     8      16     fly ash
+!     9      17-18   volcanic SO2/SO4
+
+  NTYPAER(1)=3
+  NTYPAER(2)=3
+  NTYPAER(3)=2
+  NTYPAER(4)=2
+  NTYPAER(5)=2
+
+  LAERCLIMG=.FALSE.
+  LAERCLIMZ=.FALSE.
+  LAERCLIST=.FALSE.
+
+  LAERDRYDP=.TRUE.
+  LAERGTOP =.TRUE.
+  LAERHYGRO=.TRUE.
+  LAERNGAT =.TRUE.
+  NAERSCAV = 2
+  LAERDUSTSOURCE =.FALSE.
+  LAERDUST_NEWBIN =.FALSE.
+  LAERDUSTSIZEVAR =.FALSE.
+  RAERDUST_REBOUND = 0._JPRB
+  LAERSEDIM=.TRUE.
+  LAERSURF =.TRUE.
+  LAERELVS =.FALSE.
+  LAER6SDIA=.FALSE.
+  LAERCCN  =.FALSE.
+  LAERCSTR =.FALSE.
+  LAERRRTM =.TRUE.
+  LAERUVP  =.TRUE.
+  LOCNDMS  =.FALSE.
+  NDRYDEPVEL_DYN= 0
+  NDMSO = 2
+  NPIST = 1
+
+!-- Nitrates set later
+  NTYPAER(6)=0
+  NTYPAER(7)=0
+!-- SOA set later
+  NTYPAER(8)=0
+!-- NB: if volcanic activity is to be accounted for, it has to appear in naerad
+  NTYPAER(9)=0
+  NTYPAER(10)=0
+
+  NAERLISI  =1
+
+  LAERDIAG1=.FALSE.
+  LAERDIAG2=.FALSE.
+
+!-- NB: if volcanic activity is to be accounted for, LAERVOL has to appear in naerad
+  LAERVOL = .FALSE.
+  LAERRADCPL = .TRUE.
+!-- and the other parameters have to be potentially defined in naervol
+  NAERVOLC= 0
+  NAERVOLE= 0
+  NINTERPT= 0
+  NVOLERUP= 0
+  NVOLOPTP= 1              ! SO4 as taken default value for optp.prop. of volcanic aerosols
+  NVOLHOMO= 0
+  NVOLERUZ(:)= 0
+  RAERVOLC(:,:)=0._JPRB
+  RAERVOLE(:,:)=0._JPRB
+  RVOLERUZ(:)= 1._JPRB
+
+  LAERINIT =.FALSE.
+
+!-- default value are for use of "plain" or "gusty" 10-m wind as predictor for SS and DU
+  NAERWND  = 2
+!--  other values would be: (see *aer_src*)
+!- NAERWND = 0 for "plain" 10-m wind as predictor for sea salt and desert dust emissions
+!- NAERWND = 1 for wind+gust in sea salt emission
+!- NAERWND = 2 for wind+gust in dust emission
+!- NAERWND = 3 for wind+gust in sea salt and dust emissions
+
+!-- SSalt : 1 is Monahan et al. 1986
+!           2 is a la LSCE
+!           3 is Grythe et al (2014) adapted
+  NSSALT =5
+
+!-- DDust : 2 is Nabat et al 2012
+!           3 is "pre-operational" with filter on StDevOrog, MODIS Albedo
+!           4 is Nabat et al 2012 with roughness length of smooth erodible
+!           surfaces
+  NDDUST =2
+!-- Sulphate sceheme : 1 is operational
+!           2 is "mocage like" from MF J.Bock
+  NSO4SCHEME = 1
+  RAERDUB=1.E-11_JPRB   !  dust emission potential modulated by the areas' RDDUAER
+!                       !  (default value when gustiness is accounted for in dust emission)
+! NB: if no gustiness is accounted for (NAERWND=0, explicit need to enter RAERDUB ~5.E-11
+  RCOEFDUST = 1.0_JPRB   !
+
+!-- default values are for use of 10-m wind as predictor for SS and DU
+  RFCTDU     = 1.0_JPRB
+  RFCTSS     = 1.0_JPRB
+  RFCTDUR    = 1.0_JPRB   ! in preliminary tests rfctdur=0.40
+  RFCTSSR    = 1.0_JPRB   !                      rfctssr=0.52
+    LAERDUSTSOURCE =.FALSE.
+
+!-- dry deposition as in GEMS
+  NDRYDEP = 1
+
+!-- minimum oceanic production of DMS
+  RDMSMIN = 5.E-11_JPRB
+
+!-- from BEN
+
+    LAEROMIN=.FALSE.
+
+!- note that NAERCONF is now irrelevant
+    NAERCONF=-99
+    NXT3DAER=0
+    NINIDAY=19000101
+
+    REPSCAER=1.E-20_JPRB
+  CASE ("prescribed")
+
+  NTYPAER(1)=3
+  NTYPAER(2)=3
+  NTYPAER(3)=2
+  NTYPAER(4)=2
+  NTYPAER(5)=2
+
+  LAERCLIMG=.FALSE.
+  LAERCLIMZ=.FALSE.
+  LAERCLIST=.FALSE.
+
+  LAERDRYDP=.FALSE.
+  LAERGTOP =.FALSE.
+  LAERHYGRO=.FALSE.
+  LAERNGAT =.FALSE.
+  NAERSCAV = 0
+  LAERDUSTSOURCE =.FALSE.
+  LAERDUST_NEWBIN =.FALSE.
+  LAERSEDIM=.FALSE.
+  LAERSURF =.FALSE.
+  LAERELVS =.FALSE.
+  LAER6SDIA=.FALSE.
+  LAERCCN  =.FALSE.
+  LAERCSTR =.FALSE.
+  LAERRRTM =.FALSE.
+  LAERUVP  =.FALSE.
+  LOCNDMS  =.FALSE.
+  NDRYDEPVEL_DYN= 0
+  NDMSO = 0
+  NPIST = 0
+
+!-- Nitrates set later
+  NTYPAER(6)=0
+  NTYPAER(7)=0
+!-- SOA set later
+  NTYPAER(8)=0
+!-- NB: if volcanic activity is to be accounted for, it has to appear in naerad
+  NTYPAER(9)=0
+  NTYPAER(10)=0
+
+  NAERLISI  =1
+
+  LAERDIAG1=.FALSE.
+  LAERDIAG2=.FALSE.
+
+!-- NB: if volcanic activity is to be accounted for, LAERVOL has to appear in naerad
+  LAERVOL = .FALSE.
+  LAERRADCPL = .FALSE.
+!-- and the other parameters have to be potentially defined in naervol
+  NAERVOLC= 0
+  NAERVOLE= 0
+  NINTERPT= 0
+  NVOLERUP= 0
+  NVOLOPTP= 0              ! SO4 as taken default value for optp.prop. of volcanic aerosols
+  NVOLHOMO= 0
+  NVOLERUZ(:)= 0
+  RAERVOLC(:,:)=0._JPRB
+  RAERVOLE(:,:)=0._JPRB
+  RVOLERUZ(:)= 0._JPRB
+
+  LAERINIT =.FALSE.
+
+!-- default value are for use of "plain" or "gusty" 10-m wind as predictor for SS and DU
+  NAERWND  = 0
+!--  other values would be: (see *aer_src*)
+!- NAERWND = 0 for "plain" 10-m wind as predictor for sea salt and desert dust emissions
+!- NAERWND = 1 for wind+gust in sea salt emission
+!- NAERWND = 2 for wind+gust in dust emission
+!- NAERWND = 3 for wind+gust in sea salt and dust emissions
+
+!-- SSalt : 1 is Monahan et al. 1986
+!           2 is a la LSCE
+!           3 is Grythe et al (2014) adapted
+  NSSALT =0
+
+!-- DDust : 2 is Nabat et al 2012
+!           3 is "pre-operational" with filter on StDevOrog, MODIS Albedo
+!           4 is Nabat et al 2012 with roughness length of smooth erodible
+!           surfaces
+  NDDUST =0
+!-- Sulphate sceheme : 1 is operational
+!           2 is "mocage like" from MF J.Bock
+  NSO4SCHEME = 0
+  RAERDUB=1.E-11_JPRB   !  dust emission potential modulated by the areas' RDDUAER
+!                       !  (default value when gustiness is accounted for in dust emission)
+! NB: if no gustiness is accounted for (NAERWND=0, explicit need to enter RAERDUB ~5.E-11
+  RCOEFDUST = 1.0_JPRB   !
+
+!-- default values are for use of 10-m wind as predictor for SS and DU
+  RFCTDU     = 1.0_JPRB
+  RFCTSS     = 1.0_JPRB
+  RFCTDUR    = 1.0_JPRB   ! in preliminary tests rfctdur=0.40
+  RFCTSSR    = 1.0_JPRB   !                      rfctssr=0.52
+    LAERDUSTSOURCE =.FALSE.
+
+!-- dry deposition as in GEMS
+  NDRYDEP = 0
+
+!-- minimum oceanic production of DMS
+  RDMSMIN = 5.E-11_JPRB
+
+!-- from BEN
+
+    LAEROMIN=.FALSE.
+
+!- note that NAERCONF is now irrelevant
+    NAERCONF=-99
+    NXT3DAER=0
+    NINIDAY=19000101
+
     REPSCAER=1.E-20_JPRB
 
   CASE DEFAULT
@@ -609,10 +859,10 @@ IF (NINDAT == NINIDAY .AND. NSSSSS == 00000) THEN
   LAERCLIST=.TRUE.
 ENDIF
 
-! supplementary definitions for the AER SCHEME
+! supplementary definitions for the AER/TACTIC SCHEME
 
 IF (NACTAERO > 0) THEN
-  IF (TRIM(AERO_SCHEME) == "aer") THEN
+  IF (TRIM(AERO_SCHEME) == "aer" .OR. TRIM(AERO_SCHEME) == "tactic") THEN
     IF (ALL(YAERO_DESC(1:NACTAERO)%NTYP == -9999) .AND. ALL(YAERO_DESC(1:NACTAERO)%NBIN == -9999)) THEN
     ! Auto-initialise NTYP and NBIN if not set in the namelist
       ICAER=0
@@ -835,9 +1085,9 @@ IF (NACTAERO > 0) THEN
 !              -------------------------------------------------------------
 
   CALL SU_AERP(YDEAERATM,YDMODEL%YRML_PHY_AER,YDCOMPO)
-  CALL SU_AEROP(YDEAERATM,YDMODEL%YRML_PHY_AER%YREAERLID,YDEAERSRC)
+  CALL SU_AEROP(YDEAERATM,YDMODEL%YRML_PHY_AER%YREAERLID,YDEAERSRC,YDCOMPO)
 
-  IF (TRIM(AERO_SCHEME) == "aer") THEN
+  IF (TRIM(AERO_SCHEME) == "aer" .OR. TRIM(AERO_SCHEME) == "tactic") THEN
 ! Pre-compute conversion factors for dry vs. 80%-RH sea salt
     IF (LSEASALT_RH80) THEN
   ! Factors to convert transported SS (@ 80% RH) to dry sea salt
@@ -893,7 +1143,7 @@ IF (NACTAERO > 0) THEN
    & ,'' LAERNGAT = '',L1 &
    & ,'' LAERDRYDP= '',L1 &
    & ,'' LAERSEDIM= '',L1 &
-   & ,'' LAERSEDIMSS= '',L1 &
+   & ,'' LAERSEDIMCN= '',L1 &
    & ,'' LAERGTOP = '',L1 &
    & ,'' LAERHYGRO= '',L1 &
    & ,'' NAERSCAV = '',I1&
@@ -913,7 +1163,7 @@ IF (NACTAERO > 0) THEN
    & ,'' LAERRAD= '',L1&
    & ,'' LPROGAERVIS= '',L1&
    & )')&
-   & LAERGBUD,LAERNGAT,LAERDRYDP,LAERSEDIM,LAERSEDIMSS,LAERGTOP,LAERHYGRO,NAERSCAV,LAERCHEM,LAERNITRATE,LAERSOA,LAERSOA_COUPLED, &
+   & LAERGBUD,LAERNGAT,LAERDRYDP,LAERSEDIM,LAERSEDIMCN,LAERGTOP,LAERHYGRO,NAERSCAV,LAERCHEM,LAERNITRATE,LAERSOA,LAERSOA_COUPLED, &
    & NDRYDEPVEL_DYN,LAERDUSTSOURCE,LAERDUST_NEWBIN,LAERDUSTSIZEVAR,RAERDUST_REBOUND,LAER6SDIA,&
    & LAERCLIMZ,LAERCLIMG,LAERCLIST,LAERRAD,LPROGAERVIS
   WRITE(UNIT=NULOUT,FMT='('' NAERLISI = '',I1)') NAERLISI
@@ -926,19 +1176,22 @@ IF (NACTAERO > 0) THEN
   WRITE(UNIT=NULOUT,FMT='('' NAERWND= '',I1,'' RFCTSS= '',F4.1,'' RFCTDU= '',F4.1,2X,A45)') &
    & NAERWND, RFCTSS, RFCTDU, CLAERWND(NAERWND)
   WRITE(UNIT=NULOUT,FMT='('' RAERDUB= '',E10.3)') RAERDUB
+  WRITE(UNIT=NULOUT,FMT='('' RCOEFDUST= '',E10.3)') RCOEFDUST
   WRITE(UNIT=NULOUT,FMT='('' RDDUAER= '',25F6.3)') (RDDUAER(J),J= 1,25)
   WRITE(UNIT=NULOUT,FMT='('' NDUSRCP= '',25I6  )') (NDUSRCP(J),J= 1,25)
   WRITE(UNIT=NULOUT,FMT='('' RDDUAER= '',25F6.3)') (RDDUAER(J),J=26,50)
   WRITE(UNIT=NULOUT,FMT='('' NDUSRCP= '',25I6  )') (NDUSRCP(J),J=26,50)
   WRITE(UNIT=NULOUT,FMT='('' LAERUVP= '',L3)') LAERUVP
 
-  IF (TRIM(AERO_SCHEME) == "aer") THEN
+  IF (TRIM(AERO_SCHEME) == "aer" .OR. &
+    & TRIM(AERO_SCHEME) == "tactic" .OR. &
+    & TRIM(AERO_SCHEME) == "prescribed") THEN
 
     WRITE(UNIT=NULOUT,FMT='('' LAERGBUD = '',L1 &
      & ,'' LAERNGAT = '',L1 &
      & ,'' LAERDRYDP= '',L1 &
      & ,'' LAERSEDIM= '',L1 &
-     & ,'' LAERSEDIMSS= '',L1 &
+     & ,'' LAERSEDIMCN= '',L1 &
      & ,'' LAERGTOP = '',L1 &
      & ,'' LAERHYGRO= '',L1 &
      & ,'' NAERSCAV = '',I1 &
@@ -947,7 +1200,7 @@ IF (NACTAERO > 0) THEN
      & ,'' LAERCLIMG= '',L1 &
      & ,'' LAERCLIST= '',L1 &
      & )')&
-     & LAERGBUD,LAERNGAT,LAERDRYDP,LAERSEDIM,LAERSEDIMSS,LAERGTOP,LAERHYGRO, &
+     & LAERGBUD,LAERNGAT,LAERDRYDP,LAERSEDIM,LAERSEDIMCN,LAERGTOP,LAERHYGRO, &
      & NAERSCAV,LAER6SDIA, &
      & LAERCLIMZ,LAERCLIMG,LAERCLIST
     WRITE(UNIT=NULOUT,FMT='('' NAERLISI = '',I1 &
@@ -963,6 +1216,8 @@ IF (NACTAERO > 0) THEN
      & NAERWND, RFCTSS, RFCTDU, CLAERWND(NAERWND)
     WRITE(UNIT=NULOUT,FMT='('' LAERUVP= '',L3)') LAERUVP
 
+    WRITE(UNIT=NULOUT,FMT='('' Interaction prognostic aerosols and radiation: '',&
+        &'' LAERCSTR= '',L1,'' LAERRRTM= '',L1,'' LAERRADCPL= '',L1)') LAERCSTR,LAERRRTM,LAERRADCPL
     WRITE(UNIT=NULOUT,FMT='('' Progn. aerosol optical properties: NBCOPTP = '',I1 &
      & ,'' NDDOPTP = '',I1 &
      & ,'' NOMOPTP = '',I1 &
@@ -975,7 +1230,7 @@ IF (NACTAERO > 0) THEN
     &L1)') LAERCCN
     WRITE(UNIT=NULOUT,FMT='(" Visibility calculations for wavelength NVISWL= ",I2)') NVISWL
     WRITE(UNIT=NULOUT,FMT='(" Aerosol being dry deposited: NDRYDEP=",I2)') NDRYDEP
-  ENDIF !AERO_SCHEME=aer
+  ENDIF !AERO_SCHEME
 
   IF (LAERVOL) THEN
     WRITE(UNIT=NULOUT,FMT='(" LAERVOL= ",L2,"  NVOLOPTP=",I3)') LAERVOL,NVOLOPTP
@@ -990,6 +1245,14 @@ IF (NACTAERO > 0) THEN
       WRITE(UNIT=NULOUT,FMT='(" VOLC tpp ",10E12.5)') (RAERVOLC(J,6),J= 1,NAERVOLC)
       WRITE(UNIT=NULOUT,FMT='(" VOLC fAsh",10E12.5)') (RAERVOLC(J,7),J= 1,NAERVOLC)
       WRITE(UNIT=NULOUT,FMT='(" VOLC fSO2",10E12.5)') (RAERVOLC(J,8),J= 1,NAERVOLC)
+      ! Amount of BASCOE H2O injection
+      WRITE(UNIT=NULOUT,FMT='(" VOLC watb",10E12.5)') (RAERVOLC(J,9),J= 1,NAERVOLC)
+      ! Amount of NWP H2O injection
+      WRITE(UNIT=NULOUT,FMT='(" VOLC watn",10E12.5)') (RAERVOLC(J,10),J= 1,NAERVOLC)
+      ! Nb of grid cells for volcanic injection lon injection (from center, so 2x in all)
+      WRITE(UNIT=NULOUT,FMT='(" VOLC lonb",10E12.5)') (RAERVOLC(J,11),J= 1,NAERVOLC)
+      ! Nb of grid cells for volcanic injection lat injection (from center, so 2x in all)
+      WRITE(UNIT=NULOUT,FMT='(" VOLC latb",10E12.5)') (RAERVOLC(J,12),J= 1,NAERVOLC)
     ENDIF
     IF (NAERVOLE /=  0) THEN
       WRITE(UNIT=NULOUT,FMT='(" VOLE lat ",10F12.3)') (RAERVOLE(J,1),J= 1,NAERVOLE)
@@ -1000,6 +1263,10 @@ IF (NACTAERO > 0) THEN
       WRITE(UNIT=NULOUT,FMT='(" VOLE tpp ",10E12.5)') (RAERVOLE(J,6),J= 1,NAERVOLE)
       WRITE(UNIT=NULOUT,FMT='(" VOLE fAsh",10E12.5)') (RAERVOLE(J,7),J= 1,NAERVOLE)
       WRITE(UNIT=NULOUT,FMT='(" VOLE fSO2",10E12.5)') (RAERVOLE(J,8),J= 1,NAERVOLE)
+      WRITE(UNIT=NULOUT,FMT='(" VOLE watb",10E12.5)') (RAERVOLE(J,9),J= 1,NAERVOLE)
+      WRITE(UNIT=NULOUT,FMT='(" VOLE watn",10E12.5)') (RAERVOLE(J,10),J= 1,NAERVOLE)
+      WRITE(UNIT=NULOUT,FMT='(" VOLE lonb",10E12.5)') (RAERVOLE(J,11),J= 1,NAERVOLE)
+      WRITE(UNIT=NULOUT,FMT='(" VOLE latb",10E12.5)') (RAERVOLE(J,12),J= 1,NAERVOLE)
       IF (NVOLERUP /= 0) THEN
         DO JVOLE=1,NAERVOLE
           IF (NVOLERUZ(JVOLE) == 1) THEN
@@ -1026,7 +1293,7 @@ IF (NACTAERO > 0) THEN
 ELSEIF (LESO4HIS) THEN
   WRITE(NULOUT,*)"SU_AERW: INITIALIZE AEROSOL EXTINCTION COEFFICIENTS FOR HISTORICAL AEROSOLS"
   CALL SU_AERP(YDEAERATM,YDMODEL%YRML_PHY_AER,YDCOMPO)
-  CALL SU_AEROP(YDEAERATM,YDMODEL%YRML_PHY_AER%YREAERLID,YDEAERSRC)
+  CALL SU_AEROP(YDEAERATM,YDMODEL%YRML_PHY_AER%YREAERLID,YDEAERSRC,YDCOMPO)
 ENDIF
 
 !     ----------------------------------------------------------------

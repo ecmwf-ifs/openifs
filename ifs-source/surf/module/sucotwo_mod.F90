@@ -1,50 +1,10 @@
-! (C) Copyright 1997- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-
-!**   *SUCOTWO* - DOES THE INITIALISATION OF AGS PARAMETERS
-
-!     A. Boone       * Meteo-France *     27/10/97
-!     (following Belair)
-!     MODIFIED BY
-!     V. Rivalland                        10/04/02	 
-!        Add: PAH and PBH coefficients for herbaceous water stress response
-!     P. LeMoigne                            03/04   
-!        computation of zgmest in SI units
-!     M.H. Voogt (KNMI) "C-Tessel"  09/2005 
-!      S. Lafont (ECMWF) externalised CTESSEL 04/2006 
-!     Boussetta/Balsamo 11/2010 clean and compact code
-!     Boussetta/Balsamo 07/2011 MACC budget respiration optimisation
-!     M. Kelbling and S. Thober (UFZ) 11/6/2020 use of parameter values defined in namelist 
-!     Agusti-Panareda 09/2021 Use optimized respiration from namelist
-!     I. Ayan-Miguez (BSC) Oct 2023: move derived spatially distributed parameters to surf/module/susdp_deriv_ctl_mod.F90 routine
-
-!    PURPOSE
-!    -------
-
-!     Initialize model to calculate net assimilation of 
-!     CO2 and leaf conductance.
-!              
-!     METHOD
-!    ------
-!     Calvet at al (1998) [from model of Jacobs(1994)]
-
-!     EXTERNAL
-!     --------
-!     none
-
-!     REFERENCE
-!     ---------
-
-!     Calvet et al. (1998)
-
-!     -------------------------------------------------------------------------
-!
+! nor does it submit to any jurisdiction
 
 MODULE  SUCOTWO_MOD
 CONTAINS
@@ -64,8 +24,10 @@ SUBROUTINE SUCOTWO(PRVR0VT,YDVEG,YDCST,YDAGS)
 !      S. Lafont (ECMWF) externalised CTESSEL 04/2006 
 !     Boussetta/Balsamo 11/2010 clean and compact code
 !     Boussetta/Balsamo 07/2011 MACC budget respiration optimisation
+!     M. Kelbling and S. Thober (UFZ) 11/6/2020 use of parameter values defined in namelist 
 !     Agusti-Panareda 09/2021 Use optimized respiration from namelist
- 
+!     I. Ayan-Miguez (BSC) Oct 2023: move derived spatially distributed parameters to surf/module/susdp_deriv_ctl_mod.F90 routine
+
 !    PURPOSE
 !    -------
 
@@ -111,8 +73,6 @@ INTEGER(KIND=JPIM) :: ZIDIA,ZFDIA,ZLON
 INTEGER(KIND=JPIM) :: JI, JJ, JK    ! loop indexes
 INTEGER(KIND=JPIM) :: IM, KN   
 LOGICAL            :: ZLDLAND(1)                               
-REAL(KIND=JPRB)    :: ZAG(1),ZRD(1),ZGS(1), ZAMMAXT(1), ZGAMMT(1),ZGMEST(1), ZF2, ZFZEROSTAR(1)
-REAL(KIND=JPRB)    :: ZRCO2(1),ZRDSPOPT(1),ZRIAOPT(1),ZRVANMAX(1),ZRVGC(1),ZRVDMAX(1),ZRVEPSO(1)
 REAL(KIND=JPRB)    :: ZCO2MWG,ZAIRMWG
 REAL(KIND=JPRB)    :: ZX1
 REAL(KIND=JPRB)    :: ZX2
@@ -120,15 +80,6 @@ REAL(KIND=JPRB)    :: ZXM, ZXL, ZZ, ZP1, ZP2, ZP3, ZPP, ZZ1
 REAL(KIND=JPRB), PARAMETER   :: ZPEPS = 3.0E-14_JPRB  ! convergence criteria
      
    !    ----------------------------------------------------------------
-
-!  ZAG       = Agross (diagn)
-!  ZRD       = Rd (diagn)
-!  ZGS       = leaf conductance to H2O (m s-1)
-!  ZAMMAXT   = maximum photosynthetic capacity (kgCO2 kgAir-1 m s-1)
-!  ZGAMMT    = CO2 compensation point at T=ZTOPT (kgCO2 kgAir-1)
-!  ZGMEST    = mesophyll conductance at T=ZTOPT (m s-1)
-!  ZF2       = optimum soil moisture stress factor (-)
-!  ZFZEROSTAR= f0 unstressed
 
 ! as a function of photosynthesis mechanism, C3=>1, C4=>2
 REAL(KIND=JPRB), PARAMETER, DIMENSION(2) :: &
@@ -152,36 +103,13 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 !    --------------------------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('SUCOTWO_MOD:SUCOTWO',0,ZHOOK_HANDLE)
 ASSOCIATE(RABC=>YDAGS%RABC, RAIRTOH2O=>YDAGS%RAIRTOH2O, RAMMIN=>YDAGS%RAMMIN, &
- & RANFMINIT=>YDAGS%RANFMINIT, RASW=>YDAGS%RASW, RAW=>YDAGS%RAW, RBW=>YDAGS%RBW, &
- & RCA_1X_CO2_NIT=>YDAGS%RCA_1X_CO2_NIT, RCA_2X_CO2_NIT=>YDAGS%RCA_2X_CO2_NIT, &
- & RCC_NIT=>YDAGS%RCC_NIT, RCNS_NIT=>YDAGS%RCNS_NIT, RCO2=>YDAGS%RCO2, &
- & RCO2TOH2O=>YDAGS%RCO2TOH2O, RCONDCTMIN=>YDAGS%RCONDCTMIN, &
- & RCONDSTMIN=>YDAGS%RCONDSTMIN, RDIFRACF=>YDAGS%RDIFRACF, RDMAXN=>YDAGS%RDMAXN, &
- & RDMAXX=>YDAGS%RDMAXX, RDMAX_AGS=>YDAGS%RDMAX_AGS, RDSPOPT=>YDAGS%RDSPOPT, &
- & RIAOPT=>YDAGS%RIAOPT, RMAIR=>YDAGS%RMAIR, RMC=>YDAGS%RMC, RMCO2=>YDAGS%RMCO2, &
- & RPARCF=>YDAGS%RPARCF, RPCCO2=>YDAGS%RPCCO2, RPOI=>YDAGS%RPOI, &
- & RRACCF=>YDAGS%RRACCF, RRDCF=>YDAGS%RRDCF, &
- & RRESPFACTOR_NIT=>YDAGS%RRESPFACTOR_NIT, RXBOMEGA=>YDAGS%RXBOMEGA, &
- & RXGT=>YDAGS%RXGT, &
+ & RCO2=>YDAGS%RCO2, RCO2TOH2O=>YDAGS%RCO2TOH2O, RDMAX_AGS=>YDAGS%RDMAX_AGS, &
+ & RMAIR=>YDAGS%RMAIR, RMC=>YDAGS%RMC, RMCO2=>YDAGS%RMCO2, RPOI=>YDAGS%RPOI, &
+ & RRACCF=>YDAGS%RRACCF, RXBOMEGA=>YDAGS%RXBOMEGA, RCO2FRAC=>YDAGS%RCO2FRAC, &
  & RDAY=>YDCST%RDAY, RPI=>YDCST%RPI, &
  & NVTYPES=>YDVEG%NVTYPES)
 
 !*         1.0 INITIALIZE local variables
-
-ZAG(1)=0.0_JPRB
-ZRD(1)=0.0_JPRB
-ZGS(1)=0.0_JPRB
-ZAMMAXT(1)=0.0_JPRB
-ZGAMMT(1)=0.0_JPRB
-ZGMEST(1)=0.0_JPRB
-ZFZEROSTAR(1)=0.0_JPRB
-ZRCO2(1)=0.0_JPRB
-ZRDSPOPT(1)=0.0_JPRB
-ZRIAOPT(1)=0.0_JPRB
-ZRVANMAX(1)=0.0_JPRB
-ZRVGC(1)=0.0_JPRB
-ZRVDMAX(1)=0.0_JPRB
-ZRVEPSO(1)=0.0_JPRB
 
 ZXM=0.0_JPRB
 ZXL=0.0_JPRB
@@ -208,39 +136,20 @@ RMC = 12.0E-3_JPRD
 !  
 ZAIRMWG = 28.970_JPRB
 ZCO2MWG = 44.011_JPRB
+
 !orig RCO2 = 0.000353_JPRB*ZCO2MWG/ZAIRMWG
-RCO2 = 0.000400_JPRB*ZCO2MWG/ZAIRMWG
+!RCO2 = 0.000400_JPRB*ZCO2MWG/ZAIRMWG
+
+RCO2 = RCO2FRAC*ZCO2MWG/ZAIRMWG
 
 RDMAX_AGS = 0.045_JPRB
-RPARCF = 0.48_JPRB
 RRACCF = 1.00_JPRB
-RPCCO2 = 0.40_JPRB
-RIAOPT = 500._JPRB
-RDSPOPT = 0.0_JPRB
-! spherical distribution of leaves
-RXGT = 0.5_JPRB
-RDIFRACF = 0.2510_JPRB
 ! if leaf single scattering albedo 'omega'=0.2, the foliage scattering
 !      coefficient is
-RXBOMEGA = 0.9442719_JPRB
-RRDCF = 0.111111_JPRB
+
 RAMMIN = 1.E-10_JPRB
-RCONDCTMIN = 0.0002_JPRB
-RCONDSTMIN = 1.0E-5_JPRB
-RANFMINIT = 1.0E-8_JPRB
 RAIRTOH2O = 1.606_JPRB
 RCO2TOH2O = 1.6_JPRB
-RAW = 4.7_JPRB               ! Calvet et al. (2004)
-RASW = 2.8_JPRB              ! Calvet et al. (2004)
-RBW = 7.0_JPRB               ! Calvet et al. (2004)
-RDMAXN = 3.0E-2_JPRB
-RDMAXX = 3.0E-1_JPRB
-
-RRESPFACTOR_NIT = 1.16E-7_JPRB
-RCNS_NIT = 0.8_JPRB
-RCA_1x_CO2_NIT = 0.38_JPRB
-RCA_2x_CO2_NIT = 0.52_JPRB
-RCC_NIT = 0.753846_JPRB
 
 ! CH4 emission scaling factor depending on latitudinal band (North/Tropics/South)
 ! optimized at LSCE
@@ -265,7 +174,6 @@ IF (.NOT.ALLOCATED(YDAGS%RVF2I)) ALLOCATE (YDAGS%RVF2I(0:NVTYPES))
 IF (.NOT.ALLOCATED(YDAGS%RVCE)) ALLOCATE (YDAGS%RVCE(0:NVTYPES))
 IF (.NOT.ALLOCATED(YDAGS%RVCF)) ALLOCATE (YDAGS%RVCF(0:NVTYPES)) 
 IF (.NOT.ALLOCATED(YDAGS%RVCNA)) ALLOCATE (YDAGS%RVCNA(0:NVTYPES))
-IF (.NOT.ALLOCATED(YDAGS%RVBSLAI_NITRO)) ALLOCATE (YDAGS%RVBSLAI_NITRO (0:NVTYPES)) 
 IF (.NOT.ALLOCATED(YDAGS%RVANMAX)) ALLOCATE (YDAGS%RVANMAX(0:NVTYPES))
 IF (.NOT.ALLOCATED(YDAGS%RXBOMEGAM)) ALLOCATE (YDAGS%RXBOMEGAM(0:NVTYPES))
 IF (.NOT.ALLOCATED(YDAGS%RVR0VT)) ALLOCATE (YDAGS%RVR0VT(0:NVTYPES,2))
@@ -378,28 +286,28 @@ YDAGS%RVLAIMIN(19)=1.0_JPRB
 YDAGS%RVLAIMIN(20)=0.3_JPRB
 YDAGS%RVLAIMIN(0)=YDAGS%RVLAIMIN(7)
 
-! RVSEFOLD e-folding time for senescence (s)
+! RVSEFOLD e-folding time for senescence
 
-YDAGS%RVSEFOLD(1)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(2)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(3)=365._JPRB*RDAY
-YDAGS%RVSEFOLD(4)=230._JPRB*RDAY
-YDAGS%RVSEFOLD(5)=230._JPRB*RDAY
-YDAGS%RVSEFOLD(6)=365._JPRB*RDAY
-YDAGS%RVSEFOLD(7)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(8)=0.001_JPRB*RDAY!not defined 
-YDAGS%RVSEFOLD(9)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(10)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(11)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(12)=0.001_JPRB*RDAY!not defined 
-YDAGS%RVSEFOLD(13)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(14)=0.001_JPRB*RDAY!not defined 
-YDAGS%RVSEFOLD(15)=0.001_JPRB*RDAY!not defined 
-YDAGS%RVSEFOLD(16)=365._JPRB*RDAY
-YDAGS%RVSEFOLD(17)=150._JPRB*RDAY
-YDAGS%RVSEFOLD(18)=365._JPRB*RDAY
-YDAGS%RVSEFOLD(19)=365._JPRB*RDAY
-YDAGS%RVSEFOLD(20)=150._JPRB*RDAY
+YDAGS%RVSEFOLD(1)=150._JPRB   ! 150._JPRB*RDAY
+YDAGS%RVSEFOLD(2)=150._JPRB   ! 150._JPRB*RDAY
+YDAGS%RVSEFOLD(3)=365._JPRB   ! 365._JPRB*RDAY
+YDAGS%RVSEFOLD(4)=230._JPRB   !  230._JPRB*RDAY
+YDAGS%RVSEFOLD(5)=230._JPRB   ! 230._JPRB*RDAY
+YDAGS%RVSEFOLD(6)=365._JPRB   ! 365._JPRB*RDAY
+YDAGS%RVSEFOLD(7)=150._JPRB   !  150._JPRB*RDAY
+YDAGS%RVSEFOLD(8)=0.001_JPRB  ! 0.001_JPRB*RDAY!not defined 
+YDAGS%RVSEFOLD(9)=150._JPRB   ! 150._JPRB*RDAY
+YDAGS%RVSEFOLD(10)=150._JPRB  !  150._JPRB*RDAY
+YDAGS%RVSEFOLD(11)=150._JPRB  !  150._JPRB*RDAY
+YDAGS%RVSEFOLD(12)= 0.001_JPRB!  0.001_JPRB*RDAY!not defined 
+YDAGS%RVSEFOLD(13)=150._JPRB  ! 150._JPRB*RDAY
+YDAGS%RVSEFOLD(14)=0.001_JPRB ! 0.001_JPRB*RDAY!not defined 
+YDAGS%RVSEFOLD(15)=0.001_JPRB ! 0.001_JPRB*RDAY!not defined 
+YDAGS%RVSEFOLD(16)=365._JPRB  ! 365._JPRB*RDAY
+YDAGS%RVSEFOLD(17)=150._JPRB  ! 150._JPRB*RDAY
+YDAGS%RVSEFOLD(18)=365._JPRB  ! 365._JPRB*RDAY
+YDAGS%RVSEFOLD(19)=365._JPRB  ! 365._JPRB*RDAY
+YDAGS%RVSEFOLD(20)=150._JPRB  ! 150._JPRB*RDAY
 YDAGS%RVSEFOLD(0)=YDAGS%RVSEFOLD(7)
 
 ! RVGMES mesophyll conductance (m s-1)
@@ -579,13 +487,6 @@ YDAGS%RVBSLAI(19)=.5_JPRB
 YDAGS%RVBSLAI(20)=.08_JPRB
 YDAGS%RVBSLAI(0)=YDAGS%RVBSLAI(7)
 
-! from nitrogen decline theory
-DO JVT=0,NVTYPES
-!  RVBSLAI_NITRO(JVT)=1._JPRB/(RVCE(JVT)*RVCNA(JVT)+RVCF(JVT)+1.E-6_JPRB)
-   YDAGS%RVBSLAI_NITRO(JVT)=1._JPRB/(YDAGS%RVCE(JVT)*YDAGS%RVCNA(JVT)+YDAGS%RVCF(JVT))
-!  WRITE(6,*)  'RVBSLAI_NITRO(JVT)',RVBSLAI_NITRO(JVT), ' ', JVT
-ENDDO
-
 DO JVT=0,NVTYPES
   IF (JVT==3 .OR. JVT==4 .OR. JVT==5 .OR. JVT==6 .OR. JVT==18 .OR. JVT==19) THEN  !BATS classification matching
     YDAGS%RXBOMEGAM(JVT)=RXBOMEGA*1.0_JPRB
@@ -685,48 +586,6 @@ ENDDO
  YDAGS%RVFZEROST(0)= YDAGS%RVFZEROST(7)
 
 
-
-
-!    -------------------------------------------------------------------------
-
-!          1.4 COMPUTE OPTIMUM (MAXIMUM) NET CO2 ASSIMILATION (An,max)
-!              ------- ------- --------- --- --- ------------ --------
-
-DO JVT=0,NVTYPES
-! compute temperature responses:
-  ZGAMMT=YDAGS%RVGAMM(JVT)*(YDAGS%RVQDGAMM(JVT)**(0.1_JPRB*(YDAGS%RVTOPT(JVT)-25.0_JPRB)))
-  ZAMMAXT=( YDAGS%RVAMMAX(JVT)*YDAGS%RVQDAMMAX(JVT)**(0.1_JPRB*(YDAGS%RVTOPT(JVT)-25.0_JPRB))) &
-   &         /((1.0_JPRB+EXP(0.3_JPRB*(YDAGS%RVT1AMMAX(JVT)-YDAGS%RVTOPT(JVT))))*          &
-   &           (1.0_JPRB+EXP(0.3_JPRB*(YDAGS%RVTOPT(JVT)-YDAGS%RVT2AMMAX(JVT)))))
-
-  ZGMEST = ( YDAGS%RVGMES(JVT)*YDAGS%RVQDGMES(JVT)**(0.1_JPRB*(YDAGS%RVTOPT(JVT)-25.0_JPRB)))  &
-   &         /((1.0_JPRB+EXP(0.3_JPRB*(YDAGS%RVT1GMES(JVT)-YDAGS%RVTOPT(JVT))))*           &
-   &           (1.0_JPRB+EXP(0.3_JPRB*(YDAGS%RVTOPT(JVT)-YDAGS%RVT2GMES(JVT)))))
-
-! Add soil moisture stress effect to leaf conductance:
-  ZF2=1.0_JPRB
-  ZGMEST=ZGMEST*ZF2
-  ZFZEROSTAR=YDAGS%RVFZEROST(JVT)
-!  IF (JVT==1 .OR. JVT==2 .OR. JVT==3) THEN  !ECOCLIMAP classification
-  IF (JVT==3 .OR. JVT==4 .OR. JVT==5 .OR. JVT==6 .OR. JVT==18 .OR. JVT==19) THEN  !BATS classification matching
-    ZFZEROSTAR=(RAW-LOG(YDAGS%RVGMES(JVT)*1000._JPRB))/RBW
-  ENDIF
-  
-! compute maximum/initial/optimum net assimilation of CO2:
-
-  ZRCO2(1)=RCO2
-  ZRDSPOPT(1)=RDSPOPT
-  ZRIAOPT(1)=RIAOPT
-  ZRVGC(1)=YDAGS%RVGC(JVT)
-  ZRVDMAX(1)=YDAGS%RVDMAX(JVT)
-  ZRVEPSO(1)=YDAGS%RVEPSO(JVT)
-  CALL COTWO(ZIDIA,ZFDIA,ZLON,ZLDLAND,ZRVANMAX,ZAG,ZRD,ZGS,ZRVGC,ZRCO2, &
-   &         ZRDSPOPT,ZRVDMAX,ZRIAOPT,ZGAMMT,YDAGS, &
-   &         ZFZEROSTAR,ZGMEST,ZRVEPSO,ZAMMAXT)
-
-  YDAGS%RVANMAX(JVT)=ZRVANMAX(1)
-ENDDO
-
 !    Calculates the Gaussian weights for integration of net assimilation
 !    and stomatal conductance over the canopy depth
 !    using Gaussian Quadrature
@@ -774,7 +633,7 @@ ENDDO
 !-------------- 
 
 END ASSOCIATE
-IF (LHOOK) CALL DR_HOOK('SUCOTWO_MOD:SUCOTWO_MOD',1,ZHOOK_HANDLE)
+IF (LHOOK) CALL DR_HOOK('SUCOTWO_MOD:SUCOTWO',1,ZHOOK_HANDLE)
 
 END SUBROUTINE SUCOTWO
 END MODULE SUCOTWO_MOD

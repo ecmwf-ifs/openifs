@@ -146,9 +146,9 @@ LLSLHDQUAD=LDT_SLHD(2)
 ! * Calculation of PVINTW and PVINTWSLD/T:
   ! optim: manual hoisting of SLHD and COMAD options helps compiler optimizer
 IF (LLSLHD) THEN
-    ! branch SLHD, old or quad scheme + varying SLD/SLT coefs
-    ! optim: does not vectorize
+  ! branch SLHD, old or quad scheme + varying SLD/SLT coefs
   DO JLEV=1,KFLEV
+    ! optim: does not vectorize
     !CDIR NODEP
     DO JROF=KST,KEND
       ILEV=KLEV(JROF,JLEV)
@@ -209,14 +209,13 @@ IF (LLSLHD) THEN
         PVINTWSLD(JROF,JLEV,2)=ZWH2(JROF)+ZKAP*(ZWDS2(JROF)-ZWH2(JROF))
         PVINTWSLD(JROF,JLEV,3)=ZWH3(JROF)+ZKAP*(ZWDS3(JROF)-ZWH3(JROF))
 
-       ! When LSLHD=true it must be always LDCOMAD=false.
-       !IF (LDCOMAD) THEN
-       !  ZDV = 0.5_JPRB*(Z2-Z1)*(1._JPRB-PSTDDISW(JROF,JLEV))
-       !  ZD1 = ZD1*PSTDDISW(JROF,JLEV)+ZDV
-       !  ZD2 = ZD2*PSTDDISW(JROF,JLEV)-ZDV
-       !  ZD0 = Z1-PVETA(ILEV)+ZD1
-       !  ZD3 = Z2-PVETA(ILEV+3)+ZD2
-       !ENDIF
+        IF (LDCOMAD) THEN
+          ZDV = 0.5_JPRB*(Z2-Z1)*(1._JPRB-PSTDDISW(JROF,JLEV))
+          ZD1 = ZD1*PSTDDISW(JROF,JLEV)+ZDV
+          ZD2 = ZD2*PSTDDISW(JROF,JLEV)-ZDV
+          ZD0 = Z1-PVETA(ILEV)+ZD1
+          ZD3 = Z2-PVETA(ILEV+3)+ZD2
+        ENDIF
 
         PVINTWMAD(JROF,JLEV,1) = ZD0*ZD2*ZD3*ZC2
         PVINTWMAD(JROF,JLEV,2) = ZD0*ZD1*ZD3*ZC3
@@ -277,8 +276,8 @@ IF (LLSLHD) THEN
 ELSE  ! SLHD=.false.
 
   ! branch no SLHD or LLSLHDQUAD + constant SLD/SLT coefs
-  ! optim: does not vectorize
   DO JLEV=1,KFLEV
+    ! optim: does not vectorize
     !CDIR NODEP
     DO JROF=KST,KEND
       ILEV=KLEV(JROF,JLEV)
@@ -299,6 +298,21 @@ ELSE  ! SLHD=.false.
         ZWH2(JROF)=ZDV*ZD3*ZC3
         ZWH3(JROF)=ZDV*ZD2*ZC4
 
+        IF (LDCOMAD) THEN
+          ZDV = 0.5_JPRB*(Z2-Z1)*(1._JPRB-PSTDDISW(JROF,JLEV))
+          ZD1 = ZD1*PSTDDISW(JROF,JLEV)+ZDV
+          ZD2 = ZD2*PSTDDISW(JROF,JLEV)-ZDV
+          ZD0 = PVETA(ILEV+1)-PVETA(ILEV)  + ZD1
+          ZD3 = PVETA(ILEV+2)-PVETA(ILEV+3)+ ZD2
+          PVINTWMAD(JROF,JLEV,1) = ZD0*ZD2*ZD3*ZC2
+          PVINTWMAD(JROF,JLEV,2) = ZD0*ZD1*ZD3*ZC3
+          PVINTWMAD(JROF,JLEV,3) = ZD0*ZD1*ZD2*ZC4
+        ELSE
+          PVINTWMAD (JROF,JLEV,1)=ZWH1(JROF)
+          PVINTWMAD (JROF,JLEV,2)=ZWH2(JROF)
+          PVINTWMAD (JROF,JLEV,3)=ZWH3(JROF)
+        ENDIF
+
         IF (LLSLHDQUAD) THEN
           ZWL2=PDVER(JROF,JLEV)
           ZWL1=1.0_JPRB-ZWL2
@@ -315,21 +329,6 @@ ELSE  ! SLHD=.false.
         PVINTW(JROF,JLEV,1)=ZWH1(JROF)
         PVINTW(JROF,JLEV,2)=ZWH2(JROF)
         PVINTW(JROF,JLEV,3)=ZWH3(JROF)
-
-        IF (LDCOMAD) THEN
-          ZDV = 0.5_JPRB*(Z2-Z1)*(1._JPRB-PSTDDISW(JROF,JLEV))
-          ZD1 = ZD1*PSTDDISW(JROF,JLEV)+ZDV
-          ZD2 = ZD2*PSTDDISW(JROF,JLEV)-ZDV
-          ZD0 = PVETA(ILEV+1)-PVETA(ILEV)  + ZD1
-          ZD3 = PVETA(ILEV+2)-PVETA(ILEV+3)+ ZD2
-          PVINTWMAD(JROF,JLEV,1) = ZD0*ZD2*ZD3*ZC2
-          PVINTWMAD(JROF,JLEV,2) = ZD0*ZD1*ZD3*ZC3
-          PVINTWMAD(JROF,JLEV,3) = ZD0*ZD1*ZD2*ZC4
-        ELSE
-          PVINTWMAD (JROF,JLEV,1)=PVINTW (JROF,JLEV,1)
-          PVINTWMAD (JROF,JLEV,2)=PVINTW (JROF,JLEV,2)
-          PVINTWMAD (JROF,JLEV,3)=PVINTW (JROF,JLEV,3)
-        ENDIF
 
       ELSE
 

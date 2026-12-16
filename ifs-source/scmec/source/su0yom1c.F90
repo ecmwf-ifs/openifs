@@ -74,7 +74,8 @@ USE VARIABLES_MOD,      ONLY : VARIABLES, VARIABLES_CREATE, VARIABLES_DELETE
 !        ORIGINAL      93-12-15
 !        Joao Teixeira  Nov.96   all routines called are ...1C +
 !                                calling suallo1c (f90).
-!        M. Ko"hler    6-6-2006  Single Column Model integration within IFS 
+!        M. Ko"hler    6-6-2006  Single Column Model integration within IFS
+!        S. Boussetta 05-2024 : Add SU0PHY_SURF call to initialize surface global params. 
 !     ------------------------------------------------------------------
 #endif
 
@@ -120,6 +121,7 @@ REAL(KIND=JPHOOk)  :: ZHOOK_HANDLE
 #include "sugfl.intfb.h"
 #include "susc2c.intfb.h"
 #include "suphmf.intfb.h"
+#include "su0phy_surf.intfb.h"
 !     ------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('SU0YOM1C',0,ZHOOK_HANDLE)
@@ -196,6 +198,9 @@ CALL SUINTDYN
 !*    Initialize number of fields dimensions (part 1)
 CALL SUDIMF1(YDMODEL)
 CALL SUDIMF2(YDMODEL%YRML_GCONF,YDMODEL%YRML_DYN%YRDYNA)
+
+!*    Initialize the surface global parameters
+CALL SU0PHY_SURF(YDMODEL)
 
 !*    Initialize pointers to save ECMWF physical tendencies
 
@@ -276,6 +281,18 @@ CALL SUPHEC(YDGEOMETRY,YDMODEL,NULOUT)
 
 ! if this is needed only copy the relevant part here from STOPH_MIX explicitly
 !CALL SURAND1
+
+! See IFS-5093. YRSTOPH doesn't get properly initialised in SCM, which can
+! cause problems later in the code as the logicals are still used.
+! Initialise them to false here to avoid ending in the wrong if-branches.
+ASSOCIATE(YDSTOPH => YDMODEL%YRML_PHY_STOCH%YRSTOPH)
+  YDSTOPH%LSTOPH_SPBS  = .FALSE.
+  YDSTOPH%LSTOPH_CASBS = .FALSE.
+  YDSTOPH%LVORTCON     = .FALSE.
+  YDSTOPH%LEXTRAFIELDS = .FALSE.
+  YDSTOPH%LFORCENL     = .FALSE.
+END ASSOCIATE
+
 
 !------------------------------------------------------------------
 !        CALLS for scm specifics

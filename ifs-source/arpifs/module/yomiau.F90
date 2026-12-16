@@ -20,14 +20,20 @@ SAVE
 ! Logical to activate IAU
 LOGICAL :: LIAU
 
+CHARACTER(LEN=2) :: CIAUSTAMP
+
 ! Integer
+INTEGER(KIND=JPIM), PARAMETER :: NMAXIAU=50
+
 INTEGER(KIND=JPIM) :: NSTARTIAU ! fist time step of the IAU
 INTEGER(KIND=JPIM) :: NSTOPIAU  ! last time step of the IAU
+INTEGER(KIND=JPIM) :: NIAU      ! number of analysis 
+INTEGER(KIND=JPIM) :: NCIAU     ! number of the current analysis
 
 ! Real
-REAL(KIND=JPRB) :: TSTARTIAU ! fist time (sec.) of the IAU
-REAL(KIND=JPRB) :: TSTOPIAU  ! last time (sec.) of the IAU
-REAL(KIND=JPRB) :: ALPHAIAU  ! part of the total increment added during the execution
+REAL(KIND=JPRB) :: TSTARTIAU(NMAXIAU) ! fist time (sec.) of the IAU
+REAL(KIND=JPRB) :: TSTOPIAU(NMAXIAU)  ! last time (sec.) of the IAU
+REAL(KIND=JPRB) :: ALPHAIAU(NMAXIAU)  ! part of the total increment added during the execution
                              ! then increment added at each time step is ALPHAIAU*(xa-xb)/(NSTARTIAU-NSTOPIAU) 
 
 END MODULE YOMIAU

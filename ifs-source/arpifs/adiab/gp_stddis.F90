@@ -136,7 +136,6 @@ ENDIF
 
 ! Compute vertical weight correction as if 3D non divergent flow (D3=0)
 IF (YDDYNA%LCOMADV) THEN
-  IF (YDDYNA%LNHDYN) CALL ABOR1(" Vertical direction in COMAD not coded for NH.")
   DO JLEV=1,KFLEV
     DO JROF=KSTART,KPROF
       ZALPHA=1.0_JPRB-PDIVT0(JROF,JLEV)*PDT

@@ -1,37 +1,10 @@
-
-! (C) Copyright 2001- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-!**   *SURF_INQ*  Extract information from the surface package
-
-!     Purpose.
-!     --------
-!     Interface routine for extracting information from the surf pack.
-
-!**   Interface.
-!     ----------
-!     CALL SURFINQ(...)
-!     Explicit arguments : All arguments are optional.
-!     --------------------
-
-!     Method.
-!     -------
-
-!     Externals: none
-
-!     Author.
-!     -------
-!        JF Estrade *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 03-10-01
-!        G. Balsamo : Adding soil type relative information
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 INTERFACE
 SUBROUTINE SURF_INQ(YDSURF,&
@@ -40,6 +13,7 @@ SUBROUTINE SURF_INQ(YDSURF,&
                   & PRTFREEZSICE,PRTMELTSICE,PRCIMIN,PRALFMINSN,&
                   & PRALFMAXSN,PRHOMINSN,PRHOMAXSN,PRHOMINSND,PRHOMAXSN_NEW,PRDAT,&
                   & PRDAW,PRRCSICE,PRALBSEAD,PREPALB,PRVCOV,PRVLAI,PRVRSMIN,&
+                  & PRDAT_4,PRDAW_4,&
                   & PRVROOTSA,PRVLAMSK,PRVLAMSKS,PRVTRSR,PRNU,PRNUM,PRNUH,PRNUQ,PRCHAR,PREPUST,&
                   & PRDSCALE_KPP,PRVC_KPP,PRVD_KPP,PRVE_KPP,PRVDEL_KPP,LDVL_NEW_KPP, &
                   & LD_LESNML, RLEVSNMIN, RLEVSNMAX,&
@@ -104,6 +78,8 @@ REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRHOMINSND
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRHOMAXSN_NEW
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAT(:)
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAW(:)
+REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAT_4(:)
+REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRDAW_4(:)
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRALBSEAD
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PREPALB
 REAL(KIND=JPRB)    ,OPTIONAL, INTENT(OUT) :: PRVCOV(:) 

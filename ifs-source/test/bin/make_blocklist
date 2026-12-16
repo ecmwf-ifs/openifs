@@ -1,0 +1,41 @@
+set  -euxv
+
+set  +v
+
+
+#hard-coded for iao4 expt
+BASETIME=2023053100
+
+BLLIBNAME=libblack_$BASETIME.so
+
+
+back=24
+
+date=$( echo $BASETIME | cut -c1-8 )
+hour=$( echo $BASETIME | cut -c9-10 )
+
+
+#=======================================================================
+#  BLACKLIST.B taken from iao4 expt
+
+./blcomp -DANDATE=$date -DANTIME=${hour}0000 -c BLACKLIST.B ||  {
+  set  +x
+  echo "*************************************"
+  echo "***                               ***"
+  echo "***    Invalid blacklist file     ***"
+  echo "***                               ***"
+  echo "*************************************"
+  echo ">>> Please examine file Blacklist"
+  set  -x
+  exit 1
+}
+
+
+#=======================================================================
+#  Generate dynamic library for the blacklist
+
+LDCC="ld"
+$LDCC -shared -o libblack_$BASETIME.so C_code.o funcs.c.o 
+ln -f -s libblack_$BASETIME.so libblack.so
+
+

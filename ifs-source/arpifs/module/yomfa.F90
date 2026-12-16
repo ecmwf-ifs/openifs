@@ -112,6 +112,9 @@ TYPE(FAD) :: YFAFSTUR ! Flux form source term for turbulence -enthalpy
 ! Filtered surface ln Ps for monitoring coupling updates:
 TYPE(FAD) :: YFAFSP1  ,YFAFSP2  ,YFAFSP3  ,YFAFSP4  ,YFAFSP5
 TYPE(FAD) :: YFASRC  ! Second order flux for Arome Turb. Scheme
+TYPE(FAD) :: YFALMF  ! QL from Arome shallow convection 
+TYPE(FAD) :: YFAIMF  ! QI from Arome shallow convection 
+TYPE(FAD) :: YFAAMF  ! Cloud fraction from Arome shallow convection 
 TYPE(FAD) :: YFAQVA  ! Total humidity amplitude variation of Q+L+I
 
 ! Satellite images
@@ -242,6 +245,8 @@ TYPE(FAD) :: YFA_XCAPE   ! SURFCAPE.MOD.XFU
 TYPE(FAD) :: YFA_XCTOP   ! CLPTOPCONV.MOD.XFU
 TYPE(FAD) :: YFA_XMOCO   ! CLPMOCON.MOD.XFU 
 TYPE(FAD) :: YFA_XCLPH   ! CLPMHAUT.MOD.XFU 
+TYPE(FAD) :: YFA_XCLPHMF ! CLPMHAMF.MOD.XFU 
+TYPE(FAD) :: YFA_XVMAXTH ! CLPVMAXT.MOD.XFU 
 TYPE(FAD) :: YFA_XVEIN   ! CLPVEIND.MOD.XFU 
 TYPE(FAD) :: YFA_XGUST   ! CLSRAFAL.MOD.XFU 
 TYPE(FAD) :: YFA_XUGST   ! CLSU.RAF.MOD.XFU 
@@ -262,6 +267,7 @@ TYPE(FAD) :: YFA_XPTYPE  ! PTYPE FREQUENT
 TYPE(FAD) :: YFA_XPTYPESEV! PTYPE SEVERE
 TYPE(FAD) :: YFA_XPTYPE2 ! PTYPE FREQUENT
 TYPE(FAD) :: YFA_XPTYPESEV2! PTYPE SEVERE
+TYPE(FAD) :: YFA_XSNWDE  ! SURFHAUTEUR.NEIG
 
 
 ! Cumulated fluxes
@@ -334,6 +340,11 @@ TYPE(FAD) :: YFA_CDUTP ! SURFTIME.PREC.TO
 TYPE(FAD) :: YFA_CFLASH ! CUMUL.FLASH
 TYPE(FAD) :: YFA_MUMLCAPE ! MUMLCAPE
 TYPE(FAD) :: YFA_MLCAPE ! MLCAPE
+TYPE(FAD) :: YFA_CWLS  ! SURFLOADSNOW
+TYPE(FAD) :: YFA_CWLI  ! SURFLOADICE
+TYPE(FAD) :: YFA_CWDS  ! SURFDIAMACCR
+TYPE(FAD) :: YFA_CWPS  ! SURFPCPWSNOW
+TYPE(FAD) :: YFA_CWPI  ! SURFPCPICE
 
 TYPE(FAD) :: YFA_CAPE    ! Convective Available Potential Energy
 TYPE(FAD) :: YFA_CIEN    ! Convective Inhibition

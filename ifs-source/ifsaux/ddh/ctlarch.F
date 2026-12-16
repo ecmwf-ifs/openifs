@@ -142,4 +142,4 @@ C ,ZZLV(JPTIM*15)
         close(iu)
       enddo
       RETURN
-      END
+      END SUBROUTINE CTLARCH

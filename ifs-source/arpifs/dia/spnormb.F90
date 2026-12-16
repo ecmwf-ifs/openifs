@@ -56,6 +56,7 @@ SUBROUTINE SPNORMB(YDLAP,YDDIM,PX,KLEV,PSN,PSM,PMET,KFLEV,KFLSUR,LDNWAVE)
 !     --------------
 !      M.Hamrud      01-Oct-2003 CY28 Cleaning
 !      R. El Khatib 04-08-09 Loops on levels and local wave numbers
+!      H Petithomme June 2023: split cases and improve vectorization on KLEV
 !     ------------------------------------------------------------------
 
 USE YOMLAP   , ONLY : TLAP
@@ -75,8 +76,9 @@ REAL(KIND=JPRB)   , INTENT(OUT)  :: PSN(:,:)
 REAL(KIND=JPRB)   , INTENT(OUT)  :: PSM(:,:)
 REAL(KIND=JPRB)   , INTENT(IN)   :: PMET(0:) 
 LOGICAL           , INTENT(IN)   :: LDNWAVE 
-INTEGER(KIND=JPIM) :: INM, ISP, ISP0, JM, JN, JLEV, JNML
-REAL(KIND=JPRD) :: ZSUM, ZEPS
+INTEGER(KIND=JPIM) :: INM, ISP, JM, JN, JNML
+REAL(KIND=JPRD) :: ZEPS
+REAL(KIND=JPRD) :: ZM(KLEV)
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------
@@ -86,50 +88,48 @@ ASSOCIATE(NSMAX=>YDDIM%NSMAX, NUMP=>YDDIM%NUMP, MYMS=>YDLAP%MYMS, NASM0=>YDLAP%N
 
 ZEPS=100.0_JPRB*TINY(1.0_JPRB)
 
-!$OMP PARALLEL DO SCHEDULE(STATIC,1)  PRIVATE(JNML,JLEV,INM,JM,ISP,ISP0,JN,ZSUM)
+!$OMP PARALLEL DO SCHEDULE(STATIC,1) PRIVATE(JNML,INM,ISP,JN,ZM)
 DO JNML=1,NUMP
   INM=MYMS(JNML)
-  DO JLEV=1,KLEV
-
-!*       1.    COMPUTE for a given n (=KNM).
-!              -----------------------------
-
-    IF (LDNWAVE) THEN
-      ZSUM=0.0_JPRD
-      DO JM=INM,1,-1
-        ISP=NASM0(JM)+(INM-JM)*2
-        ZSUM = ZSUM &
-         & +2.0_JPRD*(REAL(PX(JLEV,ISP),JPRD)**2+REAL(PX(JLEV,ISP+1),JPRD)**2)
-      ENDDO
-      ISP0=NASM0(0)+INM*2
-      ZSUM =(ZSUM+REAL(PX(JLEV,ISP0),JPRD)**2)*REAL(PMET(INM),JPRD)
-      PSN(JLEV,JNML)=MAX(ZEPS,ZSUM)
-    ENDIF
-
-!     ------------------------------------------------------------------
+  ZM(:) = 0.0_JPRD
 
 !*       2.    COMPUTE for a given m (=KNM).
 !              -----------------------------
 
-    ZSUM = 0._JPRD
-    IF(INM == 0)THEN
-      DO JN=0,NSMAX
-        ISP=NASM0(0)+JN*2
-        ZSUM=ZSUM+REAL(PMET(JN),JPRD)*REAL(PX(JLEV,ISP),JPRD)**2
-      ENDDO
-      PSM(JLEV,JNML)=MAX(ZEPS,ZSUM)
-    ELSE
-      DO JN=INM,NSMAX
-        ISP=NASM0(INM)+(JN-INM)*2
-        ZSUM=ZSUM+2.0_JPRD*REAL(PMET(JN),JPRD)*&
-         & (REAL(PX(JLEV,ISP),JPRD)**2+REAL(PX(JLEV,ISP+1),JPRD)**2)
-      ENDDO
-      PSM(JLEV,JNML)=MAX(ZEPS,ZSUM)
-    ENDIF
+  IF(INM == 0)THEN
+    DO JN=0,NSMAX
+      ISP=NASM0(0)+JN*2
+      ZM(:) = ZM(:)+REAL(PMET(JN),JPRD)*REAL(PX(1:KLEV,ISP),JPRD)**2
+    ENDDO
+  ELSE
+    DO JN=INM,NSMAX
+      ISP=NASM0(INM)+(JN-INM)*2
+      ZM(:) = ZM(:)+2.0_JPRD*REAL(PMET(JN),JPRD)*&
+       & (REAL(PX(1:KLEV,ISP),JPRD)**2+REAL(PX(1:KLEV,ISP+1),JPRD)**2)
+    ENDDO
+  ENDIF
 
-  ENDDO
+  PSM(1:KLEV,JNML)=MAX(ZEPS,ZM)
 ENDDO
 !$OMP END PARALLEL DO
+
+IF (LDNWAVE) THEN
+  !$OMP PARALLEL DO SCHEDULE(STATIC,1) PRIVATE(JNML,INM,JM,ISP,ZM)
+  DO JNML=1,NUMP
+    INM = MYMS(JNML)
+    ZM(:) = 0.0_JPRD
+
+    DO JM=INM,1,-1
+      ISP = NASM0(JM)+2*(INM-JM)
+      ZM(:) = ZM(:)+2.0_JPRD*(REAL(PX(1:KLEV,ISP),JPRD)**2+REAL(PX(1:KLEV,ISP+1),JPRD)**2)
+    ENDDO
+
+    ISP = NASM0(0)+2*INM
+    ZM(:) = (ZM(:)+REAL(PX(1:KLEV,ISP),JPRD)**2)*REAL(PMET(INM),JPRD)
+    PSN(1:KLEV,JNML)=MAX(ZEPS,ZM)
+  ENDDO
+  !$OMP END PARALLEL DO
+ENDIF
 
 !     ------------------------------------------------------------------
 

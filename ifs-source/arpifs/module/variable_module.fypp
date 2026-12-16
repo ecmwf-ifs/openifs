@@ -20,13 +20,14 @@ MODULE VARIABLE_MODULE
 
 USE PARKIND1, ONLY: JPIM, JPRB, JPRD
 USE FIELD_MODULE, ONLY: FIELD_2RB, FIELD_3RB, FIELD_4RB
-#ifdef PARKIND1_SINGLE
 USE FIELD_MODULE, ONLY: FIELD_2RD, FIELD_3RD, FIELD_4RD
-#endif
+USE YOM_YGFL, ONLY: TYPE_GFL_COMP
 
 IMPLICIT NONE
 
-TYPE, ABSTRACT :: VARIABLE_BASE
+PRIVATE
+
+TYPE, ABSTRACT, PUBLIC :: VARIABLE_BASE
   ! Description and definition of a scientific variable that stores
   ! its associated data in one or more underlying fields, eg. for timestepping.
 
@@ -44,9 +45,16 @@ TYPE, ABSTRACT :: VARIABLE_BASE
   LOGICAL            :: LDM       = .FALSE.   ! Field has meridional derivative
   LOGICAL            :: LDL9      = .FALSE.   ! Field has zontal derivative at t-dt
   LOGICAL            :: LDM9      = .FALSE.   ! Field has meridional derivative at t-dt
+  LOGICAL            :: LPC_PH    = .FALSE.   
   LOGICAL            :: LADV      = .FALSE.   ! Field advected or not
+  LOGICAL            :: LGP       = .FALSE.   
   LOGICAL            :: LWATER    = .FALSE.   
+  LOGICAL            :: LTHERMACT = .FALSE.   
+  LOGICAL            :: LCDERS    = .FALSE.   
   REAL (KIND=JPRB)   :: RCP       = 0._JPRB
+  REAL (KIND=JPRB)   :: R         = 0._JPRB
+
+  TYPE (TYPE_GFL_COMP) :: YCOMP
 
   ! TODO: Storage backend for Atlas (guard by #ifdef)
 
@@ -61,14 +69,13 @@ ABSTRACT INTERFACE
   END SUBROUTINE VARIABLE_BASE_FINAL
 END INTERFACE
 
-#:set type_list = [['', 'RB', 'JPRB', '', ''], ['D', 'RD', 'JPRD', '#ifdef PARKIND1_SINGLE', '#endif']]
+#:set type_list = [['RB', 'JPRB'], ['RD', 'JPRD']]
 
 #:for type in type_list
-#:set pref, suff, kind, ifdef, endif = type
+#:set suff, kind = type
 #:for rank in ranks
 #:set shape = shapes[rank-1]
-${ifdef}$
-TYPE, EXTENDS(VARIABLE_BASE) :: VARIABLE_${pref}$${rank}$D
+TYPE, EXTENDS(VARIABLE_BASE), PUBLIC :: VARIABLE_${rank}$${suff}$
   ! TODO: Allocation-specific metadata, like shapes and dimensions
   ! Note that storing things like NLEV would break templating
 
@@ -82,37 +89,38 @@ TYPE, EXTENDS(VARIABLE_BASE) :: VARIABLE_${pref}$${rank}$D
   REAL(KIND=${kind}$), POINTER, CONTIGUOUS :: DM(${shape}$) => NULL()  ! Meridional derivative field
   REAL(KIND=${kind}$), POINTER, CONTIGUOUS :: DL9(${shape}$) => NULL()  ! Zonal derivative field at t-dt
   REAL(KIND=${kind}$), POINTER, CONTIGUOUS :: DM9(${shape}$) => NULL()  ! Meridional derivative field at t-dt
+  REAL(KIND=${kind}$), POINTER, CONTIGUOUS :: PC_PH(${shape}$) => NULL()  
 
   ! Pointers to associated FIELD objects
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FT0 => NULL()  ! Basic field at t
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FT1 => NULL()  ! Basic field at t+dt
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FT9 => NULL()  ! Basic field at t-dt
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FPH9 => NULL() ! Basic field for physics
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FDL => NULL()  ! Zonal derivative field
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FDM => NULL()  ! Meridional derivative field
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FDL9 => NULL() ! Zonal derivative field at t-dt
-  CLASS(FIELD_${rank}$${suff}$), POINTER :: FDM9 => NULL() ! Meridional derivative field at t-dt
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FT0 => NULL()  ! Basic field at t
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FT1 => NULL()  ! Basic field at t+dt
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FT9 => NULL()  ! Basic field at t-dt
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FPH9 => NULL() ! Basic field for physics
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FDL => NULL()  ! Zonal derivative field
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FDM => NULL()  ! Meridional derivative field
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FDL9 => NULL() ! Zonal derivative field at t-dt
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FDM9 => NULL() ! Meridional derivative field at t-dt
+  CLASS (FIELD_${rank}$${suff}$), POINTER :: FPC_PH => NULL() 
 
 CONTAINS
-  PROCEDURE :: UPDATE_VIEW => VARIABLE_${pref}$${rank}$D_UPDATE_VIEW
-  PROCEDURE :: FINAL => VARIABLE_${pref}$${rank}$D_FINAL
+  PROCEDURE :: UPDATE_VIEW => VARIABLE_${rank}$${suff}$_UPDATE_VIEW
+  PROCEDURE :: FINAL => VARIABLE_${rank}$${suff}$_FINAL
   ! Timestepping utilities
-  PROCEDURE :: PH9TOT0 => VARIABLE_${pref}$${rank}$D_PH9TOT0
-  PROCEDURE :: PH9TOT9 => VARIABLE_${pref}$${rank}$D_PH9TOT9
-END TYPE VARIABLE_${pref}$${rank}$D
-${endif}$
+  PROCEDURE :: PH9TOT0 => VARIABLE_${rank}$${suff}$_PH9TOT0
+  PROCEDURE :: PH9TOT9 => VARIABLE_${rank}$${suff}$_PH9TOT9
+END TYPE VARIABLE_${rank}$${suff}$
+
+
 #:endfor
 #:endfor
 
 #:for type in type_list
-#:set pref, suff, kind, ifdef, endif = type
+#:set suff, kind = type
 #:for rank in ranks
-${ifdef}$
-INTERFACE VARIABLE_${pref}$${rank}$D
-  MODULE PROCEDURE :: VARIABLE_${pref}$${rank}$D_INIT
+INTERFACE VARIABLE_${rank}$${suff}$
+  MODULE PROCEDURE :: VARIABLE_${rank}$${suff}$_INIT
   ! MODULE PROCEDURE :: VARIABLE_FROM_NAMELIST
-END INTERFACE VARIABLE_${pref}$${rank}$D
-${endif}$
+END INTERFACE VARIABLE_${rank}$${suff}$
 #:endfor
 #:endfor
 
@@ -136,7 +144,7 @@ CONTAINS
       VAL = ARG
     ELSE
       VAL = DEFAULT
-    END IF
+    ENDIF
   END FUNCTION ARGUMENT_VALUE_REAL
 
   FUNCTION ARGUMENT_VALUE_INTEGER(ARG, DEFAULT) RESULT(VAL)
@@ -149,7 +157,7 @@ CONTAINS
       VAL = ARG
     ELSE
       VAL = DEFAULT
-    END IF
+    ENDIF
   END FUNCTION ARGUMENT_VALUE_INTEGER
 
   FUNCTION ARGUMENT_VALUE_STRING(ARG, DEFAULT) RESULT(VAL)
@@ -162,7 +170,7 @@ CONTAINS
       ALLOCATE(VAL, SOURCE=ARG)
     ELSE
       ALLOCATE(VAL, SOURCE=DEFAULT)
-    END IF
+    ENDIF
   END FUNCTION ARGUMENT_VALUE_STRING
 
   FUNCTION ARGUMENT_VALUE_LOGICAL(ARG, DEFAULT) RESULT(VAL)
@@ -175,23 +183,22 @@ CONTAINS
       VAL = ARG
     ELSE
       VAL = DEFAULT
-    END IF
+    ENDIF
   END FUNCTION ARGUMENT_VALUE_LOGICAL
 
 
 #:for type in type_list
-#:set pref, suff, kind, ifdef, endif = type
+#:set suff, kind = type
 #:for rank in ranks
-${ifdef}$
-  FUNCTION VARIABLE_${pref}$${rank}$D_INIT(NAME, CNAME, IGRBCODE, LACTIVE, LADV, LT1, LT9, LPH9, LDL, LDM, LDL9, LDM9, LWATER, RCP) RESULT(SELF)
-    USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_vALUE, IEEE_QUIET_NAN
+  FUNCTION VARIABLE_${rank}$${suff}$_INIT (NAME, CNAME, IGRBCODE, LACTIVE, LADV, LT1, LT9, LPH9, LDL, LDM, LDL9, LDM9, LPC_PH, LGP, LWATER, LTHERMACT, LCDERS, RCP, R) RESULT(SELF)
+    USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_VALUE, IEEE_QUIET_NAN
     ! Templated constructor that creates new instances
-    TYPE(VARIABLE_${pref}$${rank}$D) :: SELF
+    TYPE(VARIABLE_${rank}$${suff}$) :: SELF
     CHARACTER(LEN=*), INTENT(IN) :: NAME
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: CNAME
     INTEGER(KIND=JPIM), OPTIONAL, INTENT(IN) :: IGRBCODE
-    LOGICAL, OPTIONAL, INTENT(IN) :: LACTIVE, LADV, LT1, LT9, LPH9, LDL, LDM, LDL9, LDM9, LWATER
-    REAL(KIND=JPRB), OPTIONAL, INTENT (IN) :: RCP
+    LOGICAL, OPTIONAL, INTENT(IN) :: LACTIVE, LADV, LT1, LT9, LPH9, LDL, LDM, LDL9, LDM9, LPC_PH, LGP, LWATER, LTHERMACT, LCDERS
+    REAL(KIND=JPRB), OPTIONAL, INTENT (IN) :: RCP, R
 
     SELF%NAME = NAME
     SELF%CNAME = ARGUMENT_VALUE(ARG=CNAME, DEFAULT=NAME)
@@ -205,20 +212,26 @@ ${ifdef}$
     SELF%LDM = ARGUMENT_VALUE(ARG=LDM, DEFAULT=.FALSE.)
     SELF%LDL9 = ARGUMENT_VALUE(ARG=LDL9, DEFAULT=.FALSE.)
     SELF%LDM9 = ARGUMENT_VALUE(ARG=LDM9, DEFAULT=.FALSE.)
+    SELF%LPC_PH = ARGUMENT_VALUE(ARG=LPC_PH, DEFAULT=.FALSE.)
+    SELF%LGP = ARGUMENT_VALUE(ARG=LGP, DEFAULT=.FALSE.)
     SELF%LWATER = ARGUMENT_VALUE(ARG=LWATER, DEFAULT=.FALSE.)
+    SELF%LTHERMACT = ARGUMENT_VALUE(ARG=LTHERMACT, DEFAULT=.FALSE.)
+    SELF%LCDERS = ARGUMENT_VALUE(ARG=LCDERS, DEFAULT=.FALSE.)
     SELF%RCP = ARGUMENT_VALUE(ARG=RCP, DEFAULT=IEEE_VALUE (RCP, IEEE_QUIET_NAN))
-  END FUNCTION VARIABLE_${pref}$${rank}$D_INIT
-${endif}$
+    SELF%R = ARGUMENT_VALUE(ARG=R, DEFAULT=IEEE_VALUE (R, IEEE_QUIET_NAN))
+  END FUNCTION VARIABLE_${rank}$${suff}$_INIT
+
 #:endfor
 #:endfor
 
 #:for type in type_list
-#:set pref, suff, kind, ifdef, endif = type
+#:set suff, kind = type
 #:for rank in ranks
-${ifdef}$
-  SUBROUTINE VARIABLE_${pref}$${rank}$D_UPDATE_VIEW(SELF, BLOCK_INDEX)
+
+
+  SUBROUTINE VARIABLE_${rank}$${suff}$_UPDATE_VIEW(SELF, BLOCK_INDEX)
     ! Update the internal data view pointers of all associated fields
-    CLASS(VARIABLE_${pref}$${rank}$D) :: SELF
+    CLASS(VARIABLE_${rank}$${suff}$) :: SELF
     INTEGER(KIND=JPIM), INTENT(IN) :: BLOCK_INDEX
     REAL(KIND=${kind}$), TARGET, SAVE :: ZDUM(${ ', '.join (['1'] * (rank-1)) }$)
 
@@ -263,83 +276,82 @@ ${ifdef}$
     ELSE
       SELF%DM9 => ZDUM
     ENDIF
+    IF (ASSOCIATED(SELF%FPC_PH)) THEN
+      SELF%PC_PH=> SELF%FPC_PH%GET_VIEW(BLOCK_INDEX)
+    ELSE
+      SELF%PC_PH => ZDUM
+    ENDIF
     SELF%P => SELF%T0  ! Alias T0 pointer
-  END SUBROUTINE VARIABLE_${pref}$${rank}$D_UPDATE_VIEW
-${endif}$
+  END SUBROUTINE VARIABLE_${rank}$${suff}$_UPDATE_VIEW
+
 #:endfor
 #:endfor
 
 #:for type in type_list
-#:set pref, suff, kind, ifdef, endif = type
+#:set suff, kind = type
 #:for rank in ranks
-${ifdef}$
-  SUBROUTINE VARIABLE_${pref}$${rank}$D_PH9TOT0(SELF)
+  SUBROUTINE VARIABLE_${rank}$${suff}$_PH9TOT0(SELF)
     ! Utility routine that aliases the PH9 field with T0
-    CLASS(VARIABLE_${pref}$${rank}$D), TARGET :: SELF
+    CLASS(VARIABLE_${rank}$${suff}$), TARGET :: SELF
 
     IF (SELF%LT9) SELF%FPH9%PTR => SELF%FT0%PTR
-  END SUBROUTINE VARIABLE_${pref}$${rank}$D_PH9TOT0
-${endif}$
+  END SUBROUTINE VARIABLE_${rank}$${suff}$_PH9TOT0
+
 #:endfor
 #:endfor
 
 #:for type in type_list
-#:set pref, suff, kind, ifdef, endif = type
+#:set suff, kind = type
 #:for rank in ranks
-${ifdef}$
-  SUBROUTINE VARIABLE_${pref}$${rank}$D_PH9TOT9(SELF)
+  SUBROUTINE VARIABLE_${rank}$${suff}$_PH9TOT9(SELF)
     ! Utility routine that aliases the PH9 field with T9
-    CLASS(VARIABLE_${pref}$${rank}$D), TARGET :: SELF
+    CLASS(VARIABLE_${rank}$${suff}$), TARGET :: SELF
 
     IF (SELF%LT9) SELF%FPH9%PTR => SELF%FT9%PTR
-  END SUBROUTINE VARIABLE_${pref}$${rank}$D_PH9TOT9
-${endif}$
+  END SUBROUTINE VARIABLE_${rank}$${suff}$_PH9TOT9
+
 #:endfor
 #:endfor
 
 
 #:for type in type_list
-#:set pref, suff, kind, ifdef, endif = type
+#:set suff, kind = type
 #:for rank in ranks
-${ifdef}$
-  SUBROUTINE VARIABLE_${pref}$${rank}$D_FINAL(SELF)
+  SUBROUTINE VARIABLE_${rank}$${suff}$_FINAL(SELF)
+    USE FIELD_FACTORY_MODULE, ONLY : FIELD_DELETE
+
     ! Templated destructor that cleans up an object instance
-    CLASS(VARIABLE_${pref}$${rank}$D) :: SELF
+    CLASS(VARIABLE_${rank}$${suff}$) :: SELF
 
     IF (ASSOCIATED(SELF%FT0)) THEN
-      CALL SELF%FT0%FINAL()
-      DEALLOCATE(SELF%FT0)
-    END IF
+      CALL FIELD_DELETE(SELF%FT0)
+    ENDIF
     IF (ASSOCIATED(SELF%FT1)) THEN
-      CALL SELF%FT1%FINAL()
-      DEALLOCATE(SELF%FT1)
-    END IF
+      CALL FIELD_DELETE(SELF%FT1)
+    ENDIF
     IF (ASSOCIATED(SELF%FT9)) THEN
-      CALL SELF%FT9%FINAL()
-      DEALLOCATE(SELF%FT9)
-    END IF
+      CALL FIELD_DELETE(SELF%FT9)
+    ENDIF
     IF (ASSOCIATED(SELF%FPH9)) THEN
-      CALL SELF%FPH9%FINAL()
-      DEALLOCATE(SELF%FPH9)
-    END IF
+      CALL FIELD_DELETE(SELF%FPH9)
+    ENDIF
     IF (ASSOCIATED(SELF%FDL)) THEN
-      CALL SELF%FDL%FINAL()
-      DEALLOCATE(SELF%FDL)
-    END IF
+      CALL FIELD_DELETE(SELF%FDL)
+    ENDIF
     IF (ASSOCIATED(SELF%FDM)) THEN
-      CALL SELF%FDM%FINAL()
-      DEALLOCATE(SELF%FDM)
-    END IF
+      CALL FIELD_DELETE(SELF%FDM)
+    ENDIF
     IF (ASSOCIATED(SELF%FDL9)) THEN
-      CALL SELF%FDL9%FINAL()
-      DEALLOCATE(SELF%FDL9)
-    END IF
+      CALL FIELD_DELETE(SELF%FDL9)
+    ENDIF
     IF (ASSOCIATED(SELF%FDM9)) THEN
-      CALL SELF%FDM9%FINAL()
-      DEALLOCATE(SELF%FDM9)
-    END IF
-  END SUBROUTINE VARIABLE_${pref}$${rank}$D_FINAL
-${endif}$
+      CALL FIELD_DELETE(SELF%FDM9)
+    ENDIF
+    IF (ASSOCIATED(SELF%FPC_PH)) THEN
+      CALL FIELD_DELETE(SELF%FPC_PH)
+    ENDIF
+  END SUBROUTINE VARIABLE_${rank}$${suff}$_FINAL
+
 #:endfor
 #:endfor
 

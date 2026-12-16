@@ -1,37 +1,10 @@
-
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!------------------------------------------------------------------------------
-
-!     PURPOSE
-!     -------
-! Declare parameters used for urban tile
-
-!     INTERFACE.
-!     ----------
-!     CALLLED FROM *SUSURF*
-
-!     METHOD.
-!     -------
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     Urban scheme based on Macdonald 1998, Harman 2004, Oleson 2008 and Porson 2010
-!     !     Original    J. McNorton      Aug 2022
-
-!     MODIFICATIONS
-!     -------------
-!==============================================================================
-
-! Modules used : 
+! nor does it submit to any jurisdiction
 
 MODULE YOS_URB
 
@@ -102,6 +75,8 @@ REAL (KIND = JPRB):: RSBCONS        ! Stefan-Boltzmann Constant (W m-2K-4)
 REAL (KIND = JPRB):: RGACC          ! Acceleration due to gravity (m s-2)
 REAL (KIND = JPRB):: RAIRRHO        ! Density of air (Kg m-3)    !NOTE THIS CAN BE TAKEN FROM MODEL
 REAL (KIND = JPRB):: RMODZ          ! Lowest model height (m)    !NOTE THIS CAN BE TAKEN FROM MODEL
+REAL (KIND = JPRB):: RMODW          ! Lowest model height - wind (m) !NOTE THIS CAN BE TAKEN FROM MODEL
+
 REAL (KIND = JPRB):: RVKSQ          ! Von Karman constant squared
 REAL (KIND = JPRB):: REXPDR         ! Exponential decay of recirculation
 

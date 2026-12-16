@@ -1,50 +1,10 @@
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUDIM1S * - Setting up of the dimensions of the surface
-!                  multi-column model
-
-!     Purpose.
-!     --------
-!            dimensioning the surface one-column model
-
-!**   Interface.
-!     ----------
-!        *CALL* *SUDIM1S*
-
-!        Explicit arguments :
-!        --------------------
-
-
-!        Implicit arguments :
-!        --------------------
-
-
-!     Method.
-!     -------
-
-!     Externals.
-!     ----------
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation of the one-column model
-
-!     Author.
-!     -------
-!        Pedro Viterbo and Jean-Francois Mahfouf  *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 95-06-21
-!        Bart vd Hurk (KNMI) interface for multi-column model
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUDIM1S
 
@@ -180,6 +140,8 @@ NVSF=NVSF+1 ! +FWET
 NVSF=NVSF+1 ! add VFPBLOB - global gaussian reduced index 
 NVSF=NVSF+1 ! add MVFCLAKEF  lake + flood 
 NVSF=NVSF+1 ! Include urban
+NVSF=NVSF+4 ! Include pavgpar + ISOP_EP  + BVOCLAIL + BVOCLAIH
+NVSF=NVSF+1 ! Include land ice
 
 IVSFNVT=9 ! yomgpd1s: z0f,albf,itm,geo,z0h,sst,ci,soty,aror, climatology 
 IVSFVT=6 ! yomgpd1s: for each vegetation type: tile fraction, LAI, coverage,type,(rsmin),R0VT
@@ -204,7 +166,7 @@ NGPP=NGPP+NVEG*NVHILO !CTESSEL
 
 NGPA=NGPP+NVS1*NCSS
 NVPD=NVSF+NVDIAG
-NGCC=4 !ALBEDO LAIL LAIL FWET
+NGCC=7 !ALBEDO LAIL LAIL FWET AVGPAR BVOCLAIL BVOCLAIH
 
 !*       3.  GRID SIZE
 !            ---------

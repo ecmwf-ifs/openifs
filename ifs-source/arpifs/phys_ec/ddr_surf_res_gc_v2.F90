@@ -132,7 +132,7 @@ PWRC=-99999.9_JPRB
   !    ZTCOR = MIN(PPRMAX, 1000.0_JPRB * EXP(-PTS + 269.0_JPRB) )
   !  ENDIF 
   !  PWRC = MAX(10.0_JPRB, ZTCOR)
-    PWRC = 10.0
+    PWRC = 10.0_JPRB
 
 ELSE 
 ! all other species 
@@ -160,7 +160,7 @@ ELSE
 
     !** If ZRLU is '9999' it means there are no cuticular surfaces
     !** on which to deposit so we impose a very large value for ZLU.
-    IF ( IRLU(IKVEG_WE) >= 9999 .OR. PLAI <= 0.0 ) THEN
+    IF ( IRLU(IKVEG_WE) >= 9999 .OR. PLAI <= 0.0_JPRB ) THEN
         ZLU = 1.e+6_JPRB
     ELSE
     ! CORRECT FOR SEASON BY USING LAI - cuticular resistances are per unit area of leaf
@@ -207,7 +207,7 @@ ELSE
   
           ZGFACT = 100._JPRB
           IF (PTS > 273.16_JPRB .AND. PTS < 313.14_JPRB) THEN
-              ZGFACT = 400_JPRB/(PTS-273.15)/(313.15 - PTS)
+              ZGFACT = 400_JPRB/(PTS-273.15_JPRB)/(313.15_JPRB - PTS)
           ENDIF
           ZGFACI = 100._JPRB
           ! If sun radiationa and LAI above zero then apply stomatal correction

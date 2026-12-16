@@ -60,9 +60,10 @@ SUBROUTINE MXMAOP(PA,KA,KAD,PB,KB,KBD,PC,KC,KCA,KAR,KAC,KBC)
 !        M.Hamrud      01-Oct-2003 CY28 Cleaning
 !        K. Yessad (Apr 2009): add comments.
 !        J. Hague  (Oct 2012): Parallelise call to SGEMMX
+!        R. El Khatib 03-Aug-2023 Workaround for bitwise reproducibility in single precision on NEC
 !     ------------------------------------------------------------------
 
-USE PARKIND1  ,ONLY : JPIM     ,JPRB
+USE PARKIND1  ,ONLY : JPIM     ,JPRB, JPRD
 USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 USE OML_MOD   ,ONLY : OML_MAX_THREADS, OML_IN_PARALLEL
 
@@ -96,7 +97,12 @@ IF (LHOOK) CALL DR_HOOK('MXMAOP',0,ZHOOK_HANDLE)
 !*       1.       PERFORM LEGENDRE TRANFORM.
 !                 --------------------------
 
+#ifdef __NEC__
+! workaround for bitwise reproducibility : sequential call in single precision
+IF(OML_IN_PARALLEL() .OR. .NOT.(JPRB==JPRD)) THEN
+#else
 IF(OML_IN_PARALLEL()) THEN
+#endif
 
   IF (KAR >= KBC) THEN
     CALL SGEMMX(KAR,KBC,KAC,1.0_JPRB,PA,KA,KAD,PB,KB,KBD,0.0_JPRB,PC,KC,KCA)

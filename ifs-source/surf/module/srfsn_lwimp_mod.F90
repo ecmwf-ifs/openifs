@@ -1,11 +1,33 @@
-
-! (C) Copyright 1999- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE SRFSN_LWIMP_MOD
+CONTAINS
+SUBROUTINE SRFSN_LWIMP(KIDIA  ,KFDIA  ,KLON   ,KTILES   ,LDLAND, PTMST,  &
+ & PSSNM1M ,PTSNM1M ,PASNM1M ,PRSNM1M ,PTSAM1M,PTIAM1M,PHLICEM1M,     &
+ & PSLRFLTI,PSSRFLTI,PFRTI   ,PAHFSTI ,PEVAPTI,               &
+ & PSSFC   ,PSSFL   ,PEVAPSNW,                                &
+ & PTSFC   ,PTSFL   ,PUSRF   ,PVSRF   ,PTSRF,                 & 
+ & YDCST   ,YDVEG   ,YDSOIL  ,YDFLAKE ,YDURB  ,YDEXC,         &
+ & PSSN    ,PTSN    ,PASN    ,PRSN    ,PGSN   ,PMSN,          &
+ & PEMSSN  ,PTSFCIN ,PTSFLIN ,                                &
+ & PDHTSS , PDHSSS)
+
+USE PARKIND1 , ONLY : JPIM, JPRB
+USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_THF  , ONLY : RHOH2O
+USE YOS_CST  , ONLY : TCST
+USE YOS_VEG  , ONLY : TVEG
+USE YOS_SOIL , ONLY : TSOIL
+USE YOS_FLAKE, ONLY : TFLAKE
+USE YOS_URB  , ONLY : TURB
+USE YOS_EXC  , ONLY : TEXC
+
 !**** *SRFSN_LWIMP* - CONTAINS SNOW PARAMETRIZATION 
 !
 !     PURPOSE.
@@ -110,129 +132,6 @@
 !     J. McNorton    24/08/2022     urban tile
 !     ------------------------------------------------------------------
 
-MODULE SRFSN_LWIMP_MOD
-CONTAINS
-SUBROUTINE SRFSN_LWIMP(KIDIA  ,KFDIA  ,KLON   ,KTILES   ,PTMST,LDLAND,  &
- & PSSNM1M ,PTSNM1M ,PASNM1M ,PRSNM1M ,PTSAM1M,PHLICEM1M,     &
- & PSLRFLTI,PSSRFLTI,PFRTI   ,PAHFSTI ,PEVAPTI,               &
- & PSSFC   ,PSSFL   ,PEVAPSNW,                                &
- & PTSFC   ,PTSFL   ,PUSRF   ,PVSRF   ,PTSRF,                 & 
- & YDCST   ,YDVEG   ,YDSOIL  ,YDFLAKE ,YDURB  ,YDEXC,         &
- & PSSN    ,PTSN    ,PASN    ,PRSN    ,PGSN   ,PMSN,          &
- & PEMSSN  ,PTSFCIN ,PTSFLIN ,                                &
- & PDHTSS , PDHSSS)
-
-USE PARKIND1 , ONLY : JPIM, JPRB
-USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_THF  , ONLY : RHOH2O
-USE YOS_CST  , ONLY : TCST
-USE YOS_VEG  , ONLY : TVEG
-USE YOS_SOIL , ONLY : TSOIL
-USE YOS_FLAKE, ONLY : TFLAKE
-USE YOS_URB  , ONLY : TURB
-USE YOS_EXC  , ONLY : TEXC
-
-!**** *SRFSN_LWIMP* - CONTAINS SNOW PARAMETRIZATION 
-!
-!     PURPOSE.
-!     --------
-!          COMPUTES CHANGES IN SNOW TEMPERATURE, DEPTH, DENSITY AND 
-!          ALBEDO
-
-!**   INTERFACE.
-!     ----------
-!          *SRFSN_LWIMP* IS CALLED FROM *SURFTSTP*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF GRID POINTS PER PACKET
-!    *KTILES*     NUMBER OF SURFACE TILES
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP                                      S
-
-!    *LDLAND*     LAND/SEA MASK (TRUE/FALSE)
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PSSNM1M*    SNOW MASS (per unit area)                    kg/m**2/s
-!    *PTSNM1M*    SNOW TEMPERATURE                               K
-!    *PASNM1M*    SNOW ALBEDO                                    -
-!    *PRSNM1M*    SNOW DENSITY                                 KG/M3
-!    *PTSAM1M*    SOIL TEMPERATURE                               K
-!    *PHLICEM1M*  LAKE ICE THICKNESS                             m 
-!    *PSSRFLTI*   NET SHORTWAVE RADIATION AT THE SURFACE,
-!                  FOR EACH TILE                                 W/M**2
-!    *PSLRFLTI*   NET LONGWAVE  RADIATION AT THE SURFACE  W/M**2
-!                  For earch tile   
-!    *PFRTI*      TILE FRACTIONS                                 -
-!    *PAHFSTI*    TILE SENSIBLE HEAT FLUX                      W/M**2
-!    *PEVAPTI*    TILE EVAPORATION                             KG/M**2/S
-!    *PSSFC*      CONVECTIVE  SNOW FLUX AT THE SURFACE         KG/M**2/S
-!    *PSSFL*      LARGE SCALE SNOW FLUX AT THE SURFACE         KG/M**2/S
-!    *PEVAPSNW*   EVAPORATION FROM SNOW UNDER FOREST           KG/M2/S
-!    *PTSFC*      Convective Throughfall at the surface        KG/M**2/S
-!    *PTSFL*      Large Scale Throughfall at the surface       KG/M**2/S
-!    *PUSRF*      X-COMPONENT OF WIND (LAST LEVEL)             M/S
-!    *PVSRF*      Y-COMPONENT OF WIND.(LAST LEVEL)             M/S
-!    *PTSRF*      TEMPERATURE (LAST LEVEL)                     K
-
-!     PARAMETERS AT T+1 :
-!    *PSSN*       SNOW MASS (per unit area)                    kg/m**2
-!    *PTSN*       SNOW TEMPERATURE                               K
-!    *PASN*       SNOW ALBEDO                                    -
-!    *PRSN*       SNOW DENSITY                               KG/M**3
-
-!    FLUXES FROM SNOW SCHEME:
-!    *PGSN*       GROUND HEAT FLUX FROM SNOW DECK TO SOIL     W/M**2   (#)
-!    *PMSN*       FLUX OF MELT WATER FROM SNOW TO SOIL       KG/M**2/S (#)
-!    *PEMSSN*     EVAPORATIVE MISMATCH RESULTING FROM
-!                  CLIPPING THE SNOW TO ZERO (AFTER P-E)     KG/M**2/S
-!    *PTSFCIN*   Intercepted convective throughfall          KG/M**2/S
-!    *PTSFLIN*   Intercepted large scale throughfall          KG/M**2/S
-
-!     OUTPUT PARAMETERS (DIAGNOSTIC):
-!    *PDHTSS*     Diagnostic array for snow T (see module yomcdh)
-!    *PDHSSS*     Diagnostic array for snow mass (see module yomcdh)
-
-! (#) THOSE TWO QUANTITIES REPRESENT THE WHOLE GRID-BOX. IN RELATION
-!       TO THE DOCUMENTATION, THEY ARE PGSN=Fr_s*G_s, PMSN=Fr_s*M_s
-
-!     METHOD.
-!     -------
-!     Based on the original snow (as in ERA-40) with the following updates: 
-!     - Liquid water as a diagnostics
-!     - Interception of rainfall 
-!     - New snow density (Anderson 1976)
-!     - New snow albedo evolution 
-!        See Dutra et al 2009 JH for details 
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     ----------
-!          SEE SOIL PROCESSES' PART OF THE MODEL'S DOCUMENTATION FOR
-!     DETAILS ABOUT THE MATHEMATICS OF THIS ROUTINE.
-
-!     ORIGINAL :
-!     P.VITERBO/A.BELJAARS      E.C.M.W.F.     20/02/1999
-!     MODIFIED BY
-!     P. Viterbo    Surface DDH for TILES      17/05/2000
-!     J.F. Estrade *ECMWF* 03-10-01 move in surf vob
-!     P. Viterbo     24-05-2004     Change surface units
-!     P. Viterbo     24-05-2004     Change surface units
-!     E. Dutra       03-2008        Add snow liquid water content as a new diagnostic 
-!                                   New snow density parametrization 
-!     E. Dutra       10-2009        Cleanning 
-!     E. Dutra       10/10/2014    net longwave tiled 
-!     F. Vana        17-Dec-2015    Support for single precision
-!     J. McNorton    24/08/2022     urban tile
-!     ------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments
@@ -249,6 +148,7 @@ REAL(KIND=JPRB),    INTENT(IN)   :: PTSNM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PASNM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PRSNM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PTSAM1M(:,:)
+REAL(KIND=JPRB),    INTENT(IN)   :: PTIAM1M(:,:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PHLICEM1M(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PSLRFLTI(:,:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PSSRFLTI(:,:)
@@ -292,7 +192,7 @@ REAL(KIND=JPRB) :: ZFUNC,ZDFUNC,ZDSNRSTAR,ZRHOMINSN,ZDSN,ZDTH,ZDTM,&
                    ZT0,ZTSTAR,ZHOICE,ZTMST,ZCONSA,ZCONSAMAX,ZCONSB,ZCONS2,ZCONSLWC,& 
                    ZRSNDT,ZRSNDTOVER,ZRSNDTDEST,ZRSNDTMELT,ZWFLUXRF,ZHFLUXRF1,ZPTSF,&
                    GRIDFRAC,ZFRSNGP,ZFRLDGP,ZRSNDTDESTC
-
+REAL(KIND=JPRB) :: ZTSURF
 REAL(KIND=JPRB) :: ZEPSILON
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -324,13 +224,12 @@ ASSOCIATE(RSNPER=>YDSOIL%RSNPER, RSNDTDESTROI=>YDSOIL%RSNDTDESTROI, &
  & LEFLAKE=>YDFLAKE%LEFLAKE, LEURBAN=>YDURB%LEURBAN, RH_ICE_MIN_FLK=>YDFLAKE%RH_ICE_MIN_FLK, &
  & RG=>YDCST%RG, RDAY=>YDCST%RDAY, RLVTT=>YDCST%RLVTT, RTT=>YDCST%RTT, &
  & RPI=>YDCST%RPI, RLSTT=>YDCST%RLSTT, RLMLT=>YDCST%RLMLT, &
- & RVLAMSK=>YDVEG%RVLAMSK, LELWTL=>YDEXC%LELWTL)
+ & LELWTL=>YDEXC%LELWTL, RVLAMSK_DESERT=>YDVEG%RVLAMSK_DESERT, RVLAMSK_SNOW=>YDVEG%RVLAMSK_SNOW)
 
 ! Security constant
 ZEPSILON=100._JPRB*TINY(1._JPRB)
 
 ZHOICE=1.0_JPRB/RHOICE
-ZSOILRES=1.0_JPRB/RVLAMSK(8)
 ZT0=RTT
 ZTMST=1.0_JPRB/PTMST
 ZEXPF=EXP(-RTAUF*PTMST/RDAY)
@@ -359,6 +258,8 @@ DO JL=KIDIA,KFDIA
     GRIDFRAC=1._JPRB
     ! snow cover fraction is normalized by the  land fraction 
 !   ZFRSN(JL)=MAX(ZFRSNGP/ZFRLDGP,RFRTINY)
+    ! if there is snow over ice points and we want to 
+    ! account for its thermodynamic effect, then use snowSL only over ocean points (LDLAND=false).
     ZFRSN(JL)=MAX(ZFRSNGP,RFRTINY)  ! to be replaced by the line above in 42r cycles
   ELSE
     GRIDFRAC=0._JPRB
@@ -419,7 +320,14 @@ DO JL=KIDIA,KFDIA
     ZLW(JL)=0.0_JPRB
     ZHFLUXPP(JL)=0._JPRB ! ONLY FOR DDH
   ELSE
-
+    ! Snow on land or ice: select bottom boundary condition
+    IF (LDLAND(JL)) THEN
+      ZSOILRES=1.0_JPRB/RVLAMSK_DESERT
+      ZTSURF=PTSAM1M(JL,1)
+    ELSE
+        ZSOILRES=1.0_JPRB/RVLAMSK_DESERT
+        ZTSURF=PTSAM1M(JL,1)
+    ENDIF
 
 !           NET HEAT FLUX AT SNOW SURFACE; THIS IS MULTIPLIED 
 !           BY FRACTION BECAUSE EQUATIONS APPLY TO TOTAL SNOW MASS 
@@ -499,37 +407,37 @@ DO JL=KIDIA,KFDIA
     ENDIF
   
 ! SOLVE IMPLICIT TEMPERATURE EQUATION
-    ZTSTAR=(PTSNM1M(JL)+ZCONS2*(ZHFLUX+ZHFLUXRF1+PTSAM1M(JL,1)*ZRS))/(1.0_JPRB+ZCONS2*ZRS)
+    ZTSTAR=(PTSNM1M(JL)+ZCONS2*(ZHFLUX+ZHFLUXRF1+ZTSURF*ZRS))/(1.0_JPRB+ZCONS2*ZRS)
 
     IF (ZTSTAR <= ZT0) THEN
 ! NO MELTING OF SNOW
       PTSN(JL)=ZTSTAR
       PSSN(JL)=ZSSTAR
-      PGSN(JL)=(ZTSTAR-PTSAM1M(JL,1))*ZRS
+      PGSN(JL)=(ZTSTAR-ZTSURF)*ZRS
       PMSN(JL)=0.0_JPRB
     ELSE
 ! MELTING OF SNOW: 
 ! HEATING PART OF THE TIME STEP
       ZDTH=((ZT0-PTSNM1M(JL))*(ZCONSA+ZCONSB))/SIGN(MAX(ZEPSILON, &
-       & ABS(ZHFLUX+ZHFLUXRF1-(ZT0-PTSAM1M(JL,1))*ZRS)), &
-       & ZHFLUX+ZHFLUXRF1-(ZT0-PTSAM1M(JL,1))*ZRS )
+       & ABS(ZHFLUX+ZHFLUXRF1-(ZT0-ZTSURF)*ZRS)), &
+       & ZHFLUX+ZHFLUXRF1-(ZT0-ZTSURF)*ZRS )
 ! MELTING PART OF THE TIME STEP
       ZDTM=PTMST-ZDTH
-      ZGSN=(ZT0-PTSAM1M(JL,1))*ZRS
+      ZGSN=(ZT0-ZTSURF)*ZRS
       ZMSN=(ZHFLUX+ZHFLUXRF1-ZGSN)/RLMLT
       ZSSTAR1=ZSSTAR-(ZDTM)*ZMSN*ZFRSN(JL)
       IF (ZSSTAR1 >= 0.0_JPRB) THEN
 ! NOT ALL THE SNOW HAS BEEN MELTED
         PTSN(JL)=ZT0
         PSSN(JL)=ZSSTAR1
-        PGSN(JL)=(ZT0-PTSAM1M(JL,1))*ZRS
+        PGSN(JL)=(ZT0-ZTSURF)*ZRS
         PMSN(JL)=ZMSN*ZDTM*ZTMST
       ELSE
 ! ALL THE SNOW HAS BEEN MELTED; COMPUTE TIME IT TOOK TO MELT
         ZDTM=ZSSTAR/(ZMSN*ZFRSN(JL))
         PTSN(JL)=ZT0
         PSSN(JL)=0.0_JPRB
-        PGSN(JL)=( ((ZT0-PTSAM1M(JL,1))*ZRS)*(ZDTM+ZDTH)&
+        PGSN(JL)=( ((ZT0-ZTSURF)*ZRS)*(ZDTM+ZDTH)&
          & +(ZHFLUX+ZHFLUXRF1)*(PTMST-ZDTM-ZDTH) )*ZTMST    
         PMSN(JL)=ZMSN*ZDTM*ZTMST
       ENDIF
@@ -576,7 +484,7 @@ ENDDO
 
 !*         3. NEW SNOW ALBEDO AND DENSITY.
 !             ----------------------------
-ZRSNDTDESTC=460._JPRB ! Original value up to CY43
+ZRSNDTDESTC=RSNDTDESTC ! Original value up to CY43
 DO JL=KIDIA,KFDIA
   IF (LLNOSNOW(JL)) THEN
     PASN(JL)=RALFMAXSN
@@ -660,7 +568,6 @@ DO JL=KIDIA,KFDIA
 ! Snow melt
     PDHSSS(JL,1,5)=-PMSN(JL)
   ENDIF
-
 ENDDO
 
 !CALL DDH_BUDGET 

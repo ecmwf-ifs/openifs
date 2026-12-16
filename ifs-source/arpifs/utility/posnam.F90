@@ -51,21 +51,22 @@ SUBROUTINE POSNAM(KULNAM,CDNAML)
 !        M.Hamrud      01-Dec-2003 CY28R1 Cleaning
 !      R. El Khatib 04-08-10 Apply norms + proper abort if namelist is missing
 !      P. Marguinaud   Proxy to POSNAME
+!      H Petithomme Sept 2023: some cleaning
 !     --------------------------------------------------------------
 
-USE PARKIND1, ONLY : JPIM,    JPRB
-USE YOMHOOK,  ONLY : LHOOK,   DR_HOOK, JPHOOK
+USE PARKIND1, ONLY : JPIM
+USE YOMHOOK,  ONLY : LHOOK, DR_HOOK, JPHOOK
 USE YOMLUN,   ONLY : NULOUT
 
 IMPLICIT NONE
 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KULNAM 
-CHARACTER(LEN=*)  ,INTENT(IN)    :: CDNAML 
+INTEGER(KIND=JPIM),INTENT(IN) :: KULNAM
+CHARACTER(LEN=*)  ,INTENT(IN) :: CDNAML
 
 INTEGER(KIND=JPIM) :: ISTAT
 CHARACTER(LEN=256) :: CLFILE
 LOGICAL            :: LLOPEN
-REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 #include "abor1.intfb.h"
 #include "posname.intfb.h"

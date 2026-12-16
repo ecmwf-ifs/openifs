@@ -9,8 +9,7 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE LAISMOA(KPROMA,KPROMB,KSTART,KPROF,KFLEV,&
- & KFLDN,KFLDX,PDLO,KL0,PDVER,PXSL,PXF)  
+SUBROUTINE LAISMOA(KSLB1,KPROMA,KST,KEND,KFLEV,KFLDN,KFLDX,PDLO,KL0,PDVER,PXSL,PXF)
 
 !**** *LAISMOA  -  semi-LAgrangian scheme:
 !                 Smoothing interpolation to the arrival point
@@ -21,19 +20,19 @@ SUBROUTINE LAISMOA(KPROMA,KPROMB,KSTART,KPROF,KFLEV,&
 
 !**   Interface.
 !     ----------
-!        *CALL* *LAISMOA(KPROMA,KPROMB,KSTART,KPROF,KFLEV
+!        *CALL* *LAISMOA(KSLB1,KPROMA,KST,KEND,KFLEV
 !                      ,KFLDN,KFLDX,PDLO,KL0,PDVER,PXSL,PXF)
 
 !        Explicit arguments :
 !        --------------------
 
 !        INPUT:
-!          KPROMA  - horizontal dimension for grid-point quantities.
-!          KPROMB  - horizontal dimension for interpolation point
+!          KSLB1  - horizontal dimension for grid-point quantities.
+!          KPROMA  - horizontal dimension for interpolation point
 !                    quantities.
-!          KSTART  - first element of arrays where
+!          KST  - first element of arrays where
 !                    computations are performed.
-!          KPROF   - depth of work.
+!          KEND   - depth of work.
 !          KFLEV   - vertical dimension.
 !          KFLDN   - number of the first field.
 !          KFLDX   - number of the last field.
@@ -71,52 +70,34 @@ SUBROUTINE LAISMOA(KPROMA,KPROMB,KSTART,KPROF,KFLEV,&
 !        Original : AUGUST 2003.
 !        M.Hamrud      01-Oct-2003 CY28 Cleaning
 !        K. Yessad (Sep 2008): update comments + cleanings.
+!        H Petithomme (Jan 2023): optimization and cleaning
 !     ------------------------------------------------------------------
 
-USE PARKIND1  ,ONLY : JPIM     ,JPRB     ,JPIA
+USE PARKIND1  ,ONLY : JPIM     ,JPRB
 USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 
 !     ------------------------------------------------------------------
 
 IMPLICIT NONE
 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KSLB1 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KPROMA 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KPROMB 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFLEV 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFLDN 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFLDX 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KSTART 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KPROF 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PDLO(KPROMB,KFLEV,0:3) 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KL0(KPROMB,KFLEV,0:3) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PDVER(KPROMB,KFLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PXSL(KPROMA*(KFLDX-KFLDN+1)) 
-REAL(KIND=JPRB)   ,INTENT(OUT)   :: PXF(KPROMB,KFLEV) 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KST 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KEND 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDLO(KPROMA,KFLEV,0:3) 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KL0(KPROMA,KFLEV,0:3) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDVER(KPROMA,KFLEV) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PXSL(KSLB1*(KFLDX-KFLDN+1)) 
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PXF(KPROMA,KFLEV) 
 
 !     ------------------------------------------------------------------
 
-INTEGER(KIND=JPIA) :: IV1L0, IV1L1, IV1L2, IV1L3, IV2L0, IV2L1, IV2L2, IV2L3
-INTEGER(KIND=JPIM) :: JLEV, JROF
-
-REAL(KIND=JPRB) :: ZPOI(0:3,0:3)
-
-REAL(KIND=JPRB) :: ZSILO, ZSILO1, ZSILO2
-
-REAL(KIND=JPRB) :: PD
-REAL(KIND=JPRB) :: FSLO1
-REAL(KIND=JPRB) :: FSLO2
-REAL(KIND=JPRB) :: FSLO3
-REAL(KIND=JPRB) :: FSLO4
-
-REAL(KIND=JPRB),PARAMETER :: Z10_R=1.0_JPRB/10._JPRB
+INTEGER(KIND=JPIM) :: JLEV, JROF, IOFF, IL
+REAL(KIND=JPRB) :: ZSILO, ZSILO1, ZSILO2, ZD
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
-
-!     ------------------------------------------------------------------
-
-FSLO1(PD)=(4._JPRB-3._JPRB*PD)*Z10_R
-FSLO2(PD)=(3._JPRB-PD)*Z10_R
-FSLO3(PD)=(2.0_JPRB+PD)*Z10_R
-FSLO4(PD)=(1.0_JPRB+3._JPRB*PD)*Z10_R
 
 !     ------------------------------------------------------------------
 
@@ -127,58 +108,26 @@ IF (LHOOK) CALL DR_HOOK('LAISMOA',0,ZHOOK_HANDLE)
 !*       1.    INTERPOLATIONS.
 !              ---------------
 
-IV1L0=  KPROMA
-IV1L1=1+KPROMA
-IV1L2=2+KPROMA
-IV1L3=3+KPROMA
-IV2L0=IV1L0+KPROMA
-IV2L1=IV1L1+KPROMA
-IV2L2=IV1L2+KPROMA
-IV2L3=IV1L3+KPROMA
-
 DO JLEV=1,KFLEV
-  DO JROF=KSTART,KPROF
-
+  ! optim: now vectorizes
+  DO JROF=KST,KEND
     IF(PDVER(JROF,JLEV) < 0.5_JPRB) THEN  
-      ZPOI(0,0)=PXSL(KL0(JROF,JLEV,0)+IV1L0)
-      ZPOI(0,1)=PXSL(KL0(JROF,JLEV,0)+IV1L1)
-      ZPOI(0,2)=PXSL(KL0(JROF,JLEV,0)+IV1L2)
-      ZPOI(0,3)=PXSL(KL0(JROF,JLEV,0)+IV1L3)
-      ZPOI(1,0)=PXSL(KL0(JROF,JLEV,1)+IV1L0)
-      ZPOI(1,1)=PXSL(KL0(JROF,JLEV,1)+IV1L1)
-      ZPOI(1,2)=PXSL(KL0(JROF,JLEV,1)+IV1L2)
-      ZPOI(2,0)=PXSL(KL0(JROF,JLEV,2)+IV1L0)
-      ZPOI(2,1)=PXSL(KL0(JROF,JLEV,2)+IV1L1)
-      ZPOI(2,2)=PXSL(KL0(JROF,JLEV,2)+IV1L2)
-      ZPOI(2,3)=PXSL(KL0(JROF,JLEV,2)+IV1L3)
+      IOFF = KPROMA
     ELSE
-      ZPOI(0,0)=PXSL(KL0(JROF,JLEV,0)+IV2L0)
-      ZPOI(0,1)=PXSL(KL0(JROF,JLEV,0)+IV2L1)
-      ZPOI(0,2)=PXSL(KL0(JROF,JLEV,0)+IV2L2)
-      ZPOI(0,3)=PXSL(KL0(JROF,JLEV,0)+IV2L3)
-      ZPOI(1,0)=PXSL(KL0(JROF,JLEV,1)+IV2L0)
-      ZPOI(1,1)=PXSL(KL0(JROF,JLEV,1)+IV2L1)
-      ZPOI(1,2)=PXSL(KL0(JROF,JLEV,1)+IV2L2)
-      ZPOI(2,0)=PXSL(KL0(JROF,JLEV,2)+IV2L0)
-      ZPOI(2,1)=PXSL(KL0(JROF,JLEV,2)+IV2L1)
-      ZPOI(2,2)=PXSL(KL0(JROF,JLEV,2)+IV2L2)
-      ZPOI(2,3)=PXSL(KL0(JROF,JLEV,2)+IV2L3)
+      IOFF = KPROMA+KPROMA
     ENDIF
 
-!     11 points smoothing interpolation.
+    ! 11 points smoothing interpolation.
+    IL = KL0(JROF,JLEV,0)+IOFF
+    ZD = PDLO(JROF,JLEV,0)
+    ZSILO = PXSL(IL)*(4-3*ZD)+PXSL(IL+1)*(3-ZD)+PXSL(IL+2)*(2+ZD)+PXSL(IL+3)*(1+3*ZD)
+    IL = KL0(JROF,JLEV,2)+IOFF
+    ZD = PDLO(JROF,JLEV,2)
+    ZSILO2 = PXSL(IL)*(4-3*ZD)+PXSL(IL+1)*(3-ZD)+PXSL(IL+2)*(2+ZD)+PXSL(IL+3)*(1+3*ZD)
+    IL = KL0(JROF,JLEV,1)+IOFF
+    ZSILO1 = (PXSL(IL)+PXSL(IL+1)+PXSL(IL+2))/3
 
-    ZSILO =ZPOI(0,0)*FSLO1(PDLO(JROF,JLEV,0)) + &
-     & ZPOI(0,1)*FSLO2(PDLO(JROF,JLEV,0)) + &
-     & ZPOI(0,2)*FSLO3(PDLO(JROF,JLEV,0)) + &
-     & ZPOI(0,3)*FSLO4(PDLO(JROF,JLEV,0))  
-    ZSILO1 = (ZPOI(1,0) + ZPOI(1,1) + ZPOI(1,2) )/3._JPRB
-    ZSILO2=ZPOI(2,0)*FSLO1(PDLO(JROF,JLEV,2)) + &
-     & ZPOI(2,1)*FSLO2(PDLO(JROF,JLEV,2)) + &
-     & ZPOI(2,2)*FSLO3(PDLO(JROF,JLEV,2)) + &
-     & ZPOI(2,3)*FSLO4(PDLO(JROF,JLEV,2))  
-
-    PXF(JROF,JLEV)= (ZSILO + ZSILO1 + ZSILO2)/3._JPRB
-     
+    PXF(JROF,JLEV) = (ZSILO + ZSILO1 + ZSILO2)/30._JPRB
   ENDDO
 ENDDO
 
