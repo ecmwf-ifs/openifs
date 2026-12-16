@@ -1,0 +1,50 @@
+name: check-pr
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
+
+concurrency:
+  group: prtk-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  check-pr:
+    if: github.repository_owner == 'ecmwf-ifs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted base code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5.4.2
+        with:
+          version: 0.6.12
+          enable-cache: false
+
+      - name: Install prtk
+        env:
+          GH_TOKEN: ${{ secrets.PRTK_READ_ACCESS }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git --hostname github.com
+          uv tool install "git+https://github.com/ecmwf-ifs/prtk.git@v0"
+
+      - name: Run prtk checks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          prtk check
+          --pr-number "${{ github.event.pull_request.number }}"
+          --default-branch "${{ github.event.repository.default_branch }}"
+          --event-name "${{ github.event_name }}"
+          --event-action "${{ github.event.action }}"
