@@ -15,7 +15,7 @@
 
 # OpenIFS version (used for directory naming, image tagging, and as a
 # component of every data-archive URL below).
-openifs_version : "49r1"
+openifs_version : "50r1"
 
 # Climate data version (embedded in the climate tarball filename).
 climate_version : "climate.v022"
