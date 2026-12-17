@@ -52,7 +52,10 @@ file. Captured build and ctest outputs remain separate files in the uploaded
 artifact. The script's exit code drives PASS / FAIL / INCONCLUSIVE.
 
 Usage:
-    python3 ci-oifs-docker.py -c config/ci_test_docker_49r1.yml
+    python3 ci-oifs-docker.py --cycle 49r1
+    python3 ci-oifs-docker.py --cycle 49r1 -c local_override.yml
+    python3 ci-oifs-docker.py -c standalone_config.yml
+    python3 ci-oifs-docker.py --cycle 49r1 --print-config
 """
 
 import argparse
@@ -72,7 +75,6 @@ if _SHARED_DIR not in sys.path:
 import ci_lib
 import docker_lib
 import find_py_packages
-import read_yml_config
 import setup_logging
 import shared_helpers
 
@@ -139,9 +141,32 @@ def parse_arguments():
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--config", "-c", type=str, required=True,
-                        help="YAML configuration file (see config/ci_test_docker_49r1.yml)")
-    return parser.parse_args()
+    parser.add_argument(
+        "--cycle", type=str, default=None,
+        help="OpenIFS cycle preset (e.g. 49r1, 48r1) layered over shared and Docker defaults",
+    )
+    parser.add_argument(
+        "--config", "-c", type=str, default=None,
+        help=(
+            "YAML configuration file: local override when combined with --cycle, "
+            "or standalone config when used without --cycle (e.g. --cycle 49r1)"
+        ),
+    )
+    parser.add_argument(
+        "--print-config", action="store_true",
+        help=(
+            "Print merged config sources, resolved YAML, and openifs-test.sh "
+            "commands, then exit 0 without running git, Docker, or creating directories"
+        ),
+    )
+    args = parser.parse_args()
+    if args.cycle is not None and not args.cycle.strip():
+        parser.error("--cycle must be a non-empty string")
+    if args.config is not None and not args.config.strip():
+        parser.error("-c/--config must be a non-empty string")
+    if not args.cycle and not args.config:
+        parser.error("at least one of --cycle or -c/--config is required")
+    return args
 
 
 def ensure_base_image(config):
@@ -333,6 +358,16 @@ def start_container(label, image_tag, config):
     return container
 
 
+def _build_stage_commands(config, label):
+    """Build the ``(cb_cmd, t_cmd)`` pair for ``label`` inside the container."""
+    runtime_config = _test_command_config(config, label)
+    src = f"source ~/{config['openifs_version']}/oifs-config.edit_me.sh"
+    return ci_lib.build_test_commands(
+        runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
+        label=label,
+    )
+
+
 def run_openifs_tests(container, config, ci_reports, label):
     """Configure + build with ``openifs-test.sh -cb``, then run ctest with ``-t``.
 
@@ -344,13 +379,8 @@ def run_openifs_tests(container, config, ci_reports, label):
     logger = logging.getLogger(__name__)
     stage_statuses = _fresh_stage_statuses()
 
-    runtime_config = _test_command_config(config, label)
-    src = f"source ~/{config['openifs_version']}/oifs-config.edit_me.sh"
     try:
-        cb_cmd, t_cmd = ci_lib.build_test_commands(
-            runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
-            label=label,
-        )
+        cb_cmd, t_cmd = _build_stage_commands(config, label)
     except ValueError as e:
         logger.error(f"Cannot build openifs-test command for {label}: {e}")
         stage_statuses["build"] = STATUS_BUILD_FAILED
@@ -697,14 +727,45 @@ def main():
 
     cli_args = parse_arguments()
 
-    # pyyaml is lazy-imported by read_yml_config, so check it here for an
+    # pyyaml is lazy-imported by ci_lib, so check it here for an
     # early-fail with a friendly message. (gitpython is already enforced by
     # the top-level `import shared_helpers`, which imports git itself.)
-    find_py_packages.main(["yaml"])
+    if not cli_args.print_config:
+        find_py_packages.main(["yaml"])
 
-    config = read_yml_config.main(cli_args.config)
+    try:
+        config, sources = ci_lib.load_ci_config_with_sources(
+            "docker",
+            cycle=cli_args.cycle,
+            config_path=cli_args.config,
+        )
+    except (FileNotFoundError, ValueError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
 
     build_dir = config['openifs_build_docker_dir']
+    ci_reports = config['ci_reports']
+    control_dir = config['control_saved_norms_dir']
+    control_tarball = os.path.join(
+        control_dir,
+        ci_lib.control_tarball_name(config, _control_cache_key(config)),
+    )
+
+    if cli_args.print_config:
+        try:
+            control_cmds = _build_stage_commands(config, "control")
+            test_cmds = _build_stage_commands(config, "test")
+        except ValueError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            sys.exit(1)
+        print(
+            ci_lib.format_print_config(
+                "docker", config, sources, control_cmds, test_cmds,
+                control_tarball=control_tarball,
+            )
+        )
+        sys.exit(0)
+
     os.makedirs(build_dir, exist_ok=True)
 
     log_dir = os.path.join(build_dir, "docker_ci_logfiles")
@@ -716,12 +777,6 @@ def main():
     setup_logging.main(log_path)
     logger = logging.getLogger(__name__)
 
-    ci_reports = config['ci_reports']
-    control_dir = config['control_saved_norms_dir']
-    control_tarball = os.path.join(
-        control_dir,
-        ci_lib.control_tarball_name(config, _control_cache_key(config)),
-    )
     report_path = os.path.join(ci_reports, ci_lib.report_filename(config, __file__))
 
     # Resolve docker_template relative to this file so the YAML can use a

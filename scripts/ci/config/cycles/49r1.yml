@@ -1,0 +1,35 @@
+#
+# (C) Copyright 2011- ECMWF.
+#
+# This software is licensed under the terms of the Apache Licence Version 2.0
+# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# In applying this licence, ECMWF does not waive the privileges and immunities
+# granted to it by virtue of its status as an intergovernmental organisation
+# nor does it submit to any jurisdiction.
+#
+
+# Cycle-specific CI settings for OpenIFS 49r1.
+
+# OpenIFS version (used for image tagging and the SAVED_NORMS cache key).
+openifs_version: "49r1"
+
+# Reference branch to clone for the control run.
+control_branch: "main"
+
+# Extra flags forwarded to openifs-test.sh -cbt.
+# On GCC 14, single precision fails due to an issue in susrtab.F90.
+openifs_test_extra_flags: "-j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
+
+docker:
+  # Force rebuild of each image even if it already exists locally.
+  force_rebuild: True
+
+  # Optional host-side initial-data cache. Off by default so the checked-in
+  # preset stays portable. To enable it locally, set use_local_inidata_cache
+  # to True and give local_inidata_cache_dir an absolute path to your own
+  # cache; it is copied into the TEST image and its ifs-test run is pointed at
+  # it (before the file/download sources in ifs-test/storage.yaml). The
+  # directory must contain the paths listed in storage.yaml, e.g. 49r1/t21/...
+  use_local_inidata_cache: False
+  local_inidata_cache_dir: ""

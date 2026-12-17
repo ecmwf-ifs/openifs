@@ -1,0 +1,24 @@
+openifs_version: 49r1
+openifs_repo_url: https://github.com/org/repo.git
+control_branch: pr-base
+test_branch: /fake/workspace
+base_docker_image: '13'
+docker_template: ./Dockerfile.ci
+include_openifs_data_downloads: false
+openifs_build_docker_dir: /fake/work
+ci_reports: /fake/work/ci_reports
+control_saved_norms_dir: /fake/work/control_saved_norms
+clone_openifs_control: true
+force_reclone: true
+force_rebuild: true
+skip_url_validation: false
+use_local_inidata_cache: false
+local_inidata_cache_dir: ''
+remove_existing_container_before_run: true
+remove_test_container: true
+reuse_control_if_present: true
+cleanup_control_build: true
+prune_docker_build_cache: true
+openifs_test_extra_flags: -j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF
+  --clean
+control_openifs_test_extra_flags: ''

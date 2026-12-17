@@ -1,0 +1,15 @@
+openifs_version: 48r1
+openifs_repo_url: https://github.com/org/repo.git
+control_branch: pr-base
+test_branch: /fake/workspace
+compiler_version: '13'
+openifs_build_host_dir: /fake/work
+ci_reports: /fake/work/ci_reports
+control_saved_norms_dir: /fake/work/control_saved_norms
+clone_openifs_control: true
+force_reclone: true
+reuse_control_if_present: true
+cleanup_control_build: true
+openifs_test_extra_flags: -j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF
+  --clean
+control_openifs_test_extra_flags: ''

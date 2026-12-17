@@ -38,7 +38,10 @@ and ``openifs_branch_bitcompare.py`` is invoked directly on the host
 with the two SAVED_NORMS trees.
 
 Usage:
-    python3 ci-oifs-host.py -c config/ci_test_host_49r1.yml
+    python3 ci-oifs-host.py --cycle 49r1
+    python3 ci-oifs-host.py --cycle 49r1 -c local_override.yml
+    python3 ci-oifs-host.py -c standalone_config.yml
+    python3 ci-oifs-host.py --cycle 49r1 --print-config
 """
 
 import argparse
@@ -57,7 +60,6 @@ if _SHARED_DIR not in sys.path:
 
 import ci_lib
 import find_py_packages
-import read_yml_config
 import setup_logging
 import shared_helpers
 
@@ -107,9 +109,32 @@ def parse_arguments():
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--config", "-c", type=str, required=True,
-                        help="YAML configuration file (see config/ci_test_host_49r1.yml)")
-    return parser.parse_args()
+    parser.add_argument(
+        "--cycle", type=str, default=None,
+        help="OpenIFS cycle preset (e.g. 49r1, 48r1) layered over shared and host defaults",
+    )
+    parser.add_argument(
+        "--config", "-c", type=str, default=None,
+        help=(
+            "YAML configuration file: local override when combined with --cycle, "
+            "or standalone config when used without --cycle (e.g. --cycle 49r1)"
+        ),
+    )
+    parser.add_argument(
+        "--print-config", action="store_true",
+        help=(
+            "Print merged config sources, resolved YAML, and openifs-test.sh "
+            "commands, then exit 0 without running git or creating directories"
+        ),
+    )
+    args = parser.parse_args()
+    if args.cycle is not None and not args.cycle.strip():
+        parser.error("--cycle must be a non-empty string")
+    if args.config is not None and not args.config.strip():
+        parser.error("-c/--config must be a non-empty string")
+    if not args.cycle and not args.config:
+        parser.error("at least one of --cycle or -c/--config is required")
+    return args
 
 
 def _export_lasttest_log(staged_src, ci_reports, label):
@@ -130,6 +155,16 @@ def _export_lasttest_log(staged_src, ci_reports, label):
         logger.warning(f"No LastTest.log captured for {label} (file missing)")
 
 
+def _build_stage_commands(staged_src, config, ci_reports, label):
+    """Build the ``(cb_cmd, t_cmd)`` pair for ``label`` on the host."""
+    build_output = os.path.join(ci_reports, f"openifs_build_output_{label}.txt")
+    test_output  = os.path.join(ci_reports, f"openifs_test_output_{label}.txt")
+    source_cmd = f"source {staged_src}/oifs-config.edit_me.sh"
+    return ci_lib.build_test_commands(
+        config, source_cmd, build_output, test_output, label=label,
+    )
+
+
 def run_openifs_tests(staged_src, config, ci_reports, label):
     """Configure + build with ``openifs-test.sh -cb``, then ctest with ``-t``.
 
@@ -144,14 +179,9 @@ def run_openifs_tests(staged_src, config, ci_reports, label):
     shared_helpers.patch_oifs_home(staged_src)
 
     os.makedirs(ci_reports, exist_ok=True)
-    build_output = os.path.join(ci_reports, f"openifs_build_output_{label}.txt")
-    test_output  = os.path.join(ci_reports, f"openifs_test_output_{label}.txt")
 
-    source_cmd = f"source {staged_src}/oifs-config.edit_me.sh"
     try:
-        cb_cmd, t_cmd = ci_lib.build_test_commands(
-            config, source_cmd, build_output, test_output, label=label,
-        )
+        cb_cmd, t_cmd = _build_stage_commands(staged_src, config, ci_reports, label)
     except ValueError as e:
         logger.error(f"Cannot build openifs-test command for {label}: {e}")
         stage_statuses["build"] = STATUS_BUILD_FAILED
@@ -329,11 +359,48 @@ def main():
 
     cli_args = parse_arguments()
 
-    find_py_packages.main(["yaml"])
+    if not cli_args.print_config:
+        find_py_packages.main(["yaml"])
 
-    config = read_yml_config.main(cli_args.config)
+    try:
+        config, sources = ci_lib.load_ci_config_with_sources(
+            "host",
+            cycle=cli_args.cycle,
+            config_path=cli_args.config,
+        )
+    except (FileNotFoundError, ValueError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
 
     build_dir = config['openifs_build_host_dir']
+    ci_reports = config['ci_reports']
+    control_dir = config['control_saved_norms_dir']
+    control_tarball = os.path.join(
+        control_dir,
+        ci_lib.control_tarball_name(config, _control_cache_key(config)),
+    )
+
+    if cli_args.print_config:
+        control_src = os.path.join(
+            build_dir, "build_dir_control", str(config['openifs_version'])
+        )
+        test_src = os.path.join(
+            build_dir, "build_dir_test", str(config['openifs_version'])
+        )
+        try:
+            control_cmds = _build_stage_commands(control_src, config, ci_reports, "control")
+            test_cmds = _build_stage_commands(test_src, config, ci_reports, "test")
+        except ValueError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            sys.exit(1)
+        print(
+            ci_lib.format_print_config(
+                "host", config, sources, control_cmds, test_cmds,
+                control_tarball=control_tarball,
+            )
+        )
+        sys.exit(0)
+
     os.makedirs(build_dir, exist_ok=True)
 
     log_dir = os.path.join(build_dir, "host_ci_logfiles")
@@ -345,12 +412,6 @@ def main():
     setup_logging.main(log_path)
     logger = logging.getLogger(__name__)
 
-    ci_reports = config['ci_reports']
-    control_dir = config['control_saved_norms_dir']
-    control_tarball = os.path.join(
-        control_dir,
-        ci_lib.control_tarball_name(config, _control_cache_key(config)),
-    )
     report_path = os.path.join(ci_reports, ci_lib.report_filename(config, __file__))
 
     # --- Control phase (skipped if tarball exists and reuse=True) ----------
