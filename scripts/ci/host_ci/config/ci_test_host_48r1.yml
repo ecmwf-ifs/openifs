@@ -74,3 +74,7 @@ cleanup_control_build : False
 
 # Extra flags forwarded to openifs-test.sh -cbt.
 openifs_test_extra_flags : "-j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
+
+# Optional override for the control branch only. Leave empty ("") to inherit
+# openifs_test_extra_flags unchanged.
+control_openifs_test_extra_flags : ""

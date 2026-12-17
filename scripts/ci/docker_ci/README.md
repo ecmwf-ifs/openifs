@@ -29,13 +29,13 @@ python3 -m pip install gitpython pyyaml
 
 ## Quick start
 
-1. Edit `config/ci_test_docker.yml` — set `control_branch` and
+1. Edit the cycle config (e.g. `config/ci_test_docker_49r1.yml`) — set `control_branch` and
    `test_branch` (and `openifs_repo_url` if not the default).
 
 2. Run:
 
    ```bash
-   python3 ci-oifs-docker.py -c config/ci_test_docker.yml
+   python3 ci-oifs-docker.py -c config/ci_test_docker_49r1.yml
    ```
 
 3. Read the report at `<ci_reports>/<control>-<sha7>__<test|dir>.txt` (the filename encodes the control branch + its 7-char commit SHA, and either the test branch or the basename of the local source dir when `test_branch` is empty or a path). The script
@@ -111,10 +111,13 @@ the container with `docker exec -it oifs-ci-test /bin/bash`.
 | `test_branch`                             | Accepts: empty (auto-resolves to `<ci-oifs-docker.py>/../..`), a directory path (used as a local source — `~` is expanded), or a remote branch name (cloned from `openifs_repo_url`). Detected automatically. Local sources are copied into the build dir, skipping `.git`, `build/`, `.cache`, `.bootstrap`, `__pycache__`, `openifs-env` |
 | `openifs_repo_url`                        | Source repo (SSH) |
 | `base_docker_image`                       | GCC tag from docker.io/library/gcc |
-| `openifs_test_extra_flags`                | Extra configure-time args forwarded to `openifs-test.sh -cb` (e.g. `--without-double-precision --cmake=BUILD_ifsbench=OFF --clean`). Not passed to the `-t` ctest call |
+| `openifs_test_extra_flags`                | Extra configure-time args forwarded to `openifs-test.sh -cb` (e.g. `-j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean`). Not passed to the `-t` ctest call |
+| `control_openifs_test_extra_flags` / `test_openifs_test_extra_flags` | Optional per-branch overrides for `openifs_test_extra_flags` (useful for cross-cycle comparisons). Leave empty (`""`) or omit to inherit `openifs_test_extra_flags` unchanged |
 | `clone_openifs_control`                   | When False, do not clone the control branch — expect the source pre-populated at `<openifs_build_docker_dir>/build_dir_control/<openifs_version>/`. Test has no equivalent flag (auto-detected from `test_branch`) |
 | `reuse_control_if_present`                | Skip the entire control phase if the image-keyed control NORMS tarball (`control_saved_norms_<version>_gcc<image>.tgz`) already exists |
 | `remove_test_container`                   | Whether to `docker rm -f` containers on success |
+| `cleanup_control_build`                   | When True, remove the control container, control Docker image, and `build_dir_control` after exporting `SAVED_NORMS` and logs (default False locally; GitHub Actions overrides to True) |
+| `prune_docker_build_cache`                | When True (with `cleanup_control_build: True`), also run `docker builder prune -f` after the control phase (default False locally so unrelated Docker build caches are preserved; GitHub Actions overrides to True) |
 | `force_rebuild`, `force_reclone`          | Same semantics as `../docker/config/create_openifs_docker.yml`. Recommend `force_rebuild: False` for fast iteration: control and test images share their first ~80% of layers (apt install, OpenMPI build, user setup), so the second sequential build reuses the first's cache and only re-runs from `COPY ${OPENIFS_DIR}` onward. Flip to `True` only if you suspect cache corruption |
 
 ## Files
@@ -124,7 +127,7 @@ the container with `docker exec -it oifs-ci-test /bin/bash`.
 | `ci-oifs-docker.py`               | Driver — orchestrates both branches and the in-container comparison |
 | `Dockerfile.ci`                   | Minimal image — only the toolchain (apt + OpenMPI build) and the OpenIFS source. No SCM data, no experiment data, no ifsdata/rtables/climate (ctest fetches its own inputs from ECPDS via `ifs-test/bin/storage.py`) |
 | `openifs_branch_bitcompare.py`    | SAVED_NORMS comparator (per-test `filecmp`-based, with `--report`) |
-| `config/ci_test_docker.yml`       | Configuration |
+| `config/ci_test_docker_<cycle>.yml` | Per-cycle configuration (e.g. `ci_test_docker_48r1.yml`, `ci_test_docker_49r1.yml`). GitHub Actions automatically loads the file matching the cycle derived from `bundle.yml` (falling back to the latest cycle config with a warning) |
 
 Shared helpers (`shared_helpers.py`, `docker_lib.py`, `ci_lib.py`,
 `read_yml_config.py`, `setup_logging.py`, `find_py_packages.py`) all live

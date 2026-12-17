@@ -103,10 +103,19 @@ remove_test_container : False
 # force a fresh control run.
 reuse_control_if_present : True
 
-# Remove control container, image, build_dir_control, and Docker build cache
-# after exporting SAVED_NORMS (default False locally; GitHub CI overrides to True).
+# Remove control container, image, and build_dir_control after exporting
+# SAVED_NORMS (default False locally; GitHub CI overrides to True).
 cleanup_control_build : False
+
+# Also run `docker builder prune -f` during control cleanup (default False
+# locally so unrelated Docker build caches are preserved; GitHub CI overrides
+# to True).
+prune_docker_build_cache : False
 
 # Extra flags forwarded to openifs-test.sh -cbt inside the container.
 ## gcc 14, single precision fails for a strange problem in susrtab.F90
 openifs_test_extra_flags : "-j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
+
+# Optional override for the control branch only. Leave empty ("") to inherit
+# openifs_test_extra_flags unchanged.
+control_openifs_test_extra_flags : ""

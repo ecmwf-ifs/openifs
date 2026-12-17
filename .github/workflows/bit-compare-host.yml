@@ -133,7 +133,7 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NORMS_DIR }}
-        key: control-norms-host-gcc${{ matrix.gcc }}-${{ env.OIFS_VERSION }}-${{ env.CPU_KEY }}-${{ github.event.pull_request.base.sha || github.sha }}-${{ env.CACHE_SUFFIX }}
+        key: control-norms-host-gcc${{ matrix.gcc }}-${{ env.OIFS_VERSION }}-${{ env.CPU_KEY }}-${{ hashFiles('scripts/ci/host_ci/config/*.yml') }}-${{ github.event.pull_request.base.sha || github.sha }}-${{ env.CACHE_SUFFIX }}
 
     - name: Set up Python venv
       run: |
@@ -153,13 +153,26 @@ jobs:
         mkdir -p "${WORK_DIR}"
         source "${WORK_DIR}/venv/bin/activate"
         python3 - <<'PY'
-        import os, yaml
+        import glob, os, re, sys, yaml
 
         ci_dir = os.environ["CI_DIR"]
         oifs_version = os.environ["OIFS_VERSION"]
-        cycle_cfg = os.path.join(ci_dir, "config", f"ci_test_host_{oifs_version}.yml")
-        fallback_cfg = os.path.join(ci_dir, "config", "ci_test_host.yml")
-        base_cfg = cycle_cfg if os.path.exists(cycle_cfg) else fallback_cfg
+        cfg_dir = os.path.join(ci_dir, "config")
+        cycle_cfg = os.path.join(cfg_dir, f"ci_test_host_{oifs_version}.yml")
+        if os.path.exists(cycle_cfg):
+            base_cfg = cycle_cfg
+        else:
+            cycle_re = re.compile(r"^ci_test_host_(\d+)r(\d+)\.yml$")
+            candidates = sorted(
+                (p for p in glob.glob(os.path.join(cfg_dir, "ci_test_host_*.yml"))
+                 if cycle_re.match(os.path.basename(p))),
+                key=lambda p: tuple(int(n) for n in cycle_re.match(os.path.basename(p)).groups()),
+            )
+            if not candidates:
+                print(f"::error::No host CI config found under {cfg_dir}", file=sys.stderr)
+                sys.exit(1)
+            base_cfg = candidates[-1]
+            print(f"::warning::Cycle config {cycle_cfg} not found — falling back to {base_cfg}")
         print(f"Using base host CI config: {base_cfg}")
 
         with open(base_cfg, encoding="utf-8") as f:

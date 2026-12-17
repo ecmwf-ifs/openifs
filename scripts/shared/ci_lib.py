@@ -19,6 +19,7 @@ reused if a host-based CI driver is added later.
 """
 
 import os
+import shlex
 import subprocess
 
 from shared_helpers import format_duration, resolve_openifs_source, slug
@@ -121,6 +122,18 @@ def control_tarball_name(config, cache_key):
     return f"control_saved_norms_{config['openifs_version']}_{cache_key}.tgz"
 
 
+def path_within_dir(path, parent_dir):
+    """Return True if ``path`` resolves to ``parent_dir`` or a descendant of it."""
+    if not path or not parent_dir:
+        return False
+    abs_path = os.path.realpath(os.path.abspath(path))
+    abs_parent = os.path.realpath(os.path.abspath(parent_dir))
+    try:
+        return os.path.commonpath([abs_path, abs_parent]) == abs_parent
+    except ValueError:
+        return False
+
+
 def build_test_commands(config, source_cmd, build_output_path, test_output_path, label=None):
     """Build the two openifs-test.sh command strings (configure+build, then ctest).
 
@@ -131,17 +144,28 @@ def build_test_commands(config, source_cmd, build_output_path, test_output_path,
     status (0) and silently mask build/test failures.
 
     When ``label`` (``"control"`` or ``"test"``) is given and
-    ``<label>_openifs_test_extra_flags`` is set in ``config``, it takes
-    precedence over ``openifs_test_extra_flags``.
+    ``<label>_openifs_test_extra_flags`` is non-empty in ``config``, it takes
+    precedence over ``openifs_test_extra_flags``; an empty or omitted value
+    inherits ``openifs_test_extra_flags`` unchanged.
+
+    Raises ``ValueError`` if the selected flags have unbalanced quotes.
     """
     label_key = f"{label}_openifs_test_extra_flags" if label else None
-    if label_key and config.get(label_key) is not None:
-        extra_flags = str(config.get(label_key) or '').strip()
+    label_flags = str(config.get(label_key) or '').strip() if label_key else ''
+    if label_flags:
+        flags_key, extra_flags = label_key, label_flags
     else:
-        extra_flags = str(config.get('openifs_test_extra_flags', '') or '').strip()
+        flags_key = 'openifs_test_extra_flags'
+        extra_flags = str(config.get(flags_key, '') or '').strip()
+    try:
+        tokens = shlex.split(extra_flags)
+    except ValueError as e:
+        raise ValueError(f"Invalid quoting in {flags_key} ({extra_flags!r}): {e}") from e
+    quoted_flags = shlex.join(tokens)
+    flags_part = f" {quoted_flags}" if quoted_flags else ""
     cb_cmd = (
         f"set -o pipefail; {source_cmd} && {TEST_ENV_PREFIX} "
-        f"$OIFS_TEST/openifs-test.sh -cb {extra_flags} 2>&1 | tee {build_output_path}"
+        f"$OIFS_TEST/openifs-test.sh -cb{flags_part} 2>&1 | tee {build_output_path}"
     )
     t_cmd = (
         f"set -o pipefail; {source_cmd} && {TEST_ENV_PREFIX} "

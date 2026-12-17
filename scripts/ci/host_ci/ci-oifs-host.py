@@ -38,7 +38,7 @@ and ``openifs_branch_bitcompare.py`` is invoked directly on the host
 with the two SAVED_NORMS trees.
 
 Usage:
-    python3 ci-oifs-host.py -c config/ci_test_host.yml
+    python3 ci-oifs-host.py -c config/ci_test_host_49r1.yml
 """
 
 import argparse
@@ -108,7 +108,7 @@ def parse_arguments():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--config", "-c", type=str, required=True,
-                        help="YAML configuration file (see config/ci_test_host.yml)")
+                        help="YAML configuration file (see config/ci_test_host_49r1.yml)")
     return parser.parse_args()
 
 
@@ -148,9 +148,15 @@ def run_openifs_tests(staged_src, config, ci_reports, label):
     test_output  = os.path.join(ci_reports, f"openifs_test_output_{label}.txt")
 
     source_cmd = f"source {staged_src}/oifs-config.edit_me.sh"
-    cb_cmd, t_cmd = ci_lib.build_test_commands(
-        config, source_cmd, build_output, test_output, label=label,
-    )
+    try:
+        cb_cmd, t_cmd = ci_lib.build_test_commands(
+            config, source_cmd, build_output, test_output, label=label,
+        )
+    except ValueError as e:
+        logger.error(f"Cannot build openifs-test command for {label}: {e}")
+        stage_statuses["build"] = STATUS_BUILD_FAILED
+        stage_statuses["test"] = "SKIPPED - Build failed"
+        return stage_statuses
 
     try:
         logger.info(f"Configure + build for {label} in {staged_src}")
@@ -207,18 +213,27 @@ def export_control_norms(test_root, control_tarball):
             tar.add(os.path.join(test_root, name), arcname=name)
 
 
-def cleanup_control_build_dir(build_dir):
+def cleanup_control_build_dir(build_dir, protected_paths=()):
     """Remove ``<build_dir>/build_dir_control`` to reclaim disk space before the test build.
 
     Safe to run once ``export_control_norms`` and log capture have finished:
     ``compare_norms`` reads only ``control_tarball`` (stored outside
-    ``build_dir_control``) and the test build's ``test_root``.
+    ``build_dir_control``) and the test build's ``test_root``. Skips deletion
+    if any path in ``protected_paths`` resolves inside ``build_dir_control``.
     """
     logger = logging.getLogger(__name__)
     control_build_dir = os.path.join(build_dir, "build_dir_control")
-    if os.path.exists(control_build_dir):
-        logger.info(f"Cleaning up control build directory: {control_build_dir}")
-        shutil.rmtree(control_build_dir, ignore_errors=True)
+    if not os.path.exists(control_build_dir):
+        return
+    for protected in protected_paths:
+        if ci_lib.path_within_dir(protected, control_build_dir):
+            logger.warning(
+                f"Skipping cleanup of {control_build_dir}: protected output "
+                f"path {protected} lies inside it"
+            )
+            return
+    logger.info(f"Cleaning up control build directory: {control_build_dir}")
+    shutil.rmtree(control_build_dir, ignore_errors=True)
 
 
 def run_control_phase(config, build_dir, control_tarball, ci_reports):
@@ -258,7 +273,7 @@ def run_control_phase(config, build_dir, control_tarball, ci_reports):
         return 'failed', stage_statuses
     finally:
         if config.get('cleanup_control_build', False):
-            cleanup_control_build_dir(build_dir)
+            cleanup_control_build_dir(build_dir, protected_paths=(control_tarball, ci_reports))
 
 
 def run_test_phase(config, build_dir, ci_reports):

@@ -52,7 +52,7 @@ file. Captured build and ctest outputs remain separate files in the uploaded
 artifact. The script's exit code drives PASS / FAIL / INCONCLUSIVE.
 
 Usage:
-    python3 ci-oifs-docker.py -c config/ci_test_docker.yml
+    python3 ci-oifs-docker.py -c config/ci_test_docker_49r1.yml
 """
 
 import argparse
@@ -140,7 +140,7 @@ def parse_arguments():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--config", "-c", type=str, required=True,
-                        help="YAML configuration file (see config/ci_test_docker.yml)")
+                        help="YAML configuration file (see config/ci_test_docker_49r1.yml)")
     return parser.parse_args()
 
 
@@ -247,11 +247,8 @@ def _test_command_config(config, label):
     if label != "test" or not config.get("use_local_inidata_cache", False):
         return config
     runtime_config = dict(config)
-    flag_key = (
-        "test_openifs_test_extra_flags"
-        if runtime_config.get("test_openifs_test_extra_flags") is not None
-        else "openifs_test_extra_flags"
-    )
+    test_override = str(runtime_config.get("test_openifs_test_extra_flags") or "").strip()
+    flag_key = "test_openifs_test_extra_flags" if test_override else "openifs_test_extra_flags"
     extra_flags = str(runtime_config.get(flag_key, "") or "").strip()
     runtime_config[flag_key] = (
         f"{extra_flags} --test-data-path={INCONTAINER_INIDATA_CACHE}".strip()
@@ -349,10 +346,16 @@ def run_openifs_tests(container, config, ci_reports, label):
 
     runtime_config = _test_command_config(config, label)
     src = f"source ~/{config['openifs_version']}/oifs-config.edit_me.sh"
-    cb_cmd, t_cmd = ci_lib.build_test_commands(
-        runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
-        label=label,
-    )
+    try:
+        cb_cmd, t_cmd = ci_lib.build_test_commands(
+            runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
+            label=label,
+        )
+    except ValueError as e:
+        logger.error(f"Cannot build openifs-test command for {label}: {e}")
+        stage_statuses["build"] = STATUS_BUILD_FAILED
+        stage_statuses["test"] = "SKIPPED - Build failed"
+        return stage_statuses
 
     try:
         logger.info(f"Configure + build in '{container}'")
@@ -498,13 +501,16 @@ def remove_container_if_requested(container, config):
         logger.info(f"Container '{container}' left running for inspection")
 
 
-def cleanup_control_artifacts(build_dir, image_tag):
-    """Remove control build dir, Docker image, and build cache before the test build.
+def cleanup_control_artifacts(build_dir, image_tag, protected_paths=(), prune_build_cache=False):
+    """Remove control build dir and Docker image before the test build.
 
     Safe to run once ``export_control_norms`` and log exports have finished:
     ``compare_norms`` copies ``control_tarball`` (stored outside
     ``build_dir_control``) into ``oifs-ci-test`` and never reads the control
-    image or source tree again.
+    image or source tree again. Skips deleting ``build_dir_control`` if any
+    path in ``protected_paths`` resolves inside it. Runs
+    ``docker builder prune -f`` only when ``prune_build_cache`` is True so
+    local developer runs do not wipe unrelated Docker build caches.
     """
     logger = logging.getLogger(__name__)
     if image_tag is not None:
@@ -519,15 +525,26 @@ def cleanup_control_artifacts(build_dir, image_tag):
 
     control_build_dir = os.path.join(build_dir, "build_dir_control")
     if os.path.exists(control_build_dir):
-        logger.info(f"Cleaning up control build directory: {control_build_dir}")
-        shutil.rmtree(control_build_dir, ignore_errors=True)
+        overlap = next(
+            (p for p in protected_paths if ci_lib.path_within_dir(p, control_build_dir)),
+            None,
+        )
+        if overlap is not None:
+            logger.warning(
+                f"Skipping cleanup of {control_build_dir}: protected output "
+                f"path {overlap} lies inside it"
+            )
+        else:
+            logger.info(f"Cleaning up control build directory: {control_build_dir}")
+            shutil.rmtree(control_build_dir, ignore_errors=True)
 
-    prune = subprocess.run(
-        ["docker", "builder", "prune", "-f"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-    )
-    if prune.returncode != 0:
-        logger.warning(f"docker builder prune failed: {prune.stderr.strip()}")
+    if prune_build_cache:
+        prune = subprocess.run(
+            ["docker", "builder", "prune", "-f"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+        )
+        if prune.returncode != 0:
+            logger.warning(f"docker builder prune failed: {prune.stderr.strip()}")
 
 
 def run_control_phase(config, build_dir, control_tarball, ci_reports):
@@ -585,7 +602,12 @@ def run_control_phase(config, build_dir, control_tarball, ci_reports):
             else:
                 remove_container_if_requested(container, config)
         if cleanup_control:
-            cleanup_control_artifacts(build_dir, image_tag)
+            cleanup_control_artifacts(
+                build_dir,
+                image_tag,
+                protected_paths=(control_tarball, ci_reports),
+                prune_build_cache=bool(config.get('prune_docker_build_cache', False)),
+            )
 
 
 def run_test_phase(config, build_dir, ci_reports):
