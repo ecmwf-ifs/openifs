@@ -1,0 +1,34 @@
+Commits:
+  - e7aec5d8202634ffd964b20fccec3bf58bb6fd33 (e7aec5d)
+  - ab39ccd858f20766bcdeb683a58db19dcd6e36e6 (ab39ccd / upstream/main)
+  - 3fc19c7657bc48a79096d4dc78587063dfb2ae8f (3fc19c7 / upgrade-cycle/CY50R1)
+
+Fixed fake environment inputs used for all rendered snapshots:
+  GH_REPO=org/repo
+  CONTROL_BRANCH=pr-base
+  GH_WORKSPACE=/fake/workspace
+  REPORTS_DIR=/fake/work/ci_reports
+  NORMS_DIR=/fake/work/control_saved_norms
+  MATRIX_GCC=13
+  WORK_DIR=<temp dir>, normalized in openifs_build_{host,docker}_dir to /fake/work
+
+How each snapshot was generated:
+  1. e7aec5d_{host,docker}_{48r1,49r1,50r1_fallback}.yml:
+     Extracted the 'Render CI config' step from:
+       git show e7aec5d:.github/workflows/bit-compare-host.yml
+       git show e7aec5d:.github/workflows/bit-compare-docker.yml
+     and ran each bash script once with CI_DIR pointing at a tree populated from
+     scripts/ci/tests/fixtures/legacy_{host,docker}_{48r1,49r1}.yml for
+     OIFS_VERSION in {48r1, 49r1, 50r1}.
+  2. e7aec5d_docker_head_ab39ccd_49r1.yml and e7aec5d_docker_head_cy50r1_50r1.yml:
+     Ran the same e7aec5d Docker 'Render CI config' step with CI_DIR pointing at
+     scripts/ci/tests/fixtures/heads/ab39ccd/scripts/ci/docker_ci (OIFS_VERSION=49r1)
+     and scripts/ci/tests/fixtures/heads/cy50r1-3fc19c7/scripts/ci/docker_ci
+     (OIFS_VERSION=50r1).
+  3. ab39ccd_inline_{host,docker}_49r1.yml:
+     Extracted the 'Render CI config' step from:
+       git show ab39ccd:.github/workflows/bit-compare-host.yml
+       git show ab39ccd:.github/workflows/bit-compare-docker.yml
+     substituted the GitHub Actions expressions (${{ github.repository }},
+     ${{ github.workspace }}, ${{ matrix.gcc }}) with the fake inputs above,
+     and ran each bash script once with OIFS_VERSION=49r1.

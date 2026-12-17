@@ -1,0 +1,5 @@
+Commit: ab39ccd858f20766bcdeb683a58db19dcd6e36e6 (ab39ccd (upstream/main))
+Commands used to generate these snapshots:
+  git show ab39ccd:scripts/ci/host_ci/config/ci_test_host.yml > scripts/ci/tests/fixtures/heads/ab39ccd/scripts/ci/host_ci/config/ci_test_host.yml
+  git show ab39ccd:scripts/ci/docker_ci/config/ci_test_docker.yml > scripts/ci/tests/fixtures/heads/ab39ccd/scripts/ci/docker_ci/config/ci_test_docker.yml
+  git show ab39ccd:scripts/ci/docker_ci/config/ci_test_docker_49r1.yml > scripts/ci/tests/fixtures/heads/ab39ccd/scripts/ci/docker_ci/config/ci_test_docker_49r1.yml
