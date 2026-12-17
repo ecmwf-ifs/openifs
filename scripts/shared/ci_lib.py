@@ -121,7 +121,7 @@ def control_tarball_name(config, cache_key):
     return f"control_saved_norms_{config['openifs_version']}_{cache_key}.tgz"
 
 
-def build_test_commands(config, source_cmd, build_output_path, test_output_path):
+def build_test_commands(config, source_cmd, build_output_path, test_output_path, label=None):
     """Build the two openifs-test.sh command strings (configure+build, then ctest).
 
     Each stage is tee'd to its own file so the captured output survives in
@@ -129,8 +129,16 @@ def build_test_commands(config, source_cmd, build_output_path, test_output_path)
     enabled so a non-zero exit from openifs-test.sh propagates through
     ``tee`` — otherwise the shell pipeline would report ``tee``'s exit
     status (0) and silently mask build/test failures.
+
+    When ``label`` (``"control"`` or ``"test"``) is given and
+    ``<label>_openifs_test_extra_flags`` is set in ``config``, it takes
+    precedence over ``openifs_test_extra_flags``.
     """
-    extra_flags = config.get('openifs_test_extra_flags', '').strip()
+    label_key = f"{label}_openifs_test_extra_flags" if label else None
+    if label_key and config.get(label_key) is not None:
+        extra_flags = str(config.get(label_key) or '').strip()
+    else:
+        extra_flags = str(config.get('openifs_test_extra_flags', '') or '').strip()
     cb_cmd = (
         f"set -o pipefail; {source_cmd} && {TEST_ENV_PREFIX} "
         f"$OIFS_TEST/openifs-test.sh -cb {extra_flags} 2>&1 | tee {build_output_path}"

@@ -56,10 +56,14 @@ jobs:
     - name: Derive cycle from bundle.yml
       run: |
         set -eu
-        version=$(awk '/^name[[:space:]]*:[[:space:]]*ifs-bundle/{found=1} found && /^version[[:space:]]*:/{print $NF; exit}' bundle.yml)
-        IFS=. read -r MAJ MIN PAT <<< "$version"
+        version=$(awk '/^name[[:space:]]*:[[:space:]]*ifs-bundle/{found=1} found && /^version[[:space:]]*:/{sub(/#.*/, ""); sub(/^version[[:space:]]*:[[:space:]]*/, ""); gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, ""); print; exit}' bundle.yml)
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)*$ ]]; then
+          echo "ERROR: could not parse bundle version from bundle.yml (got: '${version}')" >&2
+          exit 1
+        fi
+        IFS=. read -r MAJ MIN PAT _ <<< "$version"
         OIFS_VERSION="${MAJ}r${MIN}"
-        CYCLE_BRANCH="openifs-lts/CY${MAJ}R${MIN}.${PAT}"
+        CYCLE_BRANCH="openifs-lts/CY${MAJ}R${MIN}${PAT:+.${PAT}}"
         # Fall back to main when the cycle LTS branch has not been cut yet
         # (e.g. a new cycle has landed on main but its openifs-lts/CY* branch
         # does not yet exist on the remote).
@@ -109,24 +113,49 @@ jobs:
         python3 -m pip install gitpython pyyaml
 
     - name: Render CI config
+      env:
+        GH_REPO: ${{ github.repository }}
+        GH_WORKSPACE: ${{ github.workspace }}
+        MATRIX_GCC: ${{ matrix.gcc }}
       run: |
         set -eu
         mkdir -p "${WORK_DIR}"
-        cat > "${WORK_DIR}/ci_test_docker.yml" <<EOF
-        openifs_version                : "${OIFS_VERSION}"
-        openifs_repo_url               : "https://github.com/${{ github.repository }}.git"
-        control_branch                 : "${CONTROL_BRANCH}"
-        test_branch                    : "${{ github.workspace }}"
-        base_docker_image              : "${{ matrix.gcc }}"
-        docker_template                : "./Dockerfile.ci"
-        include_openifs_data_downloads : False
-        openifs_build_docker_dir       : "${WORK_DIR}"
-        ci_reports                     : "${REPORTS_DIR}"
-        control_saved_norms_dir        : "${NORMS_DIR}"
-        force_reclone                  : True
-        reuse_control_if_present       : True
-        openifs_test_extra_flags       : "--without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
-        EOF
+        source "${WORK_DIR}/venv/bin/activate"
+        python3 - <<'PY'
+        import os, yaml
+
+        ci_dir = os.environ["CI_DIR"]
+        oifs_version = os.environ["OIFS_VERSION"]
+        cycle_cfg = os.path.join(ci_dir, "config", f"ci_test_docker_{oifs_version}.yml")
+        fallback_cfg = os.path.join(ci_dir, "config", "ci_test_docker.yml")
+        base_cfg = cycle_cfg if os.path.exists(cycle_cfg) else fallback_cfg
+        print(f"Using base Docker CI config: {base_cfg}")
+
+        with open(base_cfg, encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+
+        cfg.update({
+            "openifs_version": oifs_version,
+            "openifs_repo_url": f"https://github.com/{os.environ['GH_REPO']}.git",
+            "control_branch": os.environ["CONTROL_BRANCH"],
+            "test_branch": os.environ["GH_WORKSPACE"],
+            "base_docker_image": os.environ["MATRIX_GCC"],
+            "docker_template": "./Dockerfile.ci",
+            "include_openifs_data_downloads": False,
+            "openifs_build_docker_dir": os.environ["WORK_DIR"],
+            "ci_reports": os.environ["REPORTS_DIR"],
+            "control_saved_norms_dir": os.environ["NORMS_DIR"],
+            "force_reclone": True,
+            "reuse_control_if_present": True,
+            "remove_test_container": True,
+            "cleanup_control_build": True,
+        })
+
+        out_path = os.path.join(os.environ["WORK_DIR"], "ci_test_docker.yml")
+        with open(out_path, "w", encoding="utf-8") as f:
+            yaml.safe_dump(cfg, f, sort_keys=False)
+        print(yaml.safe_dump(cfg, sort_keys=False))
+        PY
 
     - name: Build & Test
       id: build-test

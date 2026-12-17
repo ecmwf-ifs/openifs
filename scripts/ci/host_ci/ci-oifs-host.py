@@ -148,7 +148,9 @@ def run_openifs_tests(staged_src, config, ci_reports, label):
     test_output  = os.path.join(ci_reports, f"openifs_test_output_{label}.txt")
 
     source_cmd = f"source {staged_src}/oifs-config.edit_me.sh"
-    cb_cmd, t_cmd = ci_lib.build_test_commands(config, source_cmd, build_output, test_output)
+    cb_cmd, t_cmd = ci_lib.build_test_commands(
+        config, source_cmd, build_output, test_output, label=label,
+    )
 
     try:
         logger.info(f"Configure + build for {label} in {staged_src}")
@@ -205,6 +207,20 @@ def export_control_norms(test_root, control_tarball):
             tar.add(os.path.join(test_root, name), arcname=name)
 
 
+def cleanup_control_build_dir(build_dir):
+    """Remove ``<build_dir>/build_dir_control`` to reclaim disk space before the test build.
+
+    Safe to run once ``export_control_norms`` and log capture have finished:
+    ``compare_norms`` reads only ``control_tarball`` (stored outside
+    ``build_dir_control``) and the test build's ``test_root``.
+    """
+    logger = logging.getLogger(__name__)
+    control_build_dir = os.path.join(build_dir, "build_dir_control")
+    if os.path.exists(control_build_dir):
+        logger.info(f"Cleaning up control build directory: {control_build_dir}")
+        shutil.rmtree(control_build_dir, ignore_errors=True)
+
+
 def run_control_phase(config, build_dir, control_tarball, ci_reports):
     """Stage the control branch, build, run tests, export SAVED_NORMS tarball.
 
@@ -240,6 +256,9 @@ def run_control_phase(config, build_dir, control_tarball, ci_reports):
         if _stages_passed(stage_statuses):
             stage_statuses["test"] = STATUS_NO_NORMS
         return 'failed', stage_statuses
+    finally:
+        if config.get('cleanup_control_build', False):
+            cleanup_control_build_dir(build_dir)
 
 
 def run_test_phase(config, build_dir, ci_reports):

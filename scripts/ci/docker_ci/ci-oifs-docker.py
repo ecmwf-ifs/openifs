@@ -247,8 +247,13 @@ def _test_command_config(config, label):
     if label != "test" or not config.get("use_local_inidata_cache", False):
         return config
     runtime_config = dict(config)
-    extra_flags = str(runtime_config.get("openifs_test_extra_flags", "") or "").strip()
-    runtime_config["openifs_test_extra_flags"] = (
+    flag_key = (
+        "test_openifs_test_extra_flags"
+        if runtime_config.get("test_openifs_test_extra_flags") is not None
+        else "openifs_test_extra_flags"
+    )
+    extra_flags = str(runtime_config.get(flag_key, "") or "").strip()
+    runtime_config[flag_key] = (
         f"{extra_flags} --test-data-path={INCONTAINER_INIDATA_CACHE}".strip()
     )
     return runtime_config
@@ -346,6 +351,7 @@ def run_openifs_tests(container, config, ci_reports, label):
     src = f"source ~/{config['openifs_version']}/oifs-config.edit_me.sh"
     cb_cmd, t_cmd = ci_lib.build_test_commands(
         runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
+        label=label,
     )
 
     try:
@@ -492,6 +498,38 @@ def remove_container_if_requested(container, config):
         logger.info(f"Container '{container}' left running for inspection")
 
 
+def cleanup_control_artifacts(build_dir, image_tag):
+    """Remove control build dir, Docker image, and build cache before the test build.
+
+    Safe to run once ``export_control_norms`` and log exports have finished:
+    ``compare_norms`` copies ``control_tarball`` (stored outside
+    ``build_dir_control``) into ``oifs-ci-test`` and never reads the control
+    image or source tree again.
+    """
+    logger = logging.getLogger(__name__)
+    if image_tag is not None:
+        res = subprocess.run(
+            ["docker", "rmi", "-f", image_tag],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+        )
+        if res.returncode == 0:
+            logger.info(f"Removed control Docker image '{image_tag}'")
+        else:
+            logger.warning(f"Could not remove control image '{image_tag}': {res.stderr.strip()}")
+
+    control_build_dir = os.path.join(build_dir, "build_dir_control")
+    if os.path.exists(control_build_dir):
+        logger.info(f"Cleaning up control build directory: {control_build_dir}")
+        shutil.rmtree(control_build_dir, ignore_errors=True)
+
+    prune = subprocess.run(
+        ["docker", "builder", "prune", "-f"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+    )
+    if prune.returncode != 0:
+        logger.warning(f"docker builder prune failed: {prune.stderr.strip()}")
+
+
 def run_control_phase(config, build_dir, control_tarball, ci_reports):
     """Build the control branch, run tests, export SAVED_NORMS tarball.
 
@@ -516,6 +554,7 @@ def run_control_phase(config, build_dir, control_tarball, ci_reports):
         return 'reused', {"build": STATUS_REUSED_NORMS, "test": STATUS_REUSED_NORMS}
 
     branch = config['control_branch']
+    image_tag = None
     container = None
     stage_statuses = _fresh_stage_statuses()
     try:
@@ -537,8 +576,16 @@ def run_control_phase(config, build_dir, control_tarball, ci_reports):
             stage_statuses["test"] = STATUS_NO_NORMS
         return 'failed', stage_statuses
     finally:
+        cleanup_control = config.get('cleanup_control_build', False)
         if container is not None:
-            remove_container_if_requested(container, config)
+            if cleanup_control:
+                subprocess.run(["docker", "rm", "-f", container], check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                logger.info(f"Removed container '{container}'")
+            else:
+                remove_container_if_requested(container, config)
+        if cleanup_control:
+            cleanup_control_artifacts(build_dir, image_tag)
 
 
 def run_test_phase(config, build_dir, ci_reports):

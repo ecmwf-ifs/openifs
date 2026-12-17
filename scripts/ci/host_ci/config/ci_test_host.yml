@@ -68,5 +68,9 @@ force_reclone : True
 # force a fresh control run.
 reuse_control_if_present : True
 
+# Remove build_dir_control after exporting SAVED_NORMS to reclaim disk space
+# before the test build (default False locally; GitHub CI overrides to True).
+cleanup_control_build : False
+
 # Extra flags forwarded to openifs-test.sh -cbt.
-openifs_test_extra_flags : "--without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
+openifs_test_extra_flags : "-j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
