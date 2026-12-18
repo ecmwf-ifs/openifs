@@ -17,9 +17,12 @@ openifs_version: "50r1"
 # Reference branch to clone for the control run.
 control_branch: "main"
 
+# Control is still 49r1 on main: build it with the 49r1 flags.
+control_openifs_test_extra_flags: "-j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
+
 # Extra flags forwarded to openifs-test.sh -cbt.
 # On GCC 14, single precision fails due to an issue in susrtab.F90.
-openifs_test_extra_flags: "-j 4 --ninja --without-double-precision --cmake=BUILD_ifsbench=OFF"
+openifs_test_extra_flags: "-j 4 --ninja --without-double-precision --cmake=BUILD_ifsbench=OFF --clean"
 
 docker:
   # Soft stack limit (KiB) for CTest and its child processes.
