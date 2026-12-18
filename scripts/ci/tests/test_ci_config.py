@@ -456,7 +456,26 @@ class TestLegacyParity(unittest.TestCase):
         self.assertNotIn("host", docker_expanded)
         self.assertNotIn("docker", docker_expanded)
 
+        # Deliberate differences from the CY50R1 Docker preset:
+        # - 50r1 builds with --clean, like 48r1 and 49r1.
+        # - While main is still 49r1, the control is built with the 49r1 flags.
+        deliberate_changes = {
+            "openifs_test_extra_flags": (
+                "-j 4 --ninja --without-double-precision "
+                "--cmake=BUILD_ifsbench=OFF --clean"
+            ),
+            "control_openifs_test_extra_flags": (
+                "-j 4 --without-single-precision "
+                "--cmake=BUILD_ifsbench=OFF --clean"
+            ),
+        }
+        for key, value in deliberate_changes.items():
+            self.assertEqual(docker_raw[key], value, f"Deliberate key {key!r}")
+            self.assertEqual(docker_expanded[key], value, f"Deliberate key {key!r}")
+
         for key, exp_val in expected_expanded.items():
+            if key in deliberate_changes:
+                continue
             self.assertIn(key, docker_expanded, f"Missing key {key!r}")
             self.assertEqual(docker_expanded[key], exp_val, f"Key {key!r}")
             self.assertIs(
@@ -467,7 +486,7 @@ class TestLegacyParity(unittest.TestCase):
             self.assertEqual(docker_raw[key], expected_raw[key], f"Raw key {key!r}")
 
         # Keys absent from the CY50R1 preset must equal the Docker driver code defaults.
-        for key in set(docker_expanded) - set(expected_expanded):
+        for key in set(docker_expanded) - set(expected_expanded) - set(deliberate_changes):
             self.assertIn(
                 key,
                 DRIVER_CODE_DEFAULTS["docker"],
@@ -490,10 +509,8 @@ class TestLegacyParity(unittest.TestCase):
         self.assertNotIn("docker", host_50r1)
         self.assertEqual(host_50r1["openifs_version"], "50r1")
         self.assertEqual(host_50r1["control_branch"], "main")
-        self.assertEqual(
-            host_50r1["openifs_test_extra_flags"],
-            docker_raw["openifs_test_extra_flags"],
-        )
+        for key in deliberate_changes:
+            self.assertEqual(host_50r1[key], docker_raw[key], f"Host key {key!r}")
         self.assertNotIn("test_stack_kib", host_50r1)
 
     def test_docker_50r1_test_stack_kib_wraps_test_command_only(self):
