@@ -1,0 +1,13 @@
+openifs_version: 49r1
+openifs_repo_url: https://github.com/org/repo.git
+control_branch: pr-base
+test_branch: /fake/workspace
+base_docker_image: '13'
+docker_template: ./Dockerfile.ci
+include_openifs_data_downloads: false
+openifs_build_docker_dir: /fake/work
+ci_reports: /fake/work/ci_reports
+control_saved_norms_dir: /fake/work/control_saved_norms
+force_reclone: true
+reuse_control_if_present: true
+openifs_test_extra_flags: --without-single-precision --cmake=BUILD_ifsbench=OFF --clean

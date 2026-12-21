@@ -102,7 +102,33 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NORMS_DIR }}
-        key: control-norms-gcc${{ matrix.gcc }}-${{ env.OIFS_VERSION }}-${{ env.CPU_KEY }}-${{ github.event.pull_request.base.sha || github.sha }}-${{ env.CACHE_SUFFIX }}
+        key: control-norms-gcc${{ matrix.gcc }}-${{ env.OIFS_VERSION }}-${{ env.CPU_KEY }}-${{ hashFiles('scripts/ci/config/**/*.yml', 'scripts/ci/docker_ci/config/*.yml') }}-${{ github.event.pull_request.base.sha || github.sha }}-${{ env.CACHE_SUFFIX }}
+
+    - name: Detect CI config layout
+      run: |
+        set -eu
+        if [ -f "${GITHUB_WORKSPACE}/scripts/ci/config/defaults.yml" ]; then
+          layout="layered"
+        else
+          layout="pre-preset"
+          cfg_dir="${GITHUB_WORKSPACE}/scripts/ci/docker_ci/config"
+          re='^ci_test_docker_[0-9]+r[0-9]+\.yml$'
+          if [ -d "$cfg_dir" ]; then
+            for f in "$cfg_dir"/ci_test_docker_*.yml; do
+              [ -f "$f" ] || continue
+              base=$(basename "$f")
+              if [[ "$base" =~ $re ]]; then
+                layout="preset"
+                break
+              fi
+            done
+          fi
+        fi
+        echo "CI_CONFIG_LAYOUT=${layout}" >> "$GITHUB_ENV"
+        echo "Detected CI config layout: ${layout}"
+        if [ "$layout" != "layered" ]; then
+          echo "::notice::this PR predates layered CI configs; merge main to get the config checks"
+        fi
 
     - name: Set up Python venv
       run: |
@@ -112,25 +138,122 @@ jobs:
         python3 -m pip install --upgrade pip
         python3 -m pip install gitpython pyyaml
 
+    - name: Run CI config tests
+      if: env.CI_CONFIG_LAYOUT == 'layered'
+      run: |
+        set -eu
+        "${WORK_DIR}/venv/bin/python" -m unittest discover -s scripts/ci/tests -v
+
     - name: Render CI config
+      env:
+        GH_REPO: ${{ github.repository }}
+        GH_WORKSPACE: ${{ github.workspace }}
+        MATRIX_GCC: ${{ matrix.gcc }}
       run: |
         set -eu
         mkdir -p "${WORK_DIR}"
-        cat > "${WORK_DIR}/ci_test_docker.yml" <<EOF
-        openifs_version                : "${OIFS_VERSION}"
-        openifs_repo_url               : "https://github.com/${{ github.repository }}.git"
-        control_branch                 : "${CONTROL_BRANCH}"
-        test_branch                    : "${{ github.workspace }}"
-        base_docker_image              : "${{ matrix.gcc }}"
-        docker_template                : "./Dockerfile.ci"
-        include_openifs_data_downloads : False
-        openifs_build_docker_dir       : "${WORK_DIR}"
-        ci_reports                     : "${REPORTS_DIR}"
-        control_saved_norms_dir        : "${NORMS_DIR}"
-        force_reclone                  : True
-        reuse_control_if_present       : True
-        openifs_test_extra_flags       : "--without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
-        EOF
+        "${WORK_DIR}/venv/bin/python" - <<'PY'
+        import glob, logging, os, re, sys, yaml
+
+        oifs_version = os.environ["OIFS_VERSION"]
+        workspace = os.environ.get("GITHUB_WORKSPACE") or os.environ["GH_WORKSPACE"]
+        layout = os.environ.get("CI_CONFIG_LAYOUT", "").strip()
+        if not layout:
+            if os.path.isfile(os.path.join(workspace, "scripts", "ci", "config", "defaults.yml")):
+                layout = "layered"
+            else:
+                preset_dir = os.path.join(workspace, "scripts", "ci", "docker_ci", "config")
+                preset_re = re.compile(r"^ci_test_docker_(\d+)r(\d+)\.yml$")
+                has_preset = any(
+                    os.path.isfile(p) and preset_re.match(os.path.basename(p))
+                    for p in glob.glob(os.path.join(preset_dir, "ci_test_docker_*.yml"))
+                )
+                layout = "preset" if has_preset else "pre-preset"
+            if layout != "layered":
+                print("::notice::this PR predates layered CI configs; merge main to get the config checks")
+
+        overrides = {
+            "openifs_version": oifs_version,
+            "openifs_repo_url": f"https://github.com/{os.environ['GH_REPO']}.git",
+            "control_branch": os.environ["CONTROL_BRANCH"],
+            "test_branch": os.environ["GH_WORKSPACE"],
+            "base_docker_image": os.environ["MATRIX_GCC"],
+            "docker_template": "./Dockerfile.ci",
+            "include_openifs_data_downloads": False,
+            "openifs_build_docker_dir": os.environ["WORK_DIR"],
+            "ci_reports": os.environ["REPORTS_DIR"],
+            "control_saved_norms_dir": os.environ["NORMS_DIR"],
+            "clone_openifs_control": True,
+            "force_reclone": True,
+            "use_local_inidata_cache": False,
+            "reuse_control_if_present": True,
+            "remove_test_container": True,
+            "cleanup_control_build": True,
+            "prune_docker_build_cache": True,
+        }
+
+        if layout == "layered":
+            class _GHAHandler(logging.Handler):
+                def emit(self, record):
+                    msg = record.getMessage()
+                    if record.levelno >= logging.ERROR:
+                        print(f"::error::{msg}", file=sys.stderr)
+                    elif record.levelno >= logging.WARNING:
+                        print(f"::warning::{msg}")
+                    else:
+                        print(msg)
+
+            logging.basicConfig(level=logging.WARNING, handlers=[_GHAHandler()], force=True)
+            sys.path.insert(0, os.path.join(workspace, "scripts", "shared"))
+            import ci_lib
+
+            cfg = ci_lib.load_ci_config(
+                "docker",
+                cycle=oifs_version,
+                allow_cycle_fallback=True,
+                expand=False,
+                overrides=overrides,
+                ci_root=os.path.join(workspace, "scripts", "ci"),
+            )
+        elif layout == "preset":
+            ci_dir = os.environ["CI_DIR"]
+            cfg_dir = os.path.join(ci_dir, "config")
+            cycle_cfg = os.path.join(cfg_dir, f"ci_test_docker_{oifs_version}.yml")
+            if os.path.exists(cycle_cfg):
+                base_cfg = cycle_cfg
+            else:
+                cycle_re = re.compile(r"^ci_test_docker_(\d+)r(\d+)\.yml$")
+                candidates = sorted(
+                    (p for p in glob.glob(os.path.join(cfg_dir, "ci_test_docker_*.yml"))
+                     if cycle_re.match(os.path.basename(p))),
+                    key=lambda p: tuple(int(n) for n in cycle_re.match(os.path.basename(p)).groups()),
+                )
+                if not candidates:
+                    print(f"::error::No Docker CI config found under {cfg_dir}", file=sys.stderr)
+                    sys.exit(1)
+                base_cfg = candidates[-1]
+                print(f"::warning::Cycle config {cycle_cfg} not found — falling back to {base_cfg}")
+            print(f"Using base Docker CI config: {base_cfg}")
+
+            with open(base_cfg, encoding="utf-8") as f:
+                cfg = yaml.safe_load(f) or {}
+
+            cfg.update(overrides)
+        elif layout == "pre-preset":
+            cfg = dict(overrides)
+            cfg["openifs_test_extra_flags"] = (
+                "-j 4 --without-single-precision --cmake=BUILD_ifsbench=OFF --clean"
+            )
+            print("Using built-in minimal Docker CI config (pre-preset head)")
+        else:
+            print(f"::error::Unknown CI_CONFIG_LAYOUT: {layout!r}", file=sys.stderr)
+            sys.exit(1)
+
+        out_path = os.path.join(os.environ["WORK_DIR"], "ci_test_docker.yml")
+        with open(out_path, "w", encoding="utf-8") as f:
+            yaml.safe_dump(cfg, f, sort_keys=False)
+        print(yaml.safe_dump(cfg, sort_keys=False))
+        PY
 
     - name: Build & Test
       id: build-test
