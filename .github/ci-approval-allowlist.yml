@@ -1,0 +1,4 @@
+exempt:
+  - workflow: pr-check.yml
+    jobs: [check-pr]
+    reason: "Checks PR metadata using the trusted base SHA. Reassess if the job executes PR code."
