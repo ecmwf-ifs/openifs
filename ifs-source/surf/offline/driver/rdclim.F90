@@ -1,10 +1,15 @@
-! (C) Copyright 2000- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+SUBROUTINE RDCLIM(NCID)
+USE PARKIND1  ,ONLY : JPIM     ,JPRB,   JPRD
+USE YOMHOOK   ,ONLY : LHOOK    ,DR_HOOK, JPHOOK
+#ifdef DOC
 
 !**** *RDCLIM * - Reading netCDF file containing surface climate fields
 
@@ -68,70 +73,6 @@
 !
 !     ------------------------------------------------------------------
 
-SUBROUTINE RDCLIM(NCID)
-USE PARKIND1  ,ONLY : JPIM     ,JPRB,   JPRD
-USE YOMHOOK   ,ONLY : LHOOK    ,DR_HOOK, JPHOOK
-#ifdef DOC
-
-!**** *RDCLIM * - Reading netCDF file containing surface climate fields
-
-!     Purpose.
-!     --------
-!            initialization surface characteristics
-
-!**   Interface.
-!     ----------
-!        *CALL* *RDCLIM(NCID)
-
-!     Explicit arguments :
-!     --------------------
-!     NCID      INT     NetCDF file code
-
-
-!        Implicit arguments :
-!        --------------------
-
-
-!     Method.
-!     -------
-!       Opens a file called 'surfclim' to read relevant fields
-!       In the file, fields are assumed to be stored as 
-!           FIELD(LAT,LON)
-!       or
-!           FIELD(MONTH,LAT,LON)
-!       or
-!           FIELD(MONTH,VTYPE,LAT,LON) In this case, the climatology is given
-!           for each vegetation type (20) and bare soil.
-
-
-!     Externals.
-!     ----------
-!       NETCDF-utilities
-
-!     Reference.
-!     ----------
-
-!     Author.
-!     -------
-!        Bart vd Hurk, KNMI
-
-!     Modifications.
-!     --------------
-!        Original : 2000-07-07
-!     E. Dutra  07/14/2008  : Reading lake related fields (depth and cover) 
-!     E. Dutra  17/11/2009  : Reading LAI fields
-!     S. Boussetta/G.Balsamo May 2010 Add CTESSEL based on:  
-!	 Marita Voogt (KNMI) new tiling (13), vegetation types (7)
-!                            and climatology (dec 2004)
-!        Sebastien LAFONT (ECMWF) LAI,fract,Z0 are read for all the vegetation type
-!                                 Then the value are computed only 
-!                                 for the dominant low and dominant high 
-!      E. Dutra 07/2014 : netcdf4 
-!      R. Hogan 15/01/2019   6-component MODIS albedo
-!      A. Agusti-Panareda 17/06/2021: Add C3/C4 type of photosynthetic pathway
-!      
-!     ------------------------------------------------------------------
-
 #endif
 
 USE YOMGPD1S , ONLY : GPD &
@@ -140,19 +81,19 @@ USE YOMGPD1S , ONLY : GPD &
                      &,VFALUVI,VFALUVV,VFALUVG &
                      &,VFALNII,VFALNIV,VFALNIG &
                      &,VFCVL, VFCUR &
-                     &,VFCVH,VFTVL,VFTVH,VFSST,VFCI,VFSOTY &
-                     &,VFSDOR, VFCO2TYP&
+                     &,VFCVH,VFTVL,VFTVH,VFSST,VFCI,VFCIL,VFSOTY &
+                     &,VFSDOR, VFCO2TYP,VFISOP_EP &
                      &,VFLDEPTH,VFCLAKE, VFCLAKEF &
                      &,VFZO,VFHO,VFHO_INV,VFDO,VFOCDEPTH,VFADVT &
                      &,VFADVS, VFTRI0, VFTRI1, VFSWDK_SAVE &
-                     &,VFLAIL,VFLAIH,VFFWET,VFRSML,VFRSMH,VFR0VT&
-                     &,VFPGLOB
-USE YOMCC1S  , ONLY : GPCC,VCALB,VCLAIL,VCLAIH,VCFWET
+                     &,VFLAIL,VFBVOCLAIL,VFLAIH,VFBVOCLAIH,VFFWET,VFRSML,VFRSMH,VFR0VT&
+                     &,VFPGLOB, VFAVGPAR
+USE YOMCC1S  , ONLY : GPCC,VCALB,VCLAIL,VCBVOCLAIL,VCLAIH,VCBVOCLAIH,VCFWET,VCAVGPAR
 USE YOMGC1S  , ONLY : LMASK
-USE YOMDPHY  , ONLY : NLON, NLAT, NPOI, NVSF, NGCC, NLALO  ,NVHILO, NCLIMDAT,NCOM, NPOIP, NPOIOFF
+USE YOMDPHY  , ONLY : NLON, NLAT, NPOI, NVSF, NGCC, NLALO  ,NVHILO, NCLIMDAT,NCOM, NPOIP,NPOIPALL, NPOIALL, NPOIOFF
 USE YOMLUN1S , ONLY : NULOUT, RMISS
 USE YOMLOG1S , ONLY : NDIMCDF
-USE YOEPHY   , ONLY : LELAIV, LEURBAN, LEC4MAP
+USE YOEPHY   , ONLY : LELAIV, LEURBAN, LEC4MAP, LBVOC_EMIS
 USE NETCDF
 USE NETCDF_UTILS, ONLY: NCERROR
 USE MPL_MODULE
@@ -185,6 +126,7 @@ CHARACTER(LEN=20)            :: CVARS2D(40),CVAR
 INTEGER(KIND=JPIM)           :: MYPROC, NPROC
 REAL(KIND=JPHOOK)              :: ZHOOK_HANDLE
 INTEGER(KIND=JPIM)           :: ISTP, IENP
+INTEGER(KIND=JPIM) :: NILON_SAVE
 DATA ISTART2/1,1/
 DATA ISTART3/1,1,1/
 DATA ISTART4/1,1,1,1/
@@ -202,7 +144,7 @@ IENP = NPOIOFF(MYPROC+1)
 !* check the dimensions
 NILON=-999
 NILAT=-999
-
+NILON_SAVE=-999
 IF( MYPROC == 1 ) THEN
   CALL NCERROR (NF90_INQUIRE(NCID, nDimensions=NDIM,nVariables=NVARS),'FINDING N DIMS')
   DO JD=1,NDIM
@@ -210,6 +152,9 @@ IF( MYPROC == 1 ) THEN
     SELECT CASE (TRIM(CNAME))
       CASE('x','lon')
         NILON=DIMLEN
+        IF (TRIM(CNAME) == 'lon') THEN
+          NILON_SAVE=NILON
+        ENDIF
         WRITE(*,*)'DIMENSION x ',TRIM(CNAME),' FOUND WITH LEN=',NILON
      CASE('y','lat')
         NILAT=DIMLEN
@@ -219,6 +164,9 @@ IF( MYPROC == 1 ) THEN
         WRITE(*,*)'DIMENSION month ',TRIM(CNAME),' FOUND WITH LEN=',NIMON
     END SELECT
   ENDDO
+  IF (NILON_SAVE /= -999) THEN
+    NILON=NILON_SAVE
+  ENDIF
 ENDIF
 
 CALL MPL_BROADCAST(NDIM, KROOT=1,KTAG=100,CDSTRING='NDIM')
@@ -285,7 +233,7 @@ ENDIF
 
 ALLOCATE (ZREALD(NLALO))
 ALLOCATE (ZREAL3D(NLALO,NCLIMDAT))
-ALLOCATE (ZBUF(NPOI))
+ALLOCATE (ZBUF(NPOIALL))
 
 CALL MPL_BARRIER()
 
@@ -304,7 +252,7 @@ DO JMON=1,NCLIMDAT
     !ZREALD(:)=ZREAL3D(:,JMON)
     CALL MINMAX(CDUM,ZREAL3D(:,JMON),NMX,NMY,LMASK,NULOUT)
   ENDIF
-  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIP(:),CDSTRING="RDCLIM:VCALB")
+  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIPALL(:),CDSTRING="RDCLIM:VCALB")
   VCALB(:,JMON)=PACK(ZBUF(:),LMASK(ISTP:IENP))
 ENDDO
 
@@ -338,7 +286,7 @@ DO JMON=1,NCLIMDAT
    !ZREALD(:)=ZREAL3D(:,JMON)
    CALL MINMAX(CDUM,ZREAL3D(:,JMON),NMX,NMY,LMASK,NULOUT)
   ENDIF
-  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIP(:),CDSTRING="RDCLIM:VCFWET")
+  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIPALL(:),CDSTRING="RDCLIM:VCFWET")
   VCFWET(:,JMON)=PACK(ZBUF(:),LMASK(ISTP:IENP))
 ENDDO
 VFFWET(1:NPOI)=SUM(VCFWET(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT
@@ -356,9 +304,61 @@ VFFWET(1:NPOI)=SUM(VCFWET(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT
 
 
 
+!
+!* -- climatological PAR (AVGPAR)
+IF ( LBVOC_EMIS ) THEN   
 
+IF( MYPROC == 1 ) THEN
+  CALL NCERROR( NF90_INQ_VARID(NCID, 'par_avg', NVARID),'getting varid par_avg' )
+  CALL NCERROR( NF90_GET_VAR(NCID,NVARID,ZREAL3D,ISTART3,ICOUNT3),'READING par_avg')
+ENDIF
+VCAVGPAR(1:NPOI,1:NCLIMDAT)=0._JPRB
 
+DO JMON=1,NCLIMDAT
+  IF( MYPROC == 1 ) THEN
+   WRITE(CDUM,'(A6,I2.2)')'AVGPAR',JMON
+   !ZREALD(:)=ZREAL3D(:,JMON)
+   CALL MINMAX(CDUM,ZREAL3D(:,JMON),NMX,NMY,LMASK,NULOUT)
+  ENDIF
+  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIP(:),CDSTRING="RDCLIM:VCAVGPAR")
+  VCAVGPAR(:,JMON)=PACK(ZBUF(:),LMASK(ISTP:IENP))
+ENDDO
+VFAVGPAR(1:NPOI)=SUM(VCAVGPAR(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT
 
+ELSE
+VCAVGPAR(1:NPOI,1:NCLIMDAT)=0._JPRB
+VFAVGPAR(1:NPOI)=SUM(VCAVGPAR(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT
+ENDIF
+
+!* -- LAI for online BVOC emission module
+IF ( LBVOC_EMIS ) THEN   
+
+  DO JMON=1,NCLIMDAT
+    IF( MYPROC == 1 ) THEN
+    WRITE(CDUM,'(A4,I2.2)')'LAIL',JMON
+      CALL MINMAX(CDUM,ZREAL3D(:,JMON),NMX,NMY,LMASK,NULOUT)
+    ENDIF
+    CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIPALL(:),CDSTRING="RDCLIM:VCBVOCLAIL")    
+    VCBVOCLAIL(:,JMON)=PACK(ZBUF(:),LMASK(ISTP:IENP))
+  ENDDO
+
+  DO JMON=1,NCLIMDAT
+    IF( MYPROC == 1 ) THEN
+      WRITE(CDUM,'(A4,I2.2)')'LAIH',JMON
+      CALL MINMAX(CDUM,ZREAL3D(:,JMON),NMX,NMY,LMASK,NULOUT)
+    ENDIF
+    CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIPALL(:),CDSTRING="RDCLIM:VCBVOCLAIH")
+    VCBVOCLAIH(:,JMON)=PACK(ZBUF(:),LMASK(ISTP:IENP))
+  ENDDO
+
+  VFBVOCLAIL(1:NPOI)=SUM(VCBVOCLAIL(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT    
+  VFBVOCLAIH(1:NPOI)=SUM(VCBVOCLAIH(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT    
+ELSE
+  VCBVOCLAIH(1:NPOI,1:NCLIMDAT)=0._JPRB
+  VCBVOCLAIL(1:NPOI,1:NCLIMDAT)=0._JPRB
+  VFBVOCLAIL(1:NPOI)=0._JPRB
+  VFBVOCLAIH(1:NPOI)=0._JPRB
+ENDIF
 
 
 ! !* LAI
@@ -378,7 +378,7 @@ IF (LELAIV) THEN
       !ZREALD(:)=ZREAL3D(:,JMON)
       CALL MINMAX(CDUM,ZREAL3D(:,JMON),NMX,NMY,LMASK,NULOUT)
     ENDIF
-    CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIP(:),CDSTRING="RDCLIM:VCLAIL")    
+    CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIPALL(:),CDSTRING="RDCLIM:VCLAIL")    
     VCLAIL(:,JMON)=PACK(ZBUF(:),LMASK(ISTP:IENP))
   ENDDO
   
@@ -392,11 +392,11 @@ IF (LELAIV) THEN
       !ZREALD(:)=ZREAL3D(:,JMON)
       CALL MINMAX(CDUM,ZREAL3D(:,JMON),NMX,NMY,LMASK,NULOUT)
     ENDIF
-    CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIP(:),CDSTRING="RDCLIM:VCLAIH")
+    CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JMON),KSENDCOUNTS=NPOIPALL(:),CDSTRING="RDCLIM:VCLAIH")
     VCLAIH(:,JMON)=PACK(ZBUF(:),LMASK(ISTP:IENP))
   ENDDO
   VFLAIL(1:NPOI)=SUM(VCLAIL(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT
-  VFLAIH(1:NPOI)=SUM(VCLAIH(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT    
+  VFLAIH(1:NPOI)=SUM(VCLAIH(1:NPOI,1:NCLIMDAT),DIM=2)/NCLIMDAT
 ELSE
   VCLAIH(1:NPOI,1:NCLIMDAT)=0._JPRB
   VCLAIL(1:NPOI,1:NCLIMDAT)=0._JPRB
@@ -414,17 +414,17 @@ ENDDO
 
 !! 2D FIELDS
 IF (LEURBAN) THEN
-NVARS2D=18
-CVARS2D(1:NVARS2D)=(/'landsea','geopot ','cvl    ', &
-                      'cvh    ','tvl    ','tvh    ','cu     ','sotype ','sdor   ',&
-                      'sst    ','seaice ','LDEPTH ','CLAKE  ','z0m    ','lz0h   ',&
-                      'x      ','CLAKEF ','Ctype  '/)
+NVARS2D=20
+CVARS2D(1:NVARS2D)=(/ 'landsea    ','geopot     ','cvl        ', &
+                      'cvh        ','tvl        ','tvh        ','cu         ','sotype     ','sdor       ',&
+                      'sst        ','seaice     ','glacierMask','LDEPTH     ','CLAKE      ','z0m        ','lz0h       ',&
+                      'x          ','CLAKEF     ','Ctype      ','ISOP_EP    '/)
 ELSE
-NVARS2D=17
-CVARS2D(1:NVARS2D)=(/'landsea','geopot ','cvl    ', &
-                      'cvh    ','tvl    ','tvh    ','sotype ','sdor   ',&
-                      'sst    ','seaice ','LDEPTH ','CLAKE  ','z0m    ','lz0h   ',&
-                      'x      ','CLAKEF ','Ctype  '/)
+NVARS2D=19
+CVARS2D(1:NVARS2D)=(/ 'landsea    ','geopot     ','cvl        ', &
+                      'cvh        ','tvl        ','tvh        ','sotype     ','sdor       ',&
+                      'sst        ','seaice     ','glacierMask','LDEPTH     ','CLAKE      ','z0m        ','lz0h       ',&
+                      'x          ','CLAKEF     ','Ctype      ','ISOP_EP    '/)
 VFCUR(1:NPOI)=0._JPRB !Creates an array of zeros if urban is not used
 ENDIF
 
@@ -439,7 +439,7 @@ DO IVAR=1,NVARS2D
     ENDIF
   ENDIF
   CALL MPL_BROADCAST(STATUS,KROOT=1,KTAG=100,CDSTRING='STATUS')
-  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREALD(:),KSENDCOUNTS=NPOIP(:),CDSTRING='RDCLIM: '//CVAR)
+  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREALD(:),KSENDCOUNTS=NPOIPALL(:),CDSTRING='RDCLIM: '//CVAR)
   SELECT CASE(CVAR)
     CASE('landsea')
       IF ( STATUS /= 0 ) CALL ABORT
@@ -474,9 +474,15 @@ DO IVAR=1,NVARS2D
     CASE('seaice')
       IF ( STATUS /= 0 ) ZBUF(:) = 0._JPRB
       VFCI(1:NPOI)=PACK(ZBUF,LMASK(ISTP:IENP))
+    CASE('glacierMask')
+      IF ( STATUS /= 0 ) ZBUF(:) = 0._JPRB
+      VFCIL(1:NPOI)=PACK(ZBUF,LMASK(ISTP:IENP))
     CASE('LDEPTH')
       IF ( STATUS /= 0 ) ZBUF(:) = 10._JPRB
       VFLDEPTH(1:NPOI)=PACK(ZBUF,LMASK(ISTP:IENP))
+    CASE('ISOP_EP')
+      IF ( STATUS /= 0 ) ZBUF(:) = 0._JPRB
+      VFISOP_EP(1:NPOI)=PACK(ZBUF,LMASK(ISTP:IENP))
     CASE('CLAKE')
        IF ( STATUS /= 0 ) ZBUF(:) = 0._JPRB
        VFCLAKE(1:NPOI)=PACK(ZBUF,LMASK(ISTP:IENP))
@@ -484,7 +490,7 @@ DO IVAR=1,NVARS2D
        IF ( STATUS /= 0 ) ZBUF(:) = 1._JPRB
        VFZ0F(1:NPOI)=PACK(ZBUF,LMASK(ISTP:IENP))
     CASE('lz0h')
-       IF ( STATUS /= 0 ) ZBUF(:) = 1.
+       IF ( STATUS /= 0 ) ZBUF(:) = 1._JPRB
        VFZ0H(1:NPOI)=EXP(PACK(ZBUF,LMASK(ISTP:IENP)))
     CASE('x')
        IF ( STATUS /= 0 ) ZBUF(:) = -1
@@ -512,7 +518,9 @@ DO IVAR=1,NVARS2D
       CALL ABORT()
   END SELECT
   IF( MYPROC == 1 ) THEN
-    CALL MINMAX(CVAR,ZREALD,NMX,NMY,LMASK,NULOUT)
+    IF (STATUS /= 0) THEN
+      CALL MINMAX(CVAR,ZREALD,NMX,NMY,LMASK,NULOUT)
+    ENDIF
   ENDIF
   CALL MPL_BARRIER()
 ENDDO
@@ -544,29 +552,29 @@ DO JVT=1,NVHILO
     !ZREALD(:)=ZREAL3D(:,JVT)
     CALL MINMAX(CDUM,ZREAL3D(:,JVT),NMX,NMY,LMASK,NULOUT)
   ENDIF
-  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JVT),KSENDCOUNTS=NPOIP(:),CDSTRING="RDCLIM:VFR0VT")
+  CALL MPL_SCATTERV(PRECVBUF=ZBUF(:),KROOT=1,PSENDBUF=ZREAL3D(:,JVT),KSENDCOUNTS=NPOIPALL(:),CDSTRING="RDCLIM:VFR0VT")
   VFR0VT(1:NPOI,JVT)=PACK(ZBUF(:),LMASK(ISTP:IENP))
 ENDDO  
 
 !* -- KPP!
 ! 2nd dimension is now NCOM instead of month
-VFZO(1:NPOI,1:(NCOM+1))=0.
-VFHO(1:NPOI,1:(NCOM+1))=0.
-VFHO_INV(1:NPOI,1:(NCOM+1))=0.
-VFDO(1:NPOI,1:(NCOM+1))=0.
-VFOCDEPTH(1:NPOI)=0.
-VFADVT(1:NPOI,1:NCOM)=0.
-VFADVS(1:NPOI,1:NCOM)=0.
-VFTRI0(1:NPOI,1:(NCOM+1))=0.
-VFTRI1(1:NPOI,1:(NCOM+1))=0.
-VFSWDK_SAVE(1:NPOI,1:(NCOM+1))=0.
+VFZO(1:NPOI,1:(NCOM+1))=0._JPRB
+VFHO(1:NPOI,1:(NCOM+1))=0._JPRB
+VFHO_INV(1:NPOI,1:(NCOM+1))=0._JPRB
+VFDO(1:NPOI,1:(NCOM+1))=0._JPRB
+VFOCDEPTH(1:NPOI)=0._JPRB
+VFADVT(1:NPOI,1:NCOM)=0._JPRB
+VFADVS(1:NPOI,1:NCOM)=0._JPRB
+VFTRI0(1:NPOI,1:(NCOM+1))=0._JPRB
+VFTRI1(1:NPOI,1:(NCOM+1))=0._JPRB
+VFSWDK_SAVE(1:NPOI,1:(NCOM+1))=0._JPRB
 WRITE(NULOUT,*) 'RDCLIM CALLED, VFTRI, VFSWDK_SAVE, VFOCDEPTH... RESET'
 
 !* Check final values
 
 DO JL=1,NPOI
   DO J=1,NVSF
-    IF (GPD(JL,J) == -999.) THEN
+    IF (GPD(JL,J) == -999._JPRB) THEN
       WRITE(NULOUT,*) 'INCORRECT SURFACE PROPERTIES IN RDCLIM'
       WRITE(NULOUT,*)JL,J
       CALL ABORT
@@ -574,7 +582,7 @@ DO JL=1,NPOI
   ENDDO
   DO J=1,NGCC
     DO JMO=1,NCLIMDAT
-      IF (GPCC(JL,jmo,J) == -999.) THEN
+      IF (GPCC(JL,jmo,J) == -999._JPRB) THEN
         WRITE(NULOUT,*)'INCORRECT SURFACE SEASONAL PROPERTIES IN RDCLIM'
         CALL ABORT
       ENDIF

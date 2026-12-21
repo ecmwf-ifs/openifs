@@ -1,11 +1,32 @@
-
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+SUBROUTINE SUINIF1S(LOPLEFT)
+USE PARKIND1  ,ONLY : JPIM     ,JPRB,  JPRD
+USE YOMHOOK   ,ONLY : LHOOK    ,DR_HOOK, JPHOOK
+USE YOMCT01S , ONLY : NSTART
+USE YOMDPHY  , ONLY : NPOI     ,NTRAC    ,NCSS        
+USE YOMFORC1S, ONLY : GFOR     ,JPSTPFC  ,JPTYFC   ,UFI     ,&
+                      &VFI      ,TFI      ,QFI      ,PSFI    ,&
+                      &SRFFI    ,TRFFI    ,R30FI    ,S30FI   ,&
+                      &R30FI_C  ,S30FI_C, CO2FI
+USE YOMLUN1S , ONLY : NULOUT
+USE YOMLOG1S , ONLY : CFFORC   ,CFOUT,CFINIT,CFSURF
+USE YOMGF1S  , ONLY : UNLEV0   ,VNLEV0   ,TNLEV0   ,QNLEV0   ,CNLEV0 ,&
+                      &PNLP0    ,UNLEV1   ,VNLEV1   ,TNLEV1   ,&
+                      &QNLEV1   ,CNLEV1   ,FSSRD    ,FSTRD    ,FLSRF    ,&
+                      &FCRF     ,FLSSF    ,FCSF , PNLP1
+USE YOEPHY   , ONLY : LESSDP_CALIB
+USE YOMGPD1S , ONLY : GPD_SDP2, GPD_SDP3, VFTVL, VFTVH, VFSOTY
+USE YOMSURF_SSDP_MOD
+USE YOMDPHY  , ONLY : YDSURF
+USE YOMDIM1S , ONLY : NPROMA
+USE MPL_MODULE
 
 !**** *SUINIF1S*  - Initialize the fields of the one column surface model.
 
@@ -49,64 +70,6 @@
 !        Anna Agusti-Panareda 2020-11-17 Atmospheric CO2 forcing
 !        Iria Ayan-Miguez June 2023 Initialization of spatially distributed parameters
 
-SUBROUTINE SUINIF1S(LOPLEFT)
-USE PARKIND1  ,ONLY : JPIM     ,JPRB,  JPRD
-USE YOMHOOK   ,ONLY : LHOOK    ,DR_HOOK, JPHOOK
-USE YOMCT01S , ONLY : NSTART
-USE YOMDPHY  , ONLY : NPOI     ,NTRAC
-USE YOMFORC1S, ONLY : GFOR     ,JPSTPFC  ,JPTYFC   ,UFI     ,&
-                      &VFI      ,TFI      ,QFI      ,PSFI    ,&
-                      &SRFFI    ,TRFFI    ,R30FI    ,S30FI   ,&
-                      &R30FI_C  ,S30FI_C, CO2FI
-USE YOMLUN1S , ONLY : NULOUT
-USE YOMLOG1S , ONLY : CFFORC   ,CFOUT,CFINIT,CFSURF
-USE YOMGF1S  , ONLY : UNLEV0   ,VNLEV0   ,TNLEV0   ,QNLEV0   ,CNLEV0 ,&
-                      &PNLP0    ,UNLEV1   ,VNLEV1   ,TNLEV1   ,&
-                      &QNLEV1   ,CNLEV1   ,FSSRD    ,FSTRD    ,FLSRF    ,&
-                      &FCRF     ,FLSSF    ,FCSF , PNLP1
-USE MPL_MODULE
-
-!**** *SUINIF1S*  - Initialize the fields of the one column surface model.
-
-!     Purpose.
-!     --------
-!           Initialize the fields of the one column surface model.
-
-!***  Interface.
-!     ----------
-!        *CALL* *SUINIF1S*
-
-!        Explicit arguments :
-!        --------------------
-!         LOPLEFT: FLAG INDICATING WHETHER MORE POINTS NEED TO BE DONE
-
-!        Implicit arguments :
-!        --------------------
-!         NONE
-
-!     Method.
-!     -------
-!        See documentation
-
-!     Externals.
-!     ----------
-!        Called by CNT31S
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation of the one column model
-
-
-!     Author.
-!     -------
-!        Jean-Francois Mahfouf and Pedro Viterbo   *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 95-03-21
-!        Bart vd HURK (KNMI) Multi-column use of netCDF and restart utility
-!        Anna Agusti-Panareda 2020-11-17 Atmospheric CO2 forcing
-
 IMPLICIT NONE
 
 INTEGER :: NCID,IERR ! for netcdf interface
@@ -117,6 +80,7 @@ INTEGER(KIND=JPIM) :: MUFI,MVFI,MTFI,MQFI,MPSFI,MSRFFI,MTRFFI,MR30FI,MS30FI, &
 LOGICAL LOPLEFT ! FLAG FOR RUNNING MORE GRID POINTS
 INTEGER(KIND=JPIM) :: MYPROC, NPROC
 REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
+INTEGER(KIND=JPIM) :: IST, IEND, IST1, IEND1
 
 #include "sudyn1s.intfb.h"
 #include "suct01s.intfb.h"
@@ -127,9 +91,12 @@ REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
 #include "sufcdf.intfb.h"
 #include "sugdi1s.intfb.h"
 #include "sucdh1s.intfb.h"
-
+#include "rdssdp.intfb.h"
       
 #include "netcdf.inc"
+
+#include "susdp_dflt.h"
+#include "susdp_deriv.h"
 
 IF (LHOOK) CALL DR_HOOK('SUINIF1S',0,ZHOOK_HANDLE)
 
@@ -189,6 +156,37 @@ ELSE
   ENDIF
 
 ENDIF
+
+!$OMP PARALLEL DO SCHEDULE(DYNAMIC,1) PRIVATE(IST,IEND)
+DO IST=1,NPOI,NPROMA
+  IEND=MIN(IST+NPROMA-1,NPOI)
+  CALL SUSDP_DFLT(YDSURF=YDSURF,PTVL=VFTVL(IST:IEND),PTVH=VFTVH(IST:IEND),PSLT=VFSOTY(IST:IEND),&
+          & PSSDP2=GPD_SDP2(IST:IEND,:),PSSDP3=GPD_SDP3(IST:IEND,:,:),KLEVS3D=NCSS)
+ENDDO
+!$OMP END PARALLEL DO
+ 
+IF (LESSDP_CALIB) THEN
+  IF (CFSURF == 'netcdf') THEN
+    IF (MYPROC == 1) NCID = NCOPN('surf_param.nc', NCNOWRIT, IERR)
+    WRITE(NULOUT,*)'NETCDF-FILE surf_param.nc OPENED ON UNIT ', NCID
+  ENDIF
+  CALL RDSSDP(NCID)
+  IF (CFSURF == 'netcdf') THEN
+    IF( MYPROC == 1) CALL NCCLOS(NCID,IERR)
+  ENDIF
+ENDIF
+
+! Compute derived spatially distributed parameters (SDP)
+!$OMP PARALLEL DO SCHEDULE(DYNAMIC,1) PRIVATE(IST,IEND,IST1,IEND1)
+DO IST=1,NPOI,NPROMA
+  IEND=MIN(IST+NPROMA-1,NPOI)
+  IST1 = 1
+  IEND1 = IEND-IST+1
+  CALL SUSDP_DERIV(YDSURF=YDSURF,KIDIA=IST1,KFDIA=IEND1,PSLT=VFSOTY(IST:IEND),&
+          & PSSDP2=GPD_SDP2(IST:IEND,:),PSSDP3=GPD_SDP3(IST:IEND,:,:),KLEVS3D=NCSS)
+ENDDO
+!$OMP END PARALLEL DO
+ 
 
 !*       INITIALISATION OF THE ATMOSPHERIC FORCING.
 

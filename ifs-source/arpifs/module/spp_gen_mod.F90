@@ -41,7 +41,7 @@ type spp_pert
   real(kind=jprb), dimension(jp_mag)   :: xmax=huge(1._jprb)     ! max perturbation
   real(kind=jprb)           :: xclipmin=-HUGE(1.0_jprb) ! lower clipping limit
   real(kind=jprb)           :: xclipmax= HUGE(1.0_jprb) ! upper clipping limit
-  real(kind=jprb)           :: xuniform_offset   ! Offset of distribution if idistr = 2
+  real(kind=jprb)           :: xuniform_offset  ! Offset of distribution if idistr = 2
   integer(kind=jpim)        :: nmag=1           !   number of used magnitudes
   logical                   :: ln1=.true.       ! T implies the mean of the log-normal distribution is 1
   integer(kind=jpim),dimension(jp_off) :: nseed_off=0       ! random number seed offsets
@@ -52,11 +52,11 @@ type spp_pert
   integer(kind=jpim)        :: nrf_radgrid=0    ! number of random fields on the radiation grid
   logical                   :: radgrid=.false.  ! perturbation requires random field on radiation grid
   character(len=jp_lab_len) :: rf_pert_label=cp_undefined ! point to random field of perturbation rf_pert_label
+  integer(kind=jpim)        :: ic=1             ! Sign of correlation in case rf_pert_label is used
   integer(kind=jpim)        :: mp               ! pointer to first random field
                                                 !   [correspond to MP* IN TSPP_DATA, e.g. MPCFM ... MPZHSVDAERO]
   integer(kind=jpim)        :: mp_radgrid       ! pointer to first random field on radiation grid
-
-  ! integer(kind=jpim)  :: nscales ! number of scales in random field  ; todo - scales on a per perturbation basis
+  ! integer(kind=jpim)      :: nscales ! number of scales in random field  ; todo - scales on a per perturbation basis
 
   real(kind=jprb), dimension(jpmxscales) :: tau=-999._jprb, sdev=-999._jprb, xlcor=-999._jprb ! random field characteristics
 end type spp_pert
@@ -152,7 +152,32 @@ subroutine update_mu_spp_pertn( pn )
 
 end subroutine update_mu_spp_pertn
 
-subroutine implement_spp_pertn( sm, cdlabel, pxmag, pxmin, pxmax, xclipmin, xclipmax, &
+subroutine update_xmag_spp_pertn( pn )
+  !
+  !   if distribution is uniform limit standard deviations (xmag) to avoid sign reversal
+  !
+  type(spp_pert), intent(inout) :: pn
+
+  integer(kind=jpim) :: jmag
+
+  real(kind=jphook) :: zhook_handle
+
+  if (lhook) call dr_hook('SPP_GEN_MOD:UPDATE_XMAG_SPP_PERTN',0,zhook_handle)
+
+  if (pn%idistr==2) then
+    do jmag=1, pn%nmag
+      !
+      !   limit amplitude for uniform distribution to avoid sign reversal
+      !     xmag <= 1/sqrt(3) = 0.577.....
+      !
+      pn%xmag( jmag ) = min(0.57_JPRB, pn%xmag( jmag ))
+    enddo
+  endif
+  if (lhook) call dr_hook('SPP_GEN_MOD:UPDATE_XMAG_SPP_PERTN',1,zhook_handle)
+
+end subroutine update_xmag_spp_pertn
+
+subroutine implement_spp_pertn( sm, cdlabel, pxmag, pxmin, pxmax, xclipmin, xclipmax, ic, &
                               & kidistr, knseed_off, knrf, ldln1, ldradgrid, cd_rf_pert_label, &
                               & psdev, pxlcor, ptau, xuniform_offset )
   !
@@ -167,6 +192,7 @@ subroutine implement_spp_pertn( sm, cdlabel, pxmag, pxmin, pxmax, xclipmin, xcli
   real(kind=jprb),    optional, intent(in)    :: pxmax(:)
   real(kind=jprb),    optional, intent(in)    :: xclipmin
   real(kind=jprb),    optional, intent(in)    :: xclipmax
+  integer(kind=jpim), optional, intent(in)    :: ic
   integer(kind=jpim), optional, intent(in)    :: kidistr
   integer(kind=jpim), optional, intent(in)    :: knseed_off(:)
   integer(kind=jpim), optional, intent(in)    :: knrf
@@ -195,6 +221,10 @@ subroutine implement_spp_pertn( sm, cdlabel, pxmag, pxmin, pxmax, xclipmin, xcli
     call abor1('It is not possible to request more than jp_mag different magnitudes. Change jp_mag in spp_gen_mod. ')
   endif
   pn%xmag(1:pn%nmag)= pxmag(:)
+
+  if (present(ic)) then
+   pn%ic = ic
+  endif
 
   pn%tau(:)   = sm%tau(:)
   pn%sdev(:)  = sm%sdev(:)
@@ -251,6 +281,8 @@ subroutine implement_spp_pertn( sm, cdlabel, pxmag, pxmin, pxmax, xclipmin, xcli
     pn%idistr = 1
   endif
 
+  call update_xmag_spp_pertn( pn )
+  
   if (present(xuniform_offset)) then
     pn%xuniform_offset = xuniform_offset
   else
@@ -470,7 +502,19 @@ subroutine modify_spp_perts( sm, kidx_map, ku_nam, ku_out )
   do jjpert=1, jpmaxperts
     if (kidx_map(jjpert)>0) then
       sm%pn( kidx_map(jjpert) ) = pnx( jjpert)
-      call update_mu_spp_pertn(sm%pn( kidx_map(jjpert) ))
+      call update_mu_spp_pertn(  sm%pn( kidx_map(jjpert) ))
+      call update_xmag_spp_pertn(sm%pn( kidx_map(jjpert) ))
+    endif
+  enddo
+  !
+  !   set nrf/nrf_radgrid if fields that are taken from another perturbation
+  !
+  do jjpert=1, sm%nact
+    if (sm%pn(jjpert)%rf_pert_label /= cp_undefined ) then
+      sm%pn(jjpert)%nrf         = 0
+      sm%pn(jjpert)%nrf_radgrid = 0
+      sm%pn(jjpert)%nseed_off   = 0
+      sm%pn(jjpert)%noff        = 0
     endif
   enddo
   !
@@ -492,7 +536,7 @@ subroutine modify_spp_perts( sm, kidx_map, ku_nam, ku_out )
   !   pointers to random fields that are taken from another perturbation
   !
   do jjpert=1, sm%nact
-    if (sm%pn(jjpert)%nrf == 0) then
+    if (sm%pn(jjpert)%rf_pert_label /= cp_undefined ) then
       i_rf_donor = get_spp_idx(  sm%pn(jjpert)%rf_pert_label, sm )
       if (i_rf_donor < 0) then
         write(ku_out, *) 'jjpert = ',jjpert,', sm%pn(jjpert)%label = ',sm%pn(jjpert)%label

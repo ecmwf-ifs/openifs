@@ -1,0 +1,62 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+SUBROUTINE CPEULDYN_HADV (YDGEOMETRY, KST, KPROF, PDTHADV, YDVARS)
+
+!**** *CPEULDYN_HADV*
+
+!     Author.
+!     -------
+!      Florian Suzat *METEO-FRANCE*
+!      Original : 28-11-2022
+
+USE PARKIND1, ONLY : JPIM, JPRB
+USE YOMHOOK, ONLY : DR_HOOK, LHOOK, JPHOOK
+
+USE GEOMETRY_MOD       , ONLY : GEOMETRY
+USE FIELD_VARIABLES_MOD, ONLY : FIELD_VARIABLES
+
+IMPLICIT NONE
+
+TYPE(GEOMETRY)        ,INTENT(IN)     :: YDGEOMETRY
+INTEGER(KIND=JPIM)    ,INTENT(IN)     :: KST
+INTEGER(KIND=JPIM)    ,INTENT(IN)     :: KPROF
+REAL(KIND=JPRB)       ,INTENT(IN)     :: PDTHADV(YDGEOMETRY%YRDIM%NPROMA,YDGEOMETRY%YRDIMV%NFLEVG)
+TYPE(FIELD_VARIABLES) ,INTENT(INOUT)  :: YDVARS
+
+
+INTEGER (KIND=JPIM) :: JGFL
+INTEGER (KIND=JPIM) :: JLEV
+INTEGER (KIND=JPIM) :: JROF
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('CPEULDYN_HADV',0,ZHOOK_HANDLE)
+
+DO JGFL = 1, SIZE (YDVARS%GFL_PTR)
+  IF (YDVARS%GFL_PTR (JGFL)%YCOMP%LCDERS .AND. YDVARS%GFL_PTR (JGFL)%YCOMP%LADV) THEN
+    DO JLEV=1,YDGEOMETRY%YRDIMV%NFLEVG
+      DO JROF=KST,KPROF
+        YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV) = &
+         &  YDVARS%GFL_PTR (JGFL)%T1 (JROF,JLEV)-PDTHADV(JROF,JLEV)*&
+         & (YDVARS%GFL_PTR (JGFL)%DL (JROF,JLEV)*YDVARS%U%T0 (JROF,JLEV) &
+         & +YDVARS%GFL_PTR (JGFL)%DM (JROF,JLEV)*YDVARS%V%T0 (JROF,JLEV))
+      ENDDO
+    ENDDO
+  ENDIF
+ENDDO
+
+IF (LHOOK) CALL DR_HOOK('CPEULDYN_HADV',1,ZHOOK_HANDLE)
+END SUBROUTINE CPEULDYN_HADV
+
+
+
+

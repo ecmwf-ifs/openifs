@@ -17,7 +17,6 @@ MODULE YOMCVMNH
 !    parameters for KFB in namelist
 
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
-
 IMPLICIT NONE
 
 SAVE
@@ -30,7 +29,7 @@ TYPE TCVMNH
 !LDIAGCONV : Control key to compute diagnostics on convection
 !LSETTADJ : logical to set convective adjustment time by user
 !LREFRESH_ALL ! refresh or not tendencies at every call
-!LDOWN ! take or not convective downdrafts into account 
+!LDOWN ! take or not convective downdrafts into account
 
 !OTADJD : user specified time step to call deep convection
 !OTADJS : user specified time step to call shallow convection
@@ -54,14 +53,13 @@ REAL(KIND=JPRB) :: XZPBL
 REAL(KIND=JPRB) :: XWTRIG
 REAL(KIND=JPRB) :: XNHGAM
 REAL(KIND=JPRB) :: XTFRZ1
-REAL(KIND=JPRB) :: XTFRZ2 
+REAL(KIND=JPRB) :: XTFRZ2
 REAL(KIND=JPRB) :: XSTABT
 REAL(KIND=JPRB) :: XSTABC
 REAL(KIND=JPRB) :: XAW
 REAL(KIND=JPRB) :: XBW
 REAL(KIND=JPRB) :: XATPERT
 REAL(KIND=JPRB) :: XBTPERT
-
 END TYPE TCVMNH
 
 !!TYPE(TCVMNH), POINTER :: YRCVMNH => NULL()

@@ -52,9 +52,9 @@ ZRGI=1.0_JPRB/RG
 ! where dT/dz > -2K/km . For lat<-60, tropo not higher than 250hPa
 !-----------------------------------------------------------------------
       IF( PRSF1(JL,JK) < 40000._JPRB .and. KTROPOP(JL) < 0_JPIM ) THEN
-        Zthkness = 0.5*(PTP(JL,JK+1)+PTP(JL,JK))*287./9.806* &
+        Zthkness = 0.5_JPRB*(PTP(JL,JK+1)+PTP(JL,JK))*287._JPRB/9.806_JPRB* &
 &               LOG(PRSF1(JL,JK+1)/PRSF1(JL,JK))  ! km, from routine ALTITUDE
-        ZGRADT = ( PTP(JL,JK) - PTP(JL,JK+1) ) / (1.e-3*Zthkness)   ! K/km
+        ZGRADT = ( PTP(JL,JK) - PTP(JL,JK+1) ) / (1.e-3_JPRB*Zthkness)   ! K/km
         IF( ZGRADT > -2._JPRB ) THEN
           KTROPOP(JL) = JK
           IF( PLAT(JL) <= -60._JPRB .and. PRSF1(JL,JK+1) < 25000._JPRB) THEN
@@ -75,10 +75,10 @@ ZRGI=1.0_JPRB/RG
 !   Keep diags: this happens *rarely* !! If it happens often, something is wrong
 !-----------------------------------------------------------------------
     JK_TROP = KTROPOP(JL)
-    ZKM = PGEOH(JL,JK_TROP)  * ZRGI *1e-3 ! height in km
+    ZKM = PGEOH(JL,JK_TROP)  * ZRGI *1e-3_JPRB ! height in km
     IF( JK_TROP < 0_JPIM .or. ZKM < 6.6_JPRB .or.  ZKM> 20.5_JPRB ) THEN
 
-      JLAT_SOC = NINT((PLAT(JL) + 90.0_JPRB ) / (180./NLAT_PTROPO) + 1.0_JPRB)
+      JLAT_SOC = NINT((PLAT(JL) + 90.0_JPRB ) / (180._JPRB/NLAT_PTROPO) + 1.0_JPRB)
       JLAT_SOC = MAX(1_JPIM,MIN(NLAT_PTROPO,JLAT_SOC))
       JTROPOP_SOC  = -9
       DO JK = KLEV-1, 1, -1

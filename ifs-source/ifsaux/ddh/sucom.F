@@ -308,4 +308,4 @@ C 514              RLIST(J,JLIS)=RULIST(JPAR,JPLIS)
       ENDIF
 C
       RETURN
-      END
+      END SUBROUTINE SUCOM

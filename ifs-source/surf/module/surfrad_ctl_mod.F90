@@ -1,11 +1,40 @@
-
-! (C) Copyright 1991- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE SURFRAD_CTL_MOD
+CONTAINS
+SUBROUTINE SURFRAD_CTL(KDDN,KMMN,KMON,KSECO,&
+ & KIDIA,KFDIA,KLON,KTILES,KSW,KLW,&
+ & LDNH,LDLAND,&
+ & PALBF,PALBICEF,PTVH,&
+ & PALCOEFF,PCUR,PCVH,&
+ & PASN,PMU0,PTS,PWND,&
+ & PWS1,KSOTY,PFRTI,PHLICE,PTLICE,&
+ & PSSDP3,& 
+ & YDCST,YDLW,YDSW,YDRAD,YDRDI,YDSOIL,YDFLAKE,&
+ & YDURB,PALBD,PALBP,PALB,&
+ & PSPECTRALEMISS,PEMIT,&
+ & PALBTI,PCCNL,PCCNO,&
+ & LNEMOLIMALB,LESNICE)
+
+USE PARKIND1 , ONLY : JPIM, JPRB
+USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_CST  , ONLY : TCST
+USE YOS_LW   , ONLY : TLW
+USE YOS_SW   , ONLY : TSW
+USE YOS_RAD  , ONLY : TRAD
+USE YOS_RDI  , ONLY : TRDI
+USE YOS_SOIL , ONLY : TSOIL
+USE YOS_FLAKE, ONLY : TFLAKE
+USE YOS_URB  , ONLY : TURB
+USE CANALB_MOD
+USE ABORT_SURF_MOD
+USE YOMSURF_SSDP_MOD
 
 !**** *SURFRAD  - COMPUTES RADIATIVE PROPERTIES OF SURFACE
 
@@ -125,147 +154,6 @@
 !     G. Arduini            Sep 2024   Land and sea ice tile
 !-----------------------------------------------------------------------
 
-MODULE SURFRAD_CTL_MOD
-CONTAINS
-SUBROUTINE SURFRAD_CTL(KDDN,KMMN,KMON,KSECO,&
- & KIDIA,KFDIA,KLON,KTILES,KSW,KLW,&
- & LDNH,&
- & PALBF,PALBICEF,PTVH,&
- & PALCOEFF,PCUR,PCVH,&
- & PASN,PMU0,PTS,PWND,&
- & PWS1,KSOTY,PFRTI,PHLICE,PTLICE,&  
- & YDCST,YDLW,YDSW,YDRAD,YDRDI,YDSOIL,YDFLAKE,&
- & YDURB,PALBD,PALBP,PALB,&
- & PSPECTRALEMISS,PEMIT,&
- & PALBTI,PCCNL,PCCNO,&
- & LNEMOLIMALB)
-
-USE PARKIND1 , ONLY : JPIM, JPRB
-USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_CST  , ONLY : TCST
-USE YOS_LW   , ONLY : TLW
-USE YOS_SW   , ONLY : TSW
-USE YOS_RAD  , ONLY : TRAD
-USE YOS_RDI  , ONLY : TRDI
-USE YOS_SOIL , ONLY : TSOIL
-USE YOS_FLAKE, ONLY : TFLAKE
-USE YOS_URB  , ONLY : TURB
-USE CANALB_MOD
-USE ABORT_SURF_MOD
-
-!**** *SURFRAD  - COMPUTES RADIATIVE PROPERTIES OF SURFACE
-
-!     PURPOSE.
-!     --------
-
-!**   INTERFACE.
-!     ----------
-!        CALL *SURFRAD* FROM *CALLPAR*
-
-!        EXPLICIT ARGUMENTS :
-!        --------------------
-!     ==== INPUTS ===
-! LDNH   : LOGICAL  : .TRUE. FOR Northern Hemisphere
-! PALBF  : REAL     : FIXED BACKGROUND SURFACE SHORTWAVE ALBEDO
-! PALBICEF REAL     : FIXED SEA-ICE ALBEDO (FROM COUPLER)
-! PTVH   : REAL     : DOMINANT HIGH VEGETATION TYPE
-! PCUR   : REAL     : URBAN COVER (CORRECTED)
-! PCVH   : REAL     : HIGH VEGETATION
-! PALCOEFF : REAL   : MODIS albedo coefficients:
-!   For the 4-component scheme, the second dimension indexes
-!      1: UV/Vis direct,  2: UV/Vis diffuse,
-!      3: Near-IR direct, 4: Near-IR diffuse,
-!   For the 6-component scheme, the second dimension indexes
-!      1: UV/Vis isotropic,  2: UV/Vis volumetric,  3: UV/Vis geometric
-!      4: Near-IR isotropic, 5: Near-IR volumetric, 6: Near-IR geometric
-! PASN   : REAL     : ALBEDO OF EXPOSED SNOW (TYPE 5)
-! PMU0   : REAL     : COSINE OF SOLAR ZENITH ANGLE
-! PTS    : REAL     : SURFACE TEMPERATURE
-! PWND   : REAL     : WIND INTENSITY AT LOWEST LEVEL
-! PWS1   : REAL     : TOP LAYER SOIL MOISTURE CONTENT
-! KSOTY  : INTEGER  : SOIL TYPE                           (1-7)
-! PFRTI  : REAL     : TILE FRACTIONS                      (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-!            9 : LAKE                  10 : URBAN
-! PHLICE : REAL     : LAKE ICE THICKNESS (m) 
-! PTLICE : REAL     : LAKE ICE TEMPERATURE (K) 
-
-!     ==== OUTPUTS ===
-! PALBD  : REAL     : SURFACE ALBEDO FOR DIFFUSE RADIATION
-! PALBP  : REAL     : SURFACE ALBEDO FOR PARALLEL RADIATION
-! PALB   : REAL     : AVERAGE SW ALBEDO (DIAGNOSTIC ONLY)
-! PSPECTRALEMISS : REAL : SURFACE LONGWAVE SPECTRAL EMISSIVITY
-! PEMIT  : REAL     : BROADBAND SURFACE LONGWAVE EMISSIVITY
-! PALBTI : REAL     : BROADBAND ALBEDO FOR TILE FRACTIONS
-! PCCNL  : REAL     : CCN CONCENTRATION OVER LAND
-! PCCNO  : REAL     : CCN CONCENTRATION OVER OCEAN
-
-!     ==== OUTPUTS ===
-
-!        IMPLICIT ARGUMENTS :   NONE
-!        --------------------
-
-!     METHOD.
-!     -------
-
-! WARNING: this routine is used in several configurations.  In the
-! full nonlinear model it is configured with YDRAD%NSW=6 shortwave
-! spectral intervals (see susrad_mod.F90), and called requesting
-! shortwave albedos in KSW=6 intervals.  In the offline surface scheme
-! it is configured with 2 shortwave intervals and called with 2.
-! However, in data assimilation, it is configured with 6 intervals,
-! but after the nonlinear model has run, this routine is called again
-! (by callpartl.F90 and callparad.F90) requesting only KSW=2
-! intervals. This results in the albedo returned in the near infrared
-! being incorrect, as it is taken from interval 2 of the various
-! 6-interval albedo parameterizations in this routine.  This doesn't
-! actually matter as callpar??.F90 immediately call sualb2si, which
-! overwrites them with the correct values. However, the broadband
-! albedo of each tile PALBTI (returned by the present subroutine),
-! *is* used in by the subsequent TL/AD physics code, and PALBTI is
-! strongly underestimated since it is weighted by the first two RSUN
-! elements even though RSUN is configured for 6 intervals. This ought
-! to be fixed.  Robin Hogan, 8 May 2019.
-
-!     EXTERNALS.
-!     ----------
-!          NONE
-
-!     REFERENCE.
-!     ----------
-!        SEE RADIATION'S PART OF THE MODEL'S DOCUMENTATION AND
-!        ECMWF RESEARCH DEPARTMENT DOCUMENTATION OF THE "I.F.S"
-
-!     AUTHOR.
-!     -------
-!     J.-J. MORCRETTE  E.C.M.W.F.    91/03/15
-
-!     MODIFICATIONS.
-!     --------------
-!     J.-J. MORCRETTE  ECMWF 94/11/15  DIRECT/DIFFUSE ALBEDOS
-!     J.-J. MORCRETTE 96/06/07  moisture dep. emissiv. / spectral alb.  
-!     PJANSSEN/JJMORCRETTE ECMWF     96/11/07  WIND DEPENDENT SEA ALBEDO
-!     PViterbo         ECMWF 99/03/03  Albedo for tile fractions
-!     J.-J. Morcrette ECMWF 00/10/24 Spectral albedo for all surfaces
-!     JJMorcrette     01-10-08  CCNs concentration over ocean
-!     J.F. Estrade *ECMWF* 03-10-01 move in surf vob
-!        M.Hamrud      01-Oct-2003 CY28 Cleaning
-!     JJMorcrette 20060511 MODIS albedo
-!     G. Balsamo    ECMWF   08-01-2006 Include Van Genuchten Hydro.
-!     G. Balsamo    ECMWF   03-07-2006 Add soil type
-!     E. Dutra/G. Balsamo   01-05-2008 Add lake tile
-!     E. Dutra              16-11-2009 snow 2099 cleaning / changes albedo of shaded snow 
-!     Linus Magnusson       28-09-2010 Sea-ice
-!     Robin Hogan   ECMWF   15-01-2019 MODIS albedo 2x3-components 
-!     Robin Hogan   ECMWF   26-02-2019 Removed general spectral rescaling (RWEIGHT)
-!     Robin Hogan   ECMWF   26-02-2019 Use Moody et al. for snow albedo in 2 spectral bands
-!     S. Boussetta          22-06-2022 Added explicit snow albedo for snow under high veg
-!     J. McNorton           24-08-2022 urban tile
-!-----------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments
@@ -296,6 +184,7 @@ REAL(KIND=JPRB),    INTENT(IN)  :: PWS1(:)
 REAL(KIND=JPRB),    INTENT(IN)  :: PFRTI(:,:)
 REAL(KIND=JPRB),    INTENT(IN)  :: PHLICE(:) 
 REAL(KIND=JPRB),    INTENT(IN)  :: PTLICE(:)
+REAL(KIND=JPRB),    INTENT(IN)  :: PSSDP3(:,:,:)
 TYPE(TCST),         INTENT(IN)  :: YDCST
 TYPE(TLW),          INTENT(IN)  :: YDLW
 TYPE(TSW),          INTENT(IN)  :: YDSW
@@ -313,8 +202,10 @@ REAL(KIND=JPRB),    INTENT(OUT) :: PEMIT(:)
 REAL(KIND=JPRB),    INTENT(OUT) :: PCCNL(:)
 REAL(KIND=JPRB),    INTENT(OUT) :: PCCNO(:)
 LOGICAL        ,    INTENT(IN)  :: LNEMOLIMALB
+LOGICAL        ,    INTENT(IN)  :: LESNICE
 
 LOGICAL,   INTENT(IN)  :: LDNH(:)
+LOGICAL,   INTENT(IN)  :: LDLAND(:)
 
 !     -----------------------------------------------------------------
 !*       0.2   LOCAL ARRAYS.
@@ -386,8 +277,9 @@ ASSOCIATE(RDAY=>YDCST%RDAY, RTT=>YDCST%RTT, &
  & REMISS_WEIGHT=>YDRDI%REMISS_WEIGHT, REMISS_OLD_WEIGHT=>YDRDI%REMISS_OLD_WEIGHT, &
  & REPALB=>YDRDI%REPALB, NLWEMISS=>YDRAD%NLWEMISS, &
  & LESN09=>YDSOIL%LESN09, LEVGEN=>YDSOIL%LEVGEN, RWCAP=>YDSOIL%RWCAP, &
+ & RWCAPM3D=>PSSDP3(:,:,SSDP3D_ID%NRWCAPM3D), RWPWP=>YDSOIL%RWPWP, &
+ & RWPWPM3D=>PSSDP3(:,:,SSDP3D_ID%NRWPWPM3D), &
  & RWRR=>YDURB%RWRR, RROOALB=>YDURB%RROOALB,RURBEMIS=>YDURB%RURBEMIS, &
- & RWCAPM=>YDSOIL%RWCAPM, RWPWP=>YDSOIL%RWPWP, RWPWPM=>YDSOIL%RWPWPM, &
  & RALBICE_AN=>YDSW%RALBICE_AN, RALBICE_AR=>YDSW%RALBICE_AR, RSUN=>YDSW%RSUN, NUVVIS=>YDRAD%NUVVIS)
 
 !     ------------------------------------------------------------------
@@ -476,9 +368,8 @@ DO JL=KIDIA,KFDIA
 ! DRY SNOW-FREE LOW-VEG
   IF(LEVGEN)THEN
     IF (KSOTY(JL)> 0_JPIM) THEN
-      JS=KSOTY(JL)
-      ZWCP=1.0_JPRB/(RWCAPM(JS)-RWPWPM(JS))
-      ZPROP = MAX(0.0_JPRB,MIN(1.0_JPRB,(PWS1(JL)-RWPWPM(JS))*ZWCP ) )
+      ZWCP=1.0_JPRB/(RWCAPM3D(JL,1_JPIM)-RWPWPM3D(JL,1_JPIM))
+      ZPROP = MAX(0.0_JPRB,MIN(1.0_JPRB,(PWS1(JL)-RWPWPM3D(JL,1_JPIM))*ZWCP ) )
     ELSE
       ZPROP = 1.0_JPRB
     ENDIF
@@ -713,6 +604,16 @@ DO JSW=1,KSW
       ZADTI2=ZALBICE_AN
       ZAPTI2=ZALBICE_AN
     ENDIF
+    IF (LDLAND(JL))THEN ! land-ice
+      IF (LDNH(JL)) THEN
+        ! 0.40 as used in Avanzi et al. for land ice...
+        ZADTI2=0.40_JPRB !0.60_JPRB
+        ZAPTI2=0.40_JPRB !0.60_JPRB
+      ELSE
+        ZADTI2=0.40_JPRB !*0.60_JPRB
+        ZAPTI2=0.40_JPRB !*0.60_JPRB
+      ENDIF
+    ENDIF
 
 ! SNOW ON LOW-VEG+BARE-SOIL
     
@@ -741,6 +642,10 @@ DO JSW=1,KSW
       ZADTI5 = MIN(0.98_JPRB, MAX(0.02_JPRB, ZADTI5)) ! Security
     ENDIF
     ZAPTI5 = ZADTI5 ! Direct albedo = Diffuse albedo
+    IF (.NOT. LDLAND(JL) .AND. LESNICE) THEN ! Snow over sea-ice
+      ZADTI5=ZADTI2
+      ZAPTI5=ZAPTI2
+    ENDIF
     !UPDATE FOR URBAN SNOW AS A FUNCTION OF SNOW COVER (Jarvi et al. 2014 - upto 0.85)
     ! Assume linear relationship from 0.18-0.85
     IF (LEURBAN) THEN

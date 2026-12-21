@@ -1,11 +1,13 @@
-
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+SUBROUTINE SUPHEC(KULOUT)
+
 
 !**** *SUPHEC - INITIALISES PHYSICAL CONSTANTS OF UNCERTAIN VALUE.
 !               WITHIN THE E.C.M.W.F. PHYSICS PACKAGE
@@ -65,67 +67,9 @@
 !        I. Ayan-Miguez       Oct 2023    Include reading of surface global parameters
 !     ----------------------------------------------------------------
 
-SUBROUTINE SUPHEC(KULOUT)
-
-
-!**** *SUPHEC - INITIALISES PHYSICAL CONSTANTS OF UNCERTAIN VALUE.
-!               WITHIN THE E.C.M.W.F. PHYSICS PACKAGE
-
-!     PURPOSE.
-!     --------
-
-!          THIS ROUTINE SETS THE VALUES FOR THE PHYSICAL CONSTANTS USED
-!     IN THE PARAMETERIZATION ROUTINES WHENEVER THESE VALUES ARE NOT
-!     KNOWN WELL ENOUGH TO FORBID ANY TUNING OR WHENEVER THEY ARE
-!     SUBJECT TO AN ARBITRARY CHOICE OF THE MODELLER. THESE CONSTANTS
-!     ARE DISTRIBUTED IN COMMON DECKS *YOEXXXX* WHERE XXXX CORRESPONDS
-!     TO THE INDIVIDUAL PHYSICAL PARAMETRIZATION
-
-!**   INTERFACE.
-!     ----------
-
-!          *SUPHEC* IS CALLED FROM *SUPHY*
-
-!     METHOD.
-!     -------
-
-!          NONE.
-
-!     EXTERNALS.
-!     ----------
-
-!          *SUVDFS*, *SUVDF*, *SUVEG*, *SUSOIL*, *SURDI*
-
-
-!     REFERENCE.
-!     ----------
-
-!          SEE PHYSICAL ROUTINES FOR AN EXACT DEFINITION OF THE
-!     CONSTANTS.
-
-!     AUTHOR.
-!     -------
-!          J.-J. MORCRETTE  E.C.M.W.F.    91/06/15  ADAPTATION TO I.F.S.
-
-!     MODIFICATIONS
-!     -------------
-!          J.-F. Mahfouf E.C.M.W.F.       95/03/01 (For 1D surface scheme)
-!        M.Hamrud      01-Oct-2003 CY28 Cleaning
-!        P.Viterbo     24-May-2004 surf library
-!        P. Viterbo   ECMWF   03-12-2004  Include user-defined RTHRFRTI
-!        Y. Takaya    ECMWF   07-10-2008  Include flag for ocean ML
-!        S. Boussetta/G.Balsamo May 2009  Add switch for variable LAI: LELAIV
-!        E. Dutra             16-11-2009  snow 2009 cleaning
-!        S. Boussetta/G.Balsamo May 2010  Include CTESSEL switch LECTESSEL
-!        G.Balsamo/S. Boussetta June 2011 Include switch LEAGS (for modularity CO2&Evap)
-!        R. Hogan             14-01-2019  Changed LE4ALB to NALBEDOSCHEME
-!        A. Agusti-Panareda Nov 2020 Include variable air CO2 switch LEAIRCO2COUP in photosynthesis
-!        A. Agusti-Panareda Jul 2021 Include LEFARQUHAR switch fro photosynthesis
-!        J. McNorton          24-08-2022  Urban tile
-!     ----------------------------------------------------------------
-
 USE PARKIND1  ,ONLY : JPIM     ,JPRB,   JPRD
 USE YOMHOOK   ,ONLY : LHOOK    ,DR_HOOK, JPHOOK
+USE YOS_NAMPARS1, ONLY : TESURF
 USE YOMCST   , ONLY : RD       ,RV       ,RCPD     ,RCPV     ,&
             &RLVTT    ,RLSTT   ,RLMLT    ,RTT      ,RATM     ,&
             &RESTT    ,RPI     ,R        ,RDAY     ,RSIGMA
@@ -137,10 +81,11 @@ USE YOERAD   , ONLY : NSW      ,NTSW     ,LONEWSW  ,LCCNL    ,&
             &LCCNO    ,RCCNSEA ,RCCNLND, NLWEMISS
 USE YOMDPHY  , ONLY : NCSS     ,NTILES , YDSURF , NCSNEC
 USE YOEPHY   , ONLY : RTHRFRTI, LEVGEN   ,LESSRO   ,LESN09   ,&
-            &NALBEDOSCHEME, NEMISSSCHEME,LEOCWA, LEOCCO, LEOCSA, LEOCLA,&
+            &NALBEDOSCHEME, NEMISSSCHEME, NFLAKEV, LEOCWA, LEOCCO, LEOCSA, LEOCLA,&
             &LEFLAKE,LEURBAN,LELAIV ,LECTESSEL, LEAGS, LEAIRCO2COUP, LEFARQUHAR, RLAIINT, & 
-            &LWCOU,LWCOU2W,LWCOUHMF, &
-            &LEOCML,LESNML, LEWARMSTART, LECOLDSTART, NSNMLWS, RALFMINPSN
+            &NCWS, LWCOU,LWCOU2W,LWCOUHMF, LBVOC_EMIS, &
+            &LEOCML,LESNML,LESNICE, LEWARMSTART, LECOLDSTART, NSNMLWS, RALFMINPSN, &
+            &NBVOC_EMIS, BVOC_NAMES, NBVOC_EMIS_DEFAULT, DELTA_DAY_LAI_EMIS_BVOC, TMP_SURF
             
 USE YOEOPTSURF, ONLY : RVR0VT, RVCMAX25, RHUMREL, RA1, RB1, RG0, RGM25, RE_VCMAX, RE_JMAX
 USE YOELW    , ONLY : NSIL     ,TSTAND   ,XP
@@ -151,6 +96,7 @@ USE YOMLUN1S  , ONLY  : NULNAM
 USE YOEVDF    , ONLY  : RVDIFTS
 USE YOS_SURF, ONLY : TSURF, GET_SURF
 USE MPL_MODULE, ONLY : MPL_BARRIER
+USE RDNML_PARAMS, ONLY : RDNML_SNOW, RDNML_SOIL, RDNML_VEG, RDNML_AGS, RDNML_FLAKE, RDNML_EXC, RDNML_URB
 
 IMPLICIT NONE
 
@@ -229,7 +175,7 @@ RTWAT_RTICECU_R=1.0_JPRB/(RTWAT-RTICECU)
 ! Albedo of permanent snow (Antarctica, Greenland) - should match the
 ! value in ifs/setup/su0phy.F90.  0.835 matches the value up to cycle
 ! 46r1.  0.8 would be in better agreement with measurements.
-RALFMINPSN = 0.835_JPRB
+RALFMINPSN = 0.82_JPRB
 
 !     ------------------------------------------------------------------
 
@@ -250,8 +196,8 @@ NSW    = 2
 LONEWSW=.TRUE.
 LCCNL  =.FALSE.
 LCCNO  =.FALSE.
-RCCNSEA = 0.
-RCCNLND = 0.
+RCCNSEA = 0._JPRB
+RCCNLND = 0._JPRB
 ! Number of longwave emissivity intervals
 IF (NEMISSSCHEME == 1) THEN
   NLWEMISS = 6
@@ -265,26 +211,41 @@ CALL SUSWN   (NTSW,NSW)
 
 !     ------------------------------------------------------------------
 
+!*         2b.     READ NAMELISTS
+!                 ------------------------------------
+
+CALL RDNML_SNOW(TMP_SURF)
+CALL RDNML_SOIL(TMP_SURF)
+CALL RDNML_VEG(TMP_SURF)
+CALL RDNML_AGS(TMP_SURF)
+CALL RDNML_FLAKE(TMP_SURF)
+CALL RDNML_EXC(TMP_SURF)
+CALL RDNML_URB(TMP_SURF)
+
+!     ------------------------------------------------------------------
+
 !*         3.     SETTING CONSTANTS FOR SURFACE SCHEME
 !                 ------------------------------------
 LEOCMTKE =.FALSE.
 RCIMIN=0.005_JPRB
 
-CALL SUSURF(KSW=NSW,KCSS=NCSS,KCSNEC=NCSNEC,KSIL=NSIL,KCOM=NCOM,KTILES=NTILES,KTSW=NTSW,KLWEMISS=NLWEMISS,&
+CALL SUSURF(KSW=NSW,KCSS=NCSS,KCWS=NCWS,KCSNEC=NCSNEC,KSIL=NSIL,KCOM=NCOM,KTILES=NTILES,KTSW=NTSW,KLWEMISS=NLWEMISS,&
+    & KBVOC_EMIS=NBVOC_EMIS,KBVOC_DELTA_DAY_LAI=DELTA_DAY_LAI_EMIS_BVOC, &
     & LD_LEFLAKE=LEFLAKE,LD_LEURBAN=LEURBAN, LD_LEOCML=LEOCML, LD_LOCMLTKE=LEOCMTKE,&
     & LD_LWCOU=LWCOU,LD_LWCOU2W=LWCOU2W,LD_LWCOUHMF=LWCOUHMF, &
     & LD_LLCCNL=LCCNL,LD_LLCCNO=LCCNO,LD_LEVGEN=LEVGEN,LD_LESSRO=LESSRO,&
     & LD_LELAIV=LELAIV,LD_LECTESSEL=LECTESSEL,LD_LEAGS=LEAGS,&
     & LD_LEFARQUHAR=LEFARQUHAR, LD_LEAIRCO2COUP=LEAIRCO2COUP,&
     & LD_LESN09=LESN09,&
-    & LD_LESNML=LESNML,LD_LEOCWA=LEOCWA,LD_LEOCCO=LEOCCO,LD_LEOCSA=LEOCSA,LD_LEOCLA=LEOCLA,&
-    & KALBEDOSCHEME=NALBEDOSCHEME,KEMISSSCHEME=NEMISSSCHEME,&
+    & LD_LESNML=LESNML,LD_LESNICE=LESNICE,LD_LEOCWA=LEOCWA,LD_LEOCCO=LEOCCO,LD_LEOCSA=LEOCSA,LD_LEOCLA=LEOCLA,&
+    & KALBEDOSCHEME=NALBEDOSCHEME,KEMISSSCHEME=NEMISSSCHEME,KFLAKEV=NFLAKEV,&
     & LD_LSCMEC=LSCMEC,LD_LROUGH=LROUGH,PEXTZ0M=REXTZ0M,PEXTZ0H=REXTZ0H,&
+    & LD_LBVOC=LBVOC_EMIS, BVOC_NAMES=BVOC_NAMES, &
     & PTHRFRTI=RTHRFRTI,PTSTAND=TSTAND,PXP=XP,PRCCNSEA=RCCNSEA,PRCCNLND=RCCNLND,&
     & PRLAIINT=RLAIINT,PRSUN=RSUN,PRCORIOI=1._JPRB,PRPLRG=1._JPRB,PNSNMLWS=NSNMLWS,&
     & PRVR0VT=RVR0VT,PRVCMAX25=RVCMAX25,PRHUMREL=RHUMREL,PRA1=RA1,PRB1=RB1,PRG0=RG0,PRGM25=RGM25,&
     & PRE_VCMAX=RE_VCMAX,PRE_JMAX=RE_JMAX,&  
-    & YDSURF=YDSURF,PRALFMINPSN=RALFMINPSN,PRCIMIN=RCIMIN) 
+    & YDSURF=YDSURF,PRALFMINPSN=RALFMINPSN,PRCIMIN=RCIMIN, TMP_SURF=TMP_SURF) 
 
 !GPB change
 !CALL SUVEG
@@ -348,6 +309,7 @@ WRITE(UNIT=KULOUT,FMT='('' YSURF%YSOIL%LESOILCOND  = '',L5)') YSURF%YSOIL%LESOIL
 WRITE(UNIT=KULOUT,FMT='('' YSURF%YSOIL%LESNWBCON  = '',L5)') YSURF%YSOIL%LESNWBCON
 WRITE(UNIT=KULOUT,FMT='('' YSURF%YSOIL%LEROLAKE  = '',L5)') YSURF%YSOIL%LEROLAKE
 WRITE(UNIT=KULOUT,FMT=*) 'RVDIFTS = ',RVDIFTS
+WRITE(UNIT=KULOUT,FMT=*) 'NCSS,NCWS = ',NCSS,NCWS
 WRITE(UNIT=KULOUT,FMT='('' SUPHEC IS OVER '')')
 
 !     ------------------------------------------------------------------

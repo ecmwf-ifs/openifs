@@ -36,7 +36,7 @@ REAL   (KIND=JPRB),INTENT(INOUT)   :: PAER_INFO(KLON,KLEV)
 !  Local variables
 !-----------------------------------------------------------------------
 INTEGER(KIND=JPIM)        :: JTROPOP(KLON)
-REAL(KIND=JPRB),PARAMETER :: ZXR = 0.07E-6, ZXMED = 1.76  ! def. of aerosol distribution
+REAL(KIND=JPRB),PARAMETER :: ZXR = 0.07E-6_JPRB, ZXMED = 1.76_JPRB  ! def. of aerosol distribution
 REAL(KIND=JPRB)           :: ZXN, ZTEMP, ZND(NBINS)
 ! LOGICAL                   :: LL_PRESENCE_STS
 
@@ -57,7 +57,7 @@ IF (KSTEP == 0_JPIM) THEN
       CALL BASCOE_SAGE_NUMBER_DENSITY( PRSF1(JL,JK), ABS(PLAT(JL)), ZXR, ZXMED, ZXN )
 
       ! Scale to something more realistic (Post-Pinatubo)
-      ZXN = ZXN * 0.2
+      ZXN = ZXN * 0.2_JPRB
       
       ! fill field for later use
       PAER_INFO(JL,JK) = ZXN
@@ -84,7 +84,7 @@ DO JL=KIDIA,KFDIA
     ZXN = PAER_INFO(JL,JK)
 
     ZTEMP = MAX( PTP(JL,JK), 200._JPRB )
-    CALL BASCOE_INITSP( ZXN*1.0E-6, ZXR, ZXMED, ZTEMP, PRSF1(JL,JK), ZND )
+    CALL BASCOE_INITSP( ZXN*1.0E-6_JPRB, ZXR, ZXMED, ZTEMP, PRSF1(JL,JK), ZND )
 !VH Try simple climatology
 !VH    CALL BASCOE_INITSP( 0._JPRB, ZXR, ZXMED, ZTEMP, PRSF1(JL,JK), ZND )
     DO JN = 1, NBINS
@@ -146,7 +146,7 @@ DO JL=KIDIA,KFDIA
 
 
     
-    END IF
+    ENDIF
 
     !write(NULOUT,*)'SAD CLIM OK'
 

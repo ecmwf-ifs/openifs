@@ -91,7 +91,7 @@ SUBROUTINE SUECSO4 ( YD_RAERSO4, KCMIPFIXYR, KINDAT, KMINUT )
   !! on first call to routine, YD_RAERSO4 has not yet been initialized
   IF (YD_RAERSO4%NLAT==-1) THEN
     CALL LINK_DATAFILES
-  END IF
+  ENDIF
 
 !*         1.0    FIND ACTUAL DATE AND TIME (UP TO THE MINUTE)
 !                 --------------------------------------------
@@ -107,7 +107,7 @@ IF (KCMIPFIXYR>0) IYR=KCMIPFIXYR ! If using perpetual CMIP forcing
 !-Assume that data is valid for the year 05 within a decade
 
   IYR5 =IYR-5
-  IDEC1=IYR5/10 ; ZWDEC(2)=0.1*IYR5-IDEC1
+  IDEC1=IYR5/10 ; ZWDEC(2)=0.1_JPRB*IYR5-IDEC1
   IDEC2=IDEC1+1 ; ZWDEC(1)=1.0_JPRB-ZWDEC(2)
 
   IDEC1=MAX(INFDECSO4,MIN(IDEC1,INLDECSO4))

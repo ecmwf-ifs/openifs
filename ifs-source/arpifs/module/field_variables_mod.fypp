@@ -16,6 +16,7 @@
 #:set gmvs = config.groups['GMVS']
 #:set gfl = config.groups['GFL']
 #:set variables = gmv.variables + gmvs.variables + gfl.variables
+ 
 
 MODULE FIELD_VARIABLES_MOD
   ! The FIELD_VARIABLES type provides namespaced access to all core
@@ -29,33 +30,29 @@ MODULE FIELD_VARIABLES_MOD
   ! objects are pointing to the correct sub-arrry block.
 
 USE PARKIND1, ONLY: JPIM, JPRB
-USE VARIABLE_MODULE, ONLY: VARIABLE_2D, VARIABLE_3D, VARIABLE_4D
-#ifdef PARKIND1_SINGLE
-USE VARIABLE_MODULE, ONLY: VARIABLE_D2D, VARIABLE_D3D, VARIABLE_D4D
-#endif
+USE VARIABLE_MODULE, ONLY: VARIABLE_2RB, VARIABLE_2RD, VARIABLE_3RB, &
+  & VARIABLE_4RB
 USE YOMGMV, ONLY : TGMV
 USE YOMGFL, ONLY : TGFL
 
 IMPLICIT NONE
 
-TYPE GEOMETRY_VARIABLES
+PRIVATE
+
+TYPE, PUBLIC :: GEOMETRY_VARIABLES
 #:set geometry_variables_s = ['RCORI', 'RCORIC', 'GEMU', 'GSQM2', 'GELAM', 'GELAT', &
 & 'GECLO', 'GESLO', 'GM', 'GMAPPA', 'GOMVRL', 'GOMVRM', 'GNORDL', 'GNORDM', 'GNORDLCL', &
 & 'GNORDMCL', 'GNORDMCM', 'GAW', 'OROG', 'OROGL', 'OROGM', 'RINDX', 'RINDY', 'RATATH',  &
-& 'RATATX']
+& 'RATATX',  'OROGLL', 'OROGMM', 'OROGLM', 'GEXCO', 'GEYCO', 'GEZCO']
 #:set geometry_variables_d = ['RCOLON', 'RSILON']
 #:set geometry_variables = geometry_variables_s + geometry_variables_d
 
   ! Variables for arrays specific to the geometry
-#:for var in geometry_variables_s
-  TYPE(VARIABLE_2D) :: ${var}$
+#:for var in geometry_variables_s 
+  TYPE(VARIABLE_2RB) :: ${var}$
 #:endfor
 #:for var in geometry_variables_d
-#ifdef PARKIND1_SINGLE
-  TYPE(VARIABLE_D2D) :: ${var}$
-#else
-  TYPE(VARIABLE_2D) :: ${var}$
-#endif
+  TYPE(VARIABLE_2RD) :: ${var}$
 #:endfor
 
 CONTAINS
@@ -65,47 +62,46 @@ END TYPE GEOMETRY_VARIABLES
 
 TYPE ECPHYS_VARIABLES
   ! Variables for arrays in EC_PHYS_FIELDS_MOD
-  TYPE(VARIABLE_3D) :: USTRTI  ! E-W  SURFACE STRESS
-  TYPE(VARIABLE_3D) :: VSTRTI  ! N-S  SURFACE STRESS
-  TYPE(VARIABLE_3D) :: AHFSTI  ! SURFACE SENSIBLE HEAT FLUX
-  TYPE(VARIABLE_3D) :: EVAPTI  ! EVAPORATION
-  TYPE(VARIABLE_3D) :: TSKTI   ! SKIN TEMPERATURE
+  TYPE(VARIABLE_3RB) :: USTRTI  ! E-W  SURFACE STRESS
+  TYPE(VARIABLE_3RB) :: VSTRTI  ! N-S  SURFACE STRESS
+  TYPE(VARIABLE_3RB) :: AHFSTI  ! SURFACE SENSIBLE HEAT FLUX
+  TYPE(VARIABLE_3RB) :: EVAPTI  ! EVAPORATION
+  TYPE(VARIABLE_3RB) :: TSKTI   ! SKIN TEMPERATURE
 END TYPE ECPHYS_VARIABLES
 
 TYPE RADIATION_VARIABLES
   ! Variables for arrays specific to radiation
-  TYPE(VARIABLE_3D) :: EMTD      ! longwave net flux
-  TYPE(VARIABLE_3D) :: TRSW      ! shortwave net transmissivity (multiply by incoming SW to get flux)
-  TYPE(VARIABLE_3D) :: EMTC      ! clear-sky net longwave flux
-  TYPE(VARIABLE_3D) :: TRSC      ! clear-sky net shortwave transmissivity
-  TYPE(VARIABLE_3D) :: EMTU
-  TYPE(VARIABLE_4D) :: TAUAER    ! prognostic aerosol variable for radiation and clouds
-  TYPE(VARIABLE_2D) :: SRSWD     ! downward SW radiation at the surface
-  TYPE(VARIABLE_3D) :: SRLWD     ! downward LW radiation at the surface
-  TYPE(VARIABLE_2D) :: SRLWDC    ! clear-sky downward LW radiation at the surface
-  TYPE(VARIABLE_2D) :: SRSWDC    ! clear-sky downward SW radiation at the surface
-  TYPE(VARIABLE_2D) :: SRSWDCS   ! clear-sky NET SW radiation at the surface
-  TYPE(VARIABLE_2D) :: SRLWDCS   ! clear-sky NET LW radiation at the surface
-  TYPE(VARIABLE_2D) :: SRSWDV    ! downward SW visible radiation at the surface
-  TYPE(VARIABLE_2D) :: SRSWDUV   ! downward SW ultraviolet/visible radiation at the surface
-  TYPE(VARIABLE_2D) :: EDRO
-  TYPE(VARIABLE_2D) :: SRSWPAR   ! downward SW PAR radiation at the surface
-  TYPE(VARIABLE_2D) :: SRSWUVB   ! downward UV-B radiation at the surface
-  TYPE(VARIABLE_2D) :: SRSWPARC  ! downward clear-sky SW PAR radiation at the surface
-  TYPE(VARIABLE_2D) :: SRSWTINC  ! TOA incident solar radiation
-  TYPE(VARIABLE_2D) :: RMOON     ! M-F military application
-  TYPE(VARIABLE_2D) :: SRFDIR    ! total sky direct downward SW radiation
-  TYPE(VARIABLE_2D) :: SRCDIR    ! clear-sky direct downward SW radiation
-  TYPE(VARIABLE_3D) :: DERIVATIVELW  ! derivative to update LW radiation between calls to full radiation scheme
+  TYPE(VARIABLE_3RB) :: EMTD      ! longwave net flux
+  TYPE(VARIABLE_3RB) :: TRSW      ! shortwave net transmissivity (multiply by incoming SW to get flux)
+  TYPE(VARIABLE_3RB) :: EMTC      ! clear-sky net longwave flux
+  TYPE(VARIABLE_3RB) :: TRSC      ! clear-sky net shortwave transmissivity
+  TYPE(VARIABLE_3RB) :: EMTU
+  TYPE(VARIABLE_4RB) :: TAUAER    ! prognostic aerosol variable for radiation and clouds
+  TYPE(VARIABLE_2RB) :: SRSWD     ! downward SW radiation at the surface
+  TYPE(VARIABLE_3RB) :: SRLWD     ! downward LW radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRLWDC    ! clear-sky downward LW radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRSWDC    ! clear-sky downward SW radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRSWDCS   ! clear-sky NET SW radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRLWDCS   ! clear-sky NET LW radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRSWDV    ! downward SW visible radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRSWDUV   ! downward SW ultraviolet/visible radiation at the surface
+  TYPE(VARIABLE_2RB) :: EDRO
+  TYPE(VARIABLE_2RB) :: SRSWPAR   ! downward SW PAR radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRSWUVB   ! downward UV-B radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRSWPARC  ! downward clear-sky SW PAR radiation at the surface
+  TYPE(VARIABLE_2RB) :: SRSWTINC  ! TOA incident solar radiation
+  TYPE(VARIABLE_2RB) :: RMOON     ! M-F military application
+  TYPE(VARIABLE_2RB) :: SRFDIR    ! total sky direct downward SW radiation
+  TYPE(VARIABLE_2RB) :: SRCDIR    ! clear-sky direct downward SW radiation
+  TYPE(VARIABLE_3RB) :: DERIVATIVELW  ! derivative to update LW radiation between calls to full radiation scheme
 END TYPE RADIATION_VARIABLES
 
-TYPE FIELD_VARIABLES
+TYPE, PUBLIC :: FIELD_VARIABLES
 #:for v in variables
 #:if v.array == 1
-  TYPE(VARIABLE_${v.dim}$D), ALLOCATABLE :: ${v.name}$_G(:)  ! ${v.comment}$
-  TYPE(VARIABLE_${v.dim}$D), POINTER :: ${v.name}$(:)  ! ${v.comment}$
+  TYPE(VARIABLE_${v.dim}$RB), ALLOCATABLE :: ${v.name}$ (:)  ! ${v.comment}$
 #:else
-  TYPE(VARIABLE_${v.dim}$D) :: ${v.name}$  ! ${v.comment}$
+  TYPE(VARIABLE_${v.dim}$RB) :: ${v.name}$  ! ${v.comment}$
 #:endif
 #:endfor
 
@@ -113,11 +109,11 @@ TYPE FIELD_VARIABLES
   TYPE(ECPHYS_VARIABLES) :: ECPHYS
   TYPE(RADIATION_VARIABLES) :: RADIATION
 
+  TYPE(VARIABLE_3RB), ALLOCATABLE :: GFL_PTR (:)
+
 CONTAINS
   ! PROCEDURE :: CLONE => FIELD_VARIABLES_CLONE
-  PROCEDURE :: CLONE_ARRAYS => FIELD_VARIABLES_CLONE_ARRAYS
   PROCEDURE :: UPDATE_VIEW => FIELD_VARIABLES_UPDATE_VIEW
-  PROCEDURE :: RESET_ARRAYS => FIELD_VARIABLES_RESET_ARRAYS
   PROCEDURE :: FINAL => FIELD_VARIABLES_FINAL
   ! Timestepping utilities
   PROCEDURE :: GFL_PH9TOT0 => FIELD_VARIABLES_GFL_PH9TOT0
@@ -127,72 +123,39 @@ END TYPE FIELD_VARIABLES
 
 CONTAINS
 
-!   FUNCTION FIELD_VARIABLES_CLONE(SELF) RESULT(NEWOBJ)
-!     ! Replicate objects by deep-copying through associated object pointers
-!     !
-!     ! This is required create per-thread replication of the data view pointers
-!     ! under the fields associated with these variables.
-!     CLASS(FIELD_VARIABLES) :: SELF
-!     TYPE(FIELD_VARIABLES) :: NEWOBJ
-!     INTEGER(KIND=JPIM) :: I
 
-! #:for v in variables
-! #:if v.array == 1
-!     IF (ALLOCATED(SELF%${v.name}$)) THEN
-!       ALLOCATE(NEWOBJ%${v.name}$(SIZE(SELF%${v.name}$)))
-!       DO I=1, SIZE(SELF%${v.name}$)
-!         NEWOBJ%${v.name}$(I) = SELF%${v.name}$(I)%CLONE()
-!       END DO
-!     END IF
-! #:else
-!     NEWOBJ%${v.name}$ = SELF%${v.name}$%CLONE()
-! #:endif
-! #:endfor
-!   END FUNCTION FIELD_VARIABLES_CLONE
 
-  SUBROUTINE FIELD_VARIABLES_CLONE_ARRAYS(SELF)
-    ! Replicate variable arrays by allocating a thread-local copy and
-    ! associating its variables with the underpinning storage fields.
-    !
-    ! This is required ensure that per-thread data view pointers under
-    ! variables don't alias.
-    CLASS(FIELD_VARIABLES) :: SELF
-    INTEGER(KIND=JPIM) :: I
-
-#:for v in variables
-#:if v.array == 1
-    ! Allocate a thread-local copy of the array
-    NULLIFY(SELF%${v.name}$)
-    ALLOCATE(SELF%${v.name}$(SIZE(SELF%${v.name}$_G)))
-
-    DO I=1, SIZE(SELF%${v.name}$_G)
-      ! Associate underpinning storage objects with thread-local variables
-      IF (ASSOCIATED(SELF%${v.name}$_G(I)%FT0))  SELF%${v.name}$(I)%FT0 => SELF%${v.name}$_G(I)%FT0
-      IF (ASSOCIATED(SELF%${v.name}$_G(I)%FT1))  SELF%${v.name}$(I)%FT1 => SELF%${v.name}$_G(I)%FT1
-      IF (ASSOCIATED(SELF%${v.name}$_G(I)%FT9))  SELF%${v.name}$(I)%FT9 => SELF%${v.name}$_G(I)%FT9
-      IF (ASSOCIATED(SELF%${v.name}$_G(I)%FPH9)) SELF%${v.name}$(I)%FPH9=> SELF%${v.name}$_G(I)%FPH9
-      IF (ASSOCIATED(SELF%${v.name}$_G(I)%FDL))  SELF%${v.name}$(I)%FDL => SELF%${v.name}$_G(I)%FDL
-      IF (ASSOCIATED(SELF%${v.name}$_G(I)%FDM))  SELF%${v.name}$(I)%FDM => SELF%${v.name}$_G(I)%FDM
-    END DO
-#:endif
-#:endfor
-  END SUBROUTINE FIELD_VARIABLES_CLONE_ARRAYS
 
   SUBROUTINE FIELD_VARIABLES_UPDATE_VIEW(SELF, BLOCK_INDEX)
     ! Update the internal data view pointers of all associated variables
     CLASS(FIELD_VARIABLES) :: SELF
     INTEGER(KIND=JPIM), INTENT(IN) :: BLOCK_INDEX
-    INTEGER(KIND=JPIM) :: I
+    INTEGER(KIND=JPIM) :: JFLD, INPTR
 
+#:set flds = ['P', 'T0', 'T1', 'T9', 'PH9', 'DL', 'DM', 'DL9', 'DM9']
+
+    INPTR = 1
 #:for v in variables
-#:if v.array == 1
+  #:if v.array == 1
     ! Note, we assume allocation of size 0 for inactive variables!
-    DO I=1, SIZE(SELF%${v.name}$)
-      CALL SELF%${v.name}$(I)%UPDATE_VIEW(BLOCK_INDEX)
-    END DO
-#:else
+    DO JFLD=1, SIZE(SELF%${v.name}$)
+      CALL SELF%${v.name}$(JFLD)%UPDATE_VIEW(BLOCK_INDEX)
+    #:if v in gfl.variables
+      #:for fld in flds
+      SELF%GFL_PTR (INPTR)%${fld}$ => SELF%${v.name}$(JFLD)%${fld}$
+      #:endfor
+      INPTR = INPTR + 1
+    #:endif
+    ENDDO
+  #:else
     CALL SELF%${v.name}$%UPDATE_VIEW(BLOCK_INDEX)
-#:endif
+    #:if v in gfl.variables
+      #:for fld in flds
+    SELF%GFL_PTR (INPTR)%${fld}$ => SELF%${v.name}$%${fld}$
+      #:endfor
+    INPTR = INPTR + 1
+    #:endif
+  #:endif
 #:endfor
 
     ! Manually update variables in ECPHYS sub-type
@@ -213,35 +176,20 @@ CONTAINS
 
 #:for v in variables
 #:if v.array == 1
-    IF (ALLOCATED(SELF%${v.name}$_G)) THEN
+    IF (ALLOCATED(SELF%${v.name}$)) THEN
       DO I=1, SIZE(SELF%${v.name}$)
         CALL SELF%${v.name}$(I)%FINAL()
-      END DO
-      DEALLOCATE(SELF%${v.name}$_G)
-      NULLIFY(SELF%${v.name}$)
-    END IF
+      ENDDO
+      DEALLOCATE(SELF%${v.name}$)
+    ENDIF
 #:else
     CALL SELF%${v.name}$%FINAL()
 #:endif
 #:endfor
+
+  DEALLOCATE (SELF%GFL_PTR)
+
   END SUBROUTINE FIELD_VARIABLES_FINAL
-
-  SUBROUTINE FIELD_VARIABLES_RESET_ARRAYS(SELF)
-    ! Deallocate and reset thread-local variables arrays.
-    !
-    ! This ensures we are not leaking thread-local objects and should
-    ! be done after parallel regions.
-    CLASS(FIELD_VARIABLES), TARGET :: SELF
-    INTEGER(KIND=JPIM) :: I
-
-#:for v in variables
-#:if v.array == 1
-    ! Deallocate and reset thread-local variables arrays
-    DEALLOCATE(SELF%${v.name}$)
-    SELF%${v.name}$ => SELF%${v.name}$_G
-#:endif
-#:endfor
-  END SUBROUTINE FIELD_VARIABLES_RESET_ARRAYS
 
   SUBROUTINE FIELD_VARIABLES_GFL_PH9TOT0(SELF)
     ! Utility routine that aliases the PH9 field of GLF variables with T0
@@ -252,7 +200,7 @@ CONTAINS
 #:if v.array == 1
     DO I=1, SIZE(SELF%${v.name}$)
       CALL SELF%${v.name}$(I)%PH9TOT0()
-    END DO
+    ENDDO
 #:else
     CALL SELF%${v.name}$%PH9TOT0()
 #:endif
@@ -268,7 +216,7 @@ CONTAINS
 #:if v.array == 1
     DO I=1, SIZE(SELF%${v.name}$)
       CALL SELF%${v.name}$(I)%PH9TOT9()
-    END DO
+    ENDDO
 #:else
     CALL SELF%${v.name}$%PH9TOT9()
 #:endif

@@ -44,48 +44,191 @@ USE YOMDYN, ONLY : TDYN
 
 IMPLICIT NONE
 
+PRIVATE
+
 #:for group in prognostic
-TYPE SURFACE_VIEW_GROUP_${group.name}$
+TYPE, PUBLIC :: SURFACE_VIEW_GROUP_${group.name}$
 #:for v in group.variables
 #:set shape = shapes[group.dimension] if v.array else shapes[group.dimension-1]
   REAL(KIND=JPRB), POINTER :: ${'P%s_T0(%s)' % (v.name, shape)}$   ! ${v.comment}$
   REAL(KIND=JPRB), POINTER :: ${'P%s_T1(%s)' % (v.name, shape)}$   ! ${v.comment}$
   REAL(KIND=JPRB), POINTER :: ${'P%s_T9(%s)' % (v.name, shape)}$   ! ${v.comment}$
-  #:if v.array
-  #:else
-    #:if group.dimension == 2
-!>REAL(KIND=JPRB)          :: P${v.name}$_T0 (YDCPG_OPTS%KLON)
-!>REAL(KIND=JPRB)          :: P${v.name}$_T1 (YDCPG_OPTS%KLON)
-!>REAL(KIND=JPRB)          :: P${v.name}$_T9 (YDCPG_OPTS%KLON)
-    #:elif group.dimension == 3
-!>REAL(KIND=JPRB)          :: P${v.name}$_T0 (YDCPG_OPTS%KLON, YDCPG_OPTS%YRSURF_DIMS%YSP_${group.short}$D%NLEVS)
-!>REAL(KIND=JPRB)          :: P${v.name}$_T1 (YDCPG_OPTS%KLON, YDCPG_OPTS%YRSURF_DIMS%YSP_${group.short}$D%NLEVS)
-!>REAL(KIND=JPRB)          :: P${v.name}$_T9 (YDCPG_OPTS%KLON, YDCPG_OPTS%YRSURF_DIMS%YSP_${group.short}$D%NLEVS)
-    #:endif
-  #:endif
 #:endfor
 #:set shape = shapes[group.dimension-1]
   REAL(KIND=JPRB), POINTER :: PGROUP(:,${shape}$)
 
   TYPE(SURFACE_VARIABLE_GROUP_${group.name}$), POINTER :: VARIABLE_GROUP
 #:for v in group.variables
-  CLASS(FIELD_${group.dimension}$RB), POINTER :: F_${v.name}$_T0=>NULL(), F_${v.name}$_T1=>NULL(), F_${v.name}$_T9=>NULL()
+  CLASS (FIELD_${group.dimension}$RB), POINTER :: F_${v.name}$_T0=>NULL(), F_${v.name}$_T1=>NULL(), F_${v.name}$_T9=>NULL()
 #:endfor
-  CLASS(FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP
+  CLASS (FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP
 
 CONTAINS
   PROCEDURE :: INIT => SURFACE_VIEW_GROUP_${group.name}$_INIT
   PROCEDURE :: UPDATE_VIEW => SURFACE_VIEW_GROUP_${group.name}$_UPDATE_VIEW
-  PROCEDURE :: SET9TO0 => SURFACE_VIEW_GROUP_${group.name}$_SET9TO0
-  PROCEDURE :: SET1TO9 => SURFACE_VIEW_GROUP_${group.name}$_SET1TO9
-  PROCEDURE :: SET1TO0 => SURFACE_VIEW_GROUP_${group.name}$_SET1TO0
-  PROCEDURE :: SET0TO1 => SURFACE_VIEW_GROUP_${group.name}$_SET0TO1
-  PROCEDURE :: PHTFILT => SURFACE_VIEW_GROUP_${group.name}$_PHTFILT
+
+#:for method in ['SET9TO0', 'SET1TO9', 'SET1TO0', 'SET0TO1', 'PHTFILT']
+  PROCEDURE :: ${method}$                    => SURFACE_VIEW_GROUP_${group.name}$_${method}$
+  PROCEDURE :: ${method}$_HOST_PARALLEL      => SURFACE_VIEW_GROUP_${group.name}$_${method}$_HOST_PARALLEL
+  PROCEDURE :: ${method}$_DEVICE_PARALLEL    => SURFACE_VIEW_GROUP_${group.name}$_${method}$_DEVICE_PARALLEL
+#:endfor
+
+  PROCEDURE :: FINAL => SURFACE_VIEW_GROUP_${group.name}$_FINAL
 END TYPE SURFACE_VIEW_GROUP_${group.name}$
 
 #:endfor
 
+#:set dims = [2, 3]
+
+INTERFACE ASSIGN_HOST
+#:for dim in dims
+  MODULE PROCEDURE ASSIGN${dim}$_HOST 
+#:endfor
+END INTERFACE
+
+INTERFACE ASSIGN_DEVICE
+#:for dim in dims
+  MODULE PROCEDURE ASSIGN${dim}$_DEVICE
+#:endfor
+END INTERFACE
+
+INTERFACE PHTFILT_HOST
+#:for dim in dims
+  MODULE PROCEDURE PHTFILT${dim}$_HOST
+#:endfor
+END INTERFACE
+
+INTERFACE PHTFILT_DEVICE
+#:for dim in dims
+  MODULE PROCEDURE PHTFILT${dim}$_DEVICE
+#:endfor
+END INTERFACE
+
+#:for dim in dims
+PRIVATE :: ASSIGN${dim}$_HOST 
+PRIVATE :: ASSIGN${dim}$_DEVICE 
+PRIVATE :: PHTFILT${dim}$_HOST 
+PRIVATE :: PHTFILT${dim}$_DEVICE 
+#:endfor
+
+PRIVATE :: ASSIGN_HOST, ASSIGN_DEVICE, PHTFILT_HOST, PHTFILT_DEVICE
+
 CONTAINS
+
+#:for dim in dims
+  SUBROUTINE ASSIGN${dim}$_HOST (FLHS, FRHS)
+  USE FIELD_ACCESS_MODULE, ONLY: GET_HOST_DATA_RDWR, GET_HOST_DATA_RDONLY
+  CLASS (FIELD_${dim}$RB), POINTER :: FLHS, FRHS
+  INTEGER (KIND=JPIM) :: JLON, JBLK
+#:set shape = ",".join ([':'] * dim)
+  REAL (KIND=JPRB), POINTER :: PLHS (${shape}$)
+  REAL (KIND=JPRB), POINTER :: PRHS (${shape}$)
+  
+  PLHS => GET_HOST_DATA_RDWR (FLHS)
+  PRHS => GET_HOST_DATA_RDONLY (FRHS)
+
+!$OMP PARALLEL DO
+  DO JBLK = 1, SIZE (PLHS, ${dim}$)
+#:set ar = ",".join ([':'] * (dim-1) + ['JBLK'])
+    PLHS (${ar}$) = PRHS (${ar}$)
+  ENDDO
+!$OMP END PARALLEL DO
+
+  END SUBROUTINE ASSIGN${dim}$_HOST
+
+  SUBROUTINE ASSIGN${dim}$_DEVICE (FLHS, FRHS)
+  USE FIELD_ACCESS_MODULE, ONLY: GET_DEVICE_DATA_RDWR, GET_DEVICE_DATA_RDONLY
+  CLASS (FIELD_${dim}$RB), POINTER :: FLHS, FRHS
+  INTEGER (KIND=JPIM) :: JLON, JBLK
+#:set shape = ",".join ([':'] * dim)
+  REAL (KIND=JPRB), POINTER :: PLHS (${shape}$)
+  REAL (KIND=JPRB), POINTER :: PRHS (${shape}$)
+#:set ind = range (2, dim)
+#:for i in ind
+  INTEGER (KIND=JPIM) :: I${i}$
+#:endfor
+  
+  PLHS => GET_DEVICE_DATA_RDWR (FLHS)
+  PRHS => GET_DEVICE_DATA_RDONLY (FRHS)
+
+!$ACC PARALLEL LOOP GANG VECTOR COLLAPSE (2) VECTOR_LENGTH (SIZE (PRHS, 1)) PRESENT (PRHS, PLHS)
+  DO JBLK = 1, SIZE (PLHS, ${dim}$)
+    DO JLON = 1, SIZE (PLHS, 1)
+#:for i in reversed (ind)
+      DO I${i}$ = 1, SIZE (PLHS, ${i}$)
+#:endfor
+#:set ar = ",".join (['JLON'] + list (map (lambda i: "I" + str (i), ind)) + ['JBLK'])
+        PLHS (${ar}$) = PRHS (${ar}$)
+#:for i in reversed (ind)
+      ENDDO
+#:endfor
+    ENDDO
+  ENDDO
+!$ACC END PARALLEL 
+
+  END SUBROUTINE ASSIGN${dim}$_DEVICE
+
+  SUBROUTINE PHTFILT${dim}$_HOST (FT0, FT1, FT9, C0, C1)
+  USE FIELD_ACCESS_MODULE, ONLY: GET_HOST_DATA_RDWR, GET_HOST_DATA_RDONLY
+  CLASS (FIELD_${dim}$RB), POINTER :: FT0, FT1, FT9
+  REAL (KIND=JPRB), INTENT (IN) :: C0, C1
+  INTEGER (KIND=JPIM) :: JLON, JBLK
+#:set shape = ",".join ([':'] * dim)
+  REAL (KIND=JPRB), POINTER :: PT0 (${shape}$)
+  REAL (KIND=JPRB), POINTER :: PT1 (${shape}$)
+  REAL (KIND=JPRB), POINTER :: PT9 (${shape}$)
+  
+  PT0 => GET_HOST_DATA_RDWR (FT0)
+  PT1 => GET_HOST_DATA_RDONLY (FT1)
+  PT9 => GET_HOST_DATA_RDWR (FT9)
+
+!$OMP PARALLEL DO
+  DO JBLK = 1, SIZE (PT0, ${dim}$)
+#:set ar = ",".join ([':'] * (dim-1) + ['JBLK'])
+    PT9(${ar}$) = C1 * PT1(${ar}$) + C0 * PT0(${ar}$)
+    PT0(${ar}$) = PT1(${ar}$)
+  ENDDO
+!$OMP END PARALLEL DO
+
+  END SUBROUTINE PHTFILT${dim}$_HOST
+
+  SUBROUTINE PHTFILT${dim}$_DEVICE (FT0, FT1, FT9, C0, C1)
+  USE FIELD_ACCESS_MODULE, ONLY: GET_DEVICE_DATA_RDWR, GET_DEVICE_DATA_RDONLY
+  CLASS (FIELD_${dim}$RB), POINTER :: FT0, FT1, FT9
+  REAL (KIND=JPRB), INTENT (IN) :: C0, C1
+  INTEGER (KIND=JPIM) :: JLON, JBLK
+#:set shape = ",".join ([':'] * dim)
+  REAL (KIND=JPRB), POINTER :: PT0 (${shape}$)
+  REAL (KIND=JPRB), POINTER :: PT1 (${shape}$)
+  REAL (KIND=JPRB), POINTER :: PT9 (${shape}$)
+#:set ind = range (2, dim)
+#:for i in ind
+  INTEGER (KIND=JPIM) :: I${i}$
+#:endfor
+  
+  PT0 => GET_DEVICE_DATA_RDWR (FT0)
+  PT1 => GET_DEVICE_DATA_RDONLY (FT1)
+  PT9 => GET_DEVICE_DATA_RDWR (FT9)
+
+!$ACC PARALLEL LOOP GANG VECTOR COLLAPSE (2) VECTOR_LENGTH (SIZE (PT0, 1)) PRESENT (PT0, PT1, PT9)
+  DO JBLK = 1, SIZE (PT0, ${dim}$)
+    DO JLON = 1, SIZE (PT0, 1)
+#:for i in reversed (ind)
+      DO I${i}$ = 1, SIZE (PT0, ${i}$)
+#:endfor
+#:set ar = ",".join (['JLON'] + list (map (lambda i: "I" + str (i), ind)) + ['JBLK'])
+        PT9(${ar}$) = C1 * PT1(${ar}$) + C0 * PT0(${ar}$)
+        PT0(${ar}$) = PT1(${ar}$)
+#:for i in reversed (ind)
+      ENDDO
+#:endfor
+    ENDDO
+  ENDDO
+!$ACC END PARALLEL 
+
+  END SUBROUTINE PHTFILT${dim}$_DEVICE
+
+#:endfor
 
 #:for group in prognostic
   SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_INIT(SELF, VARIABLE_GROUP)
@@ -110,9 +253,9 @@ CONTAINS
 
     ! Set up the view pointer for each timestep field
 #:for v in group.variables
-    SELF%P${v.name}$_T0 => SELF%F_${v.name}$_T0%GET_VIEW(BLOCK_INDEX)
-    SELF%P${v.name}$_T1 => SELF%F_${v.name}$_T1%GET_VIEW(BLOCK_INDEX)
-    SELF%P${v.name}$_T9 => SELF%F_${v.name}$_T9%GET_VIEW(BLOCK_INDEX)
+    IF(ASSOCIATED(SELF%F_${v.name}$_T0)) SELF%P${v.name}$_T0 => SELF%F_${v.name}$_T0%GET_VIEW(BLOCK_INDEX)
+    IF(ASSOCIATED(SELF%F_${v.name}$_T1)) SELF%P${v.name}$_T1 => SELF%F_${v.name}$_T1%GET_VIEW(BLOCK_INDEX)
+    IF(ASSOCIATED(SELF%F_${v.name}$_T9)) SELF%P${v.name}$_T9 => SELF%F_${v.name}$_T9%GET_VIEW(BLOCK_INDEX)
 #:endfor
 
     IF (ASSOCIATED(SELF%F_GROUP))  SELF%PGROUP => SELF%F_GROUP%GET_VIEW(BLOCK_INDEX)
@@ -123,50 +266,38 @@ CONTAINS
 
   ! Timestepping utility subroutines for prognostics variables
 #:for group in prognostic
-  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET9TO0(SELF)
+
+#:for method in ['SET9TO0', 'SET1TO9', 'SET1TO0', 'SET0TO1']
+#:set tlhs = "T" + method[3:4]
+#:set trhs = "T" + method[6:7]
+  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_${method}$(SELF)
     ! Field update operation for timestepping schemes
     CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
 
 #:for v in group.variables
 #:set shape = shapes[group.dimension-1]
     IF (SELF%VARIABLE_GROUP%V${v.name}$%LACTIVE) THEN
-      SELF%${'P%s_T9(%s)' % (v.name, shape)}$ = SELF%${'P%s_T0(%s)' % (v.name, shape)}$
-    END IF
+      SELF%${'P%s_%s(%s)' % (v.name, tlhs, shape)}$ = SELF%${'P%s_%s(%s)' % (v.name, trhs, shape)}$
+    ENDIF
 #:endfor
-  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET9TO0
+  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_${method}$
 
-  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET1TO9(SELF)
+#:for target in ['HOST', 'DEVICE']
+  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_${method}$_${target}$_PARALLEL(SELF)
     ! Field update operation for timestepping schemes
     CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
 
 #:for v in group.variables
-    IF (SELF%VARIABLE_GROUP%V${v.name}$%LACTIVE) THEN
-      SELF%${'P%s_T1(%s)' % (v.name, shape)}$ = SELF%${'P%s_T9(%s)' % (v.name, shape)}$
-    END IF
+    IF (ASSOCIATED(SELF%F_${v.name}$_T1) .AND. ASSOCIATED(SELF%F_${v.name}$_T9))THEN
+      CALL ASSIGN_${target}$ (SELF%F_${v.name}$_${tlhs}$, SELF%F_${v.name}$_${trhs}$)
+    ENDIF
 #:endfor
-  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET1TO9
 
-  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET1TO0(SELF)
-    ! Field update operation for timestepping schemes
-    CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
+  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_${method}$_${target}$_PARALLEL
 
-#:for v in group.variables
-    IF (SELF%VARIABLE_GROUP%V${v.name}$%LACTIVE) THEN
-      SELF%${'P%s_T1(%s)' % (v.name, shape)}$ = SELF%${'P%s_T0(%s)' % (v.name, shape)}$
-    END IF
 #:endfor
-  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET1TO0
 
-  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET0TO1(SELF)
-    ! Field update operation for timestepping schemes
-    CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
-
-#:for v in group.variables
-    IF (SELF%VARIABLE_GROUP%V${v.name}$%LACTIVE) THEN
-      SELF%${'P%s_T0(%s)' % (v.name, shape)}$ = SELF%${'P%s_T1(%s)' % (v.name, shape)}$
-    END IF
 #:endfor
-  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_SET0TO1
 
   SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_PHTFILT(SELF, YDDYN)
     CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
@@ -179,12 +310,39 @@ CONTAINS
 #:for v in group.variables
 #:set shape = shapes[group.dimension-1]
     IF (SELF%VARIABLE_GROUP%V${v.name}$%LACTIVE) THEN
-      SELF%${'P%s_T9(%s)' % (v.name, shape)}$ = REPSP1*SELF%${'P%s_T1(%s)' % (v.name, shape)}$ &
-       &                                      + ZZPHY*SELF%${'P%s_T0(%s)' % (v.name, shape)}$
-      SELF%${'P%s_T0(%s)' % (v.name, shape)}$ = SELF%${'P%s_T1(%s)' % (v.name, shape)}$
-    END IF
+      IF (ASSOCIATED(SELF%F_${v.name}$_T1) .AND. ASSOCIATED(SELF%F_${v.name}$_T0) &
+      &                                    .AND. ASSOCIATED(SELF%F_${v.name}$_T9))THEN
+        SELF%${'P%s_T9(%s)' % (v.name, shape)}$ = REPSP1*SELF%${'P%s_T1(%s)' % (v.name, shape)}$ &
+         &                                      + ZZPHY*SELF%${'P%s_T0(%s)' % (v.name, shape)}$
+        SELF%${'P%s_T0(%s)' % (v.name, shape)}$ = SELF%${'P%s_T1(%s)' % (v.name, shape)}$
+      ENDIF
+    ENDIF
 #:endfor
   END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_PHTFILT
+
+#:for target in ['HOST', 'DEVICE']
+  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_PHTFILT_${target}$_PARALLEL(SELF, YDDYN)
+    CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
+    TYPE(TDYN), INTENT(IN) :: YDDYN
+    REAL(KIND=JPRB) :: REPSP1, ZZPHY
+
+    REPSP1 = YDDYN%REPSP1
+    ZZPHY = 1.0_JPRB - REPSP1
+
+#:for v in group.variables
+#:set shape = shapes[group.dimension-1]
+    IF (SELF%VARIABLE_GROUP%V${v.name}$%LACTIVE) THEN
+      CALL PHTFILT_${target}$ (SELF%F_${v.name}$_T0, SELF%F_${v.name}$_T1, SELF%F_${v.name}$_T9, ZZPHY, REPSP1)
+    ENDIF
+#:endfor
+  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_PHTFILT_${target}$_PARALLEL
+
+#:endfor
+
+  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_FINAL(SELF)
+    CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
+
+  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_FINAL
 
 #:endfor
 

@@ -1,0 +1,345 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def sitnu_nh (gp, openmp)
+#:if gp
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SITNU_NH${suff}$ (YDCST, YDGEOMETRY, YDDYN, ${dims[0]}$, ${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+& PD, PT, LDSIPRA)
+
+!**** *SITNU_NH${suff}$*   - Continuity equation for semi-implicit.
+
+!     Purpose.
+!     --------
+!           Evaluate operators Tau and Nu in semi-implicit.
+
+!**   Interface.
+!     ----------
+!        *CALL* *SITNU_NH${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        YDCST         : structure containing model constants
+!        YDGEOMETRY    : structure containing geometry
+!        YDDYN         : structure containing dynamics
+#:if gp
+!        KLON : TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!               (PD,PT)
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+!        KDIA : FIRST COLUMN PROCESSED 
+!        KFDIA: LAST COLUMN PROCESSED      
+#:else
+!        KSPEC :TOTAL NUMBER OF COLUMNS IN THE TWO PARAMETER ARRAYS 
+!               (PD,PT), AND PROCESSED
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+#:endif
+!
+!        PD    : DIVERGENCE
+!        PT    : TEMPERATURE
+
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.   None.
+!     ----------
+
+!     Reference.
+!     ----------
+!        ECMWF Research Department documentation of the IFS
+
+!     Author.
+!     -------
+!      Fabrice Voitus *Météo-France*
+!      Original : 15 May 2021
+
+!     Modifications.
+!     --------------
+
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV
+LOGICAL           ,INTENT(IN)    :: LDSIPRA 
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA
+#:endif
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PD(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PT(${dims[0]}$,${dims[1]}$)
+
+!     ------------------------------------------------------------------
+
+REAL(KIND=JPRB) :: ZSDIV(${dimp}$,0:KLEV+1)
+REAL(KIND=JPRB) :: ZSDIV_NH(${dimp}$,0:KLEV+1)
+REAL(KIND=JPRB) :: ZOUT(${dimp}$,0:KLEV)
+REAL(KIND=JPRB) :: ZOUT_NH(${dimp}$,0:KLEV)
+
+
+REAL(KIND=JPRB) :: ZSDIVX(${dimp}$)
+REAL(KIND=JPRB) :: ZSDIVX_NH(${dimp}$)
+
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+REAL(KIND=JPRB) :: ZREC ,ZREC_NH
+REAL(KIND=JPRB) :: ZDETAH
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+
+#include "verdisint.intfb.h"
+
+!     ------------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('SITNU_NH${suff}$',0,ZHOOK_HANDLE)
+
+ASSOCIATE( YDVETA=>YDGEOMETRY%YRVERT_GEOM%YRVETA, YDVFE=>YDGEOMETRY%YRVERT_GEOM%YRVFE, YDCVER=>YDGEOMETRY%YRVERT_GEOM%YRCVER) 
+ASSOCIATE(SIALPH=>YDDYN%SIALPH, SIALPH_NH=>YDDYN%SIALPH_NH, SIDELP=>YDDYN%SIDELP, &
+ & SIDELP_NH=>YDDYN%SIDELP_NH, SILNPR=>YDDYN%SILNPR, SILNPR_NH=>YDDYN%SILNPR_NH,  &
+ & SIRDEL=>YDDYN%SIRDEL, SIRDEL_NH=>YDDYN%SIRDEL_NH, SITLAF_NH=>YDDYN%SITLAF_NH,  & 
+ & SITLAF=>YDDYN%SITLAF, SITR=>YDDYN%SITR, YDDIMV=>YDGEOMETRY%YRDIMV)
+
+!     ------------------------------------------------------------------
+
+!*       1.    SUM DIVERGENCE AND COMPUTES TEMPERATURE.
+!              ----------------------------------------
+
+IF (LDSIPRA) THEN
+  IF (YDCVER%LVERTFE) THEN
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZDETAH)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+    DO JLEV=1,KLEV
+      ZDETAH=YDVETA%VFE_RDETAH(JLEV)
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZSDIV(${indp}$,JLEV)=PD(${inds[0]}$,${inds[1]}$)*SIDELP(JLEV)*ZDETAH
+        ZSDIV_NH(${indp}$,JLEV)=PD(${inds[0]}$,${inds[1]}$)*SIDELP_NH(JLEV)*ZDETAH
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+#:if gp
+    IF (${dimp}$>=1) THEN
+!DEC$ IVDEP
+      ZSDIV(KIDIA:KFDIA,0)=0.0_JPRB
+      ZSDIV(KIDIA:KFDIA,KLEV+1)=0.0_JPRB
+      ZSDIV_NH(KIDIA:KFDIA,0)=0.0_JPRB
+      ZSDIV_NH(KIDIA:KFDIA,KLEV+1)=0.0_JPRB
+      CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,KIDIA,KFDIA,KLEV,ZSDIV,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+      CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,KIDIA,KFDIA,KLEV,ZSDIV_NH,ZOUT_NH,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+    ENDIF
+#:else
+    IF (${dimp}$>=1) THEN
+!DEC$ IVDEP
+      ZSDIV(1:${dimp}$,0)=0.0_JPRB
+      ZSDIV(1:${dimp}$,KLEV+1)=0.0_JPRB
+      ZSDIV_NH(1:${dimp}$,0)=0.0_JPRB
+      ZSDIV_NH(1:${dimp}$,KLEV+1)=0.0_JPRB
+      CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,1,${dimp}$,KLEV,ZSDIV,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+      CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,1,${dimp}$,KLEV,ZSDIV_NH,ZOUT_NH,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+    ENDIF
+#:endif
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZREC,ZREC_NH)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+    DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZREC=1.0_JPRB/SITLAF(JLEV)
+        ZREC_NH=1.0_JPRB/SITLAF_NH(JLEV)
+        PT(${inds[0]}$,${inds[1]}$)=YDCST%RKAPPA*SITR*(ZOUT_NH(${indp}$,JLEV-1)*ZREC_NH-ZOUT(${indp}$,JLEV-1)*ZREC)
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+  ELSE
+
+#:if gp
+  ZSDIVX(KIDIA:KFDIA)=0.0_JPRB
+  ZSDIVX_NH(KIDIA:KFDIA)=0.0_JPRB
+#:else
+  ZSDIVX(:)=0.0_JPRB
+  ZSDIVX_NH(:)=0.0_JPRB
+#:endif
+
+    DO ${inds[1]}$=1,${dims[1]}$
+#:if gp
+      DO ${inds[0]}$=KIDIA,KFDIA
+#:else
+      DO ${inds[0]}$=1,${dims[0]}$
+#:endif
+        PT(${inds[0]}$,${inds[1]}$)=YDCST%RKAPPA*SITR*( &
+         & (SIRDEL_NH(JLEV)*SILNPR_NH(JLEV)*ZSDIVX_NH(${indp}$)-SIRDEL(JLEV)*SILNPR(JLEV)*ZSDIVX(${indp}$)) &
+         & +(SIALPH_NH(JLEV)-SIALPH(JLEV))*PD(${inds[0]}$,${inds[1]}$))
+        ZSDIVX(${indp}$)=ZSDIVX(${indp}$)+PD(${inds[0]}$,${inds[1]}$)*SIDELP(JLEV)
+        ZSDIVX_NH(${indp}$)=ZSDIVX_NH(${indp}$)+PD(${inds[0]}$,${inds[1]}$)*SIDELP_NH(JLEV)
+      ENDDO
+    ENDDO
+
+  ENDIF
+
+ELSE
+
+  IF (YDCVER%LVERTFE) THEN
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZDETAH)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV
+      ZDETAH=YDVETA%VFE_RDETAH(JLEV)
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZSDIV_NH(${indp}$,JLEV)=PD(${inds[0]}$,${inds[1]}$)*SIDELP_NH(JLEV)*ZDETAH
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+#:if gp
+    IF (${dimp}$>=1) THEN
+!DEC$ IVDEP
+      ZSDIV_NH(KIDIA:KFDIA,0)=0.0_JPRB
+      ZSDIV_NH(KIDIA:KFDIA,KLEV+1)=0.0_JPRB
+      CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,KIDIA,KFDIA,KLEV,ZSDIV_NH,ZOUT_NH,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+    ENDIF
+#:else
+    IF (${dimp}$>=1) THEN
+!DEC$ IVDEP
+      ZSDIV_NH(1:${dimp}$,0)=0.0_JPRB
+      ZSDIV_NH(1:${dimp}$,KLEV+1)=0.0_JPRB
+      CALL VERDISINT(YDVFE,YDCVER,'ITOP','11',${dimp}$,1,${dimp}$,KLEV,ZSDIV_NH,ZOUT_NH,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+    ENDIF
+#:endif
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$,ZREC_NH)
+!$OMP DO SCHEDULE(STATIC)
+#:endif
+    DO JLEV=1,KLEV
+#:if gp
+      DO ${indp}$=KIDIA,KFDIA
+#:else
+      DO ${indp}$=1,${dimp}$
+#:endif
+        ZREC_NH=1.0_JPRB/SITLAF_NH(JLEV)
+        PT(${inds[0]}$,${inds[1]}$)=YDCST%RKAPPA*SITR*ZOUT_NH(${indp}$,JLEV-1)*ZREC_NH
+      ENDDO
+    ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+  ELSE
+
+#:if gp
+  ZSDIVX_NH(KIDIA:KFDIA)=0.0_JPRB
+#:else
+  ZSDIVX_NH(:)=0.0_JPRB
+#:endif
+  
+    DO ${inds[1]}$=1,${dims[1]}$
+#:if gp
+      DO ${inds[0]}$=KIDIA,KFDIA
+#:else
+      DO ${inds[0]}$=1,${dims[0]}$
+#:endif
+        PT(${inds[0]}$,${inds[1]}$)=YDCST%RKAPPA*SITR*( SIRDEL_NH(JLEV)*SILNPR_NH(JLEV)*ZSDIVX_NH(${indp}$) &
+         & +SIALPH_NH(JLEV)*PD(${inds[0]}$,${inds[1]}$))
+        ZSDIVX_NH(${indp}$)=ZSDIVX_NH(${indp}$)+PD(${inds[0]}$,${inds[1]}$)*SIDELP_NH(JLEV)
+      ENDDO
+    ENDDO
+
+  ENDIF
+
+ENDIF
+!     ------------------------------------------------------------------
+
+END ASSOCIATE
+END ASSOCIATE
+
+IF (LHOOK) CALL DR_HOOK('SITNU_NH${suff}$',1,ZHOOK_HANDLE)
+
+END SUBROUTINE SITNU_NH${suff}$
+#:enddef
+
+!!======================================================================
+
+MODULE SITNU_NH_MOD
+CONTAINS
+
+!! sitnu_nh_gp.fypp
+$:sitnu_nh (gp=True, openmp=False)
+
+!! sitnu_nh_sp_openmp.fypp
+$:sitnu_nh (gp=False, openmp=True)
+
+!! sitnu_nh_gp_openmp.fypp
+$:sitnu_nh (gp=True, openmp=True)
+
+END MODULE SITNU_NH_MOD

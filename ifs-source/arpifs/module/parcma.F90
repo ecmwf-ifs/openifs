@@ -101,12 +101,12 @@ PARAMETER (JPMXENKF=120)
 PARAMETER (JPMXENDA=100)
 PARAMETER (JPMXFCDIAG=20)
 PARAMETER (JPMXAD=20)
-PARAMETER (JPMXVAR=115) ! AJGDB should be obselete but is used in MF setcomcm.F90 and affects o2e_initlong.F90
+PARAMETER (JPMXVAR=116) ! AJGDB should be obselete but is used in MF setcomcm.F90 and affects o2e_initlong.F90
 PARAMETER (JPMXTOCH=8461)
 PARAMETER (JPXTSL=JPXTIM)
 PARAMETER (JPXSATS=6)
 PARAMETER (JPMX_LIMB_TAN=17)
-PARAMETER (JPMX_AK=50)
+PARAMETER (JPMX_AK=137)
 PARAMETER (JPMX_RADAR_NIV=15)
 PARAMETER (JP_NUMEV=1)
 !-----------------------------------------------------------------------

@@ -74,7 +74,7 @@ IMPLICIT NONE
 !-----------------------------------------------------------------------
 !*       0.1  ARGUMENTS
 !             ---------
-TYPE(MODEL)       ,INTENT(INOUT):: YDMODEL
+TYPE(MODEL)       ,INTENT(IN) :: YDMODEL
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA , KFDIA , KLON , KLEV, KVCLIS, KTRAC
 REAL(KIND=JPRB),INTENT(IN)    :: PTSTEP
 REAL(KIND=JPRB),INTENT(IN)    :: PTP(KLON,KLEV) 

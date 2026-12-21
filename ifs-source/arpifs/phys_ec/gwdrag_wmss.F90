@@ -240,14 +240,14 @@ ENDDO
 !*       -----------------------------------------------     
 
 ZANG=2*RPI/IAZIDIM
-ZAZ_FCT=1.0
+ZAZ_FCT=1.0_JPRB
 
 ! get normalization factor to ensure that the same amount of momentum
 ! flux is directed (n,s,e,w) no mater how many azimuths are selected.
 ! note, however, the code below assumes a symmetric distribution of
 ! of azimuthal directions (ie 4,8,16,32,...)
 
-ZNORM=0.0
+ZNORM=0.0_JPRB
 DO IAZI=1,IAZIDIM
   ZANG1=(IAZI-1)*ZANG
   ZCOSANG(IAZI)=COS(ZANG1)

@@ -95,9 +95,9 @@ REAL(KIND=JPRB), DIMENSION(2) :: ZSOA_IN, ZSOG_IN
 REAL(KIND=JPRB), DIMENSION(2), PARAMETER    :: ZHEAT_VAPORR = (/ &
   & 1.0E4_JPRB, 5.E3_JPRB /)   
 
-REAL(KIND=JPRB), PARAMETER    :: ZRT310=1./310_JPRB
-REAL(KIND=JPRB), PARAMETER    :: ZRT295=1./295_JPRB
-REAL(KIND=JPRB), PARAMETER    :: ZRELAX = 0.2 ! Relaxation parameter to obtain more smooth solution
+REAL(KIND=JPRB), PARAMETER    :: ZRT310=1._JPRB/310_JPRB
+REAL(KIND=JPRB), PARAMETER    :: ZRT295=1._JPRB/295_JPRB
+REAL(KIND=JPRB), PARAMETER    :: ZRELAX = 0.2_JPRB ! Relaxation parameter to obtain more smooth solution
 
 REAL(KIND=JPRB)               :: ZRPT, ZT_310,ZT_295, ZTMP2,ZMT_ORGAER,ZFRAC
 
@@ -173,10 +173,10 @@ DO ITER =1,JNITER
 
     ZORG_AER(JK) = ZFRAC * (PSOG(JK) + PSOA(JK))
     ! Apply some relaxation towards original concentration,
-    ZORG_AER(JK) = ZRELAX*PSOA(JK) + (1.-ZRELAX)*ZORG_AER(JK)
+    ZORG_AER(JK) = ZRELAX*PSOA(JK) + (1._JPRB-ZRELAX)*ZORG_AER(JK)
 
     ! Limit conversion of aerosol back to gas conversion to 30%  at most for each time step.
-    ZORG_AER(JK) =MAX(ZSOA_IN(JK)*0.7,ZORG_AER(JK))
+    ZORG_AER(JK) =MAX(ZSOA_IN(JK)*0.7_JPRB,ZORG_AER(JK))
 
     ! All that is not in aerosol phase is in gas-phase:
     ZORG_GAS(JK) = ( PSOG(JK)+PSOA(JK) ) - ZORG_AER(JK)  

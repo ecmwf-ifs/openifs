@@ -1,11 +1,31 @@
-
-! (C) Copyright 1993- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE SRFT_MOD
+CONTAINS
+SUBROUTINE SRFT(KIDIA  , KFDIA , KLON   , KTILES, KLEVS ,&
+ & PTMST  , PTSAM1M, PWSAM1M  ,&
+ & PFRTI  , PAHFSTI, PEVAPTI ,&
+ & PSLRFLTI , PSSRFLTI, PGSN   ,PGLICE,&
+ & PCTSA  , LDLAND , PCIL,&
+ & PSSDP3 ,&
+ & YDCST  , YDSOIL , YDFLAKE, YDURB,&
+ & PTSA   , PTSDFL , PDHTTS)  
+  
+USE PARKIND1 , ONLY : JPIM, JPRB
+USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_CST  , ONLY : TCST
+USE YOS_SOIL , ONLY : TSOIL
+USE YOS_FLAKE, ONLY : TFLAKE
+USE YOS_URB  , ONLY : TURB
+
+USE SRFWDIF_MOD
+USE YOMSURF_SSDP_MOD
 
 !**** *SRFT* - Computes temperature changes in soil.
 
@@ -89,103 +109,6 @@
 !     G. Arduini           Sept 2024 Snow over land-ice
 !     ------------------------------------------------------------------
 
-MODULE SRFT_MOD
-CONTAINS
-SUBROUTINE SRFT(KIDIA  , KFDIA , KLON   , KTILES, KLEVS ,&
- & PTMST  , PTSAM1M, PWSAM1M  , KSOTY, &
- & PFRTI  , PAHFSTI, PEVAPTI ,&
- & PSLRFLTI , PSSRFLTI, PGSN   ,&
- & PCTSA  , LDLAND ,&
- & YDCST  , YDSOIL , YDFLAKE, YDURB,&
- & PTSA   , PTSDFL , PDHTTS)  
-  
-USE PARKIND1 , ONLY : JPIM, JPRB
-USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_CST  , ONLY : TCST
-USE YOS_SOIL , ONLY : TSOIL
-USE YOS_FLAKE, ONLY : TFLAKE
-USE YOS_URB  , ONLY : TURB
-
-USE SRFWDIF_MOD
-
-!**** *SRFT* - Computes temperature changes in soil.
-
-!     PURPOSE.
-!     --------
-!**   Computes temperature changes in soil due to 
-!**   surface heat flux and diffusion.  
-
-!**   INTERFACE.
-!     ----------
-!          *SRFT* IS CALLED FROM *SURF*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF GRID POINTS PER PACKET
-!    *KLEVS*      NUMBER OF SOIL LAYERS
-!    *KTILES*     NUMBER OF SURFACE TILES
-!    *KDHVTTS*    Number of variables for soil energy budget
-!    *KDHFTTS*    Number of fluxes for soil energy budget
-!    *KSOTY*      SOIL TYPE                                   (1-7)
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP                                      S
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LDLAND*     LAND/SEA MASK (TRUE/FALSE)
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PTSAM1M*    SOIL TEMPERATURE                               K
-!    *PWSAM1M*    SOIL MOISTURE                                m**3/m**3
-!    *PSLRFLTI*   Tiled NET LONGWAVE  RADIATION AT THE SURFACE        W/M**2
-!    *PGSN*       GROUND HEAT FLUX FROM SNOW DECK TO SOIL       W/M2
-!    *PCTSA*      VOLUMETRIC HEAT CAPACITY                      J/K/M**3
-!    *PFRTI*      TILE FRACTIONS                              (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-!            9 : LAKE                  10 : URBAN
-!    *PAHFSTI*    TILE SURFACE SENSIBLE HEAT FLUX                 W/M2
-!    *PEVAPTI*    TILE SURFACE MOISTURE FLUX                     KG/M2/S
-!    *PSSRFLTI*   TILE NET SHORTWAVE RADIATION FLUX AT SURFACE    W/M2
-
-!     UPDATED PARAMETERS AT T+1 (UNFILTERED,REAL):
-!    *PTSA*       SOIL TEMPERATURE                               K
-!    *PTSDFL*     UPWARD FLUX BETWEEN SURFACE AND DEEP LAYER     W/M**2
-!    *PDHTTS*     Diagnostic array for soil T (see module yomcdh)
-
-!     METHOD.
-!     -------
-
-!          Parameters are set and the tridiagonal solver is called.
-
-!     EXTERNALS.
-!     ----------
-!     *SRFWDIF*
-
-!     REFERENCE.
-!     ----------
-!          See documentation.
-
-!     Original :
-!     P.VITERBO      E.C.M.W.F.     16/03/93
-!     A.Beljaars     E.C.M.W.F.     12/03/1999
-!                    (implicit solution of diffusion equation)
-!     P.VITERBO      E.C.M.W.F.     17/05/2000
-!                    (Surface DDH for TILES)
-!     J.F. Estrade *ECMWF* 03-10-01 move in surf vob
-!     P. Viterbo    24-05-2004      Change surface units
-!     G. Balsamo    08-01-2006      Include Van Genuchten Hydro.
-!     E. Dutra      21/11/2008      change ground heat flux ! account for new lake tile
-!     E. Dutra      10/10/2014  net longwave tiled
-!     J. McNorton   24/08/2022  urban tile
-!     ------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments
@@ -195,7 +118,6 @@ INTEGER(KIND=JPIM), INTENT(IN)   :: KFDIA
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLON
 INTEGER(KIND=JPIM), INTENT(IN)   :: KTILES
 INTEGER(KIND=JPIM), INTENT(IN)   :: KLEVS
-INTEGER(KIND=JPIM), INTENT(IN)   :: KSOTY(:)
 
 REAL(KIND=JPRB),    INTENT(IN)   :: PTMST
 REAL(KIND=JPRB),    INTENT(IN)   :: PTSAM1M(:,:)
@@ -206,8 +128,11 @@ REAL(KIND=JPRB),    INTENT(IN)   :: PEVAPTI(:,:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PSLRFLTI(:,:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PSSRFLTI(:,:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PGSN(:)
+REAL(KIND=JPRB),    INTENT(IN)   :: PGLICE(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PCTSA(:,:)
+REAL(KIND=JPRB),    INTENT(IN)   :: PCIL(:)
 LOGICAL,            INTENT(IN)   :: LDLAND(:)
+REAL(KIND=JPRB),    INTENT(IN)   :: PSSDP3(:,:,:)
 TYPE(TCST),         INTENT(IN)   :: YDCST
 TYPE(TSOIL),        INTENT(IN)   :: YDSOIL
 TYPE(TFLAKE),       INTENT(IN)   :: YDFLAKE
@@ -225,10 +150,11 @@ REAL(KIND=JPRB) :: ZRHS(KLON,KLEVS), ZCDZ(KLON,KLEVS),&
  & ZTSA(KLON,KLEVS)  
 LOGICAL :: LLDOSOIL(KLON)
 
-INTEGER(KIND=JPIM) :: JK, JL, JS
+REAL(KIND=JPRB) :: ZCLAND, ZCSN_L
+INTEGER(KIND=JPIM) :: JK, JL
 
 REAL(KIND=JPRB) :: ZCONS1, ZCONS2, ZSLRFL, ZSSRFL, ZTHFL, ZTMST,&
- & ZFF, ZWU, ZLSM, ZLIC, ZLWT, ZLAMBDASAT, ZKERSTEN, ZINVWSAT
+ & ZFF, ZWU, ZLSM, ZLIC, ZLWT, ZLAMBDASAT, ZKERSTEN, ZINVWSAT, ZWSATM
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 #include "fcsurf.h"
@@ -244,11 +170,11 @@ ASSOCIATE(RLVTT=>YDCST%RLVTT, &
  & LEVGEN=>YDSOIL%LEVGEN, RDAT=>YDSOIL%RDAT, RFRSMALL=>YDSOIL%RFRSMALL, &
  & RTF1=>YDSOIL%RTF1, RTF2=>YDSOIL%RTF2, RTF3=>YDSOIL%RTF3, RTF4=>YDSOIL%RTF4, &
  & RKERST1=>YDSOIL%RKERST1, RKERST2=>YDSOIL%RKERST2, RKERST3=>YDSOIL%RKERST3, &
- & RLAMBDADRY=>YDSOIL%RLAMBDADRY, RLAMBDADRYM=>YDSOIL%RLAMBDADRYM, &
+ & RLAMBDADRY=>YDSOIL%RLAMBDADRY, RLAMBDADRYM3D=>PSSDP3(:,:,SSDP3D_ID%NRLAMBDADRYM3D), &
  & RLAMBDAICE=>YDSOIL%RLAMBDAICE, RLAMBDAWAT=>YDSOIL%RLAMBDAWAT, &
- & RLAMSAT1=>YDSOIL%RLAMSAT1, RLAMSAT1M=>YDSOIL%RLAMSAT1M, &
+ & RLAMSAT1=>YDSOIL%RLAMSAT1, RLAMSAT1M3D=>PSSDP3(:,:,SSDP3D_ID%NRLAMSAT1M3D), &
  & RRCSOIL=>YDSOIL%RRCSOIL, RSIMP=>YDSOIL%RSIMP, RWSAT=>YDSOIL%RWSAT, &
- & RWSATM=>YDSOIL%RWSATM, RURBTC1=>YDURB%RURBTC1,RURBVHC=>YDURB%RURBVHC)
+ & RWSATM3D=>PSSDP3(:,:,SSDP3D_ID%NRWSATM3D), RURBTC1=>YDURB%RURBTC1,RURBVHC=>YDURB%RURBVHC)
 ZTMST=1.0_JPRB/PTMST
 ZCONS1=PTMST*RSIMP
 ZCONS2=1.0_JPRB-1.0_JPRB/RSIMP
@@ -286,18 +212,18 @@ DO JL=KIDIA,KFDIA
      ZTHFL=ZTHFL+PFRTI(JL,10)*(PAHFSTI(JL,10)+RLVTT*PEVAPTI(JL,10))
     ENDIF
 
-    ZSURFL(JL)=ZSSRFL+ZSLRFL+ZTHFL+PGSN(JL)
+    ZSURFL(JL)=ZSSRFL+ZSLRFL+ZTHFL+PGSN(JL)+PGLICE(JL)
 
     IF ( LEFLAKE ) THEN
       IF ( PFRTI(JL,9) > RFRSMALL ) THEN
-        ZSURFL(JL)=PGSN(JL)
+        ZSURFL(JL)=PGSN(JL)+PGLICE(JL)
         IF ( (PFRTI(JL,3)+PFRTI(JL,4)+PFRTI(JL,6)+PFRTI(JL,8)) > RFRSMALL ) THEN
-          ZSURFL(JL)=PGSN(JL)+(ZSSRFL+ZSLRFL+ZTHFL) & 
+          ZSURFL(JL)=PGLICE(JL)+PGSN(JL)+(ZSSRFL+ZSLRFL+ZTHFL) & 
                   & / (PFRTI(JL,3)+PFRTI(JL,4)+PFRTI(JL,6)+PFRTI(JL,8))
         ENDIF
         IF ( LEURBAN ) THEN
           IF ( (PFRTI(JL,3)+PFRTI(JL,4)+PFRTI(JL,6)+PFRTI(JL,8)+PFRTI(JL,10)) > RFRSMALL ) THEN
-            ZSURFL(JL)=PGSN(JL)+(ZSSRFL+ZSLRFL+ZTHFL) &
+            ZSURFL(JL)=PGLICE(JL)+PGSN(JL)+(ZSSRFL+ZSLRFL+ZTHFL) &
                     & / (PFRTI(JL,3)+PFRTI(JL,4)+PFRTI(JL,6)+PFRTI(JL,8)+PFRTI(JL,10))
           ENDIF
         ENDIF
@@ -327,21 +253,21 @@ DO JK=1,KLEVS
      ! ZWU=PWSAM1M(JL,JK)*(1.0_JPRB-ZFF)
      ! ZLWT=RLAMBDAWAT**ZWU
       IF(LEVGEN)THEN
-        JS=KSOTY(JL)
-        ZLSM=RLAMSAT1M(JS)
+        ZLSM=RLAMSAT1M3D(JL,JK)
+        ZWSATM=RWSATM3D(JL,JK)
 
-        ZWU=RWSATM(JS)*(1.0_JPRB-ZFF)
+        ZWU=ZWSATM*(1.0_JPRB-ZFF)
         ZLWT=RLAMBDAWAT**ZWU
 
-        ZINVWSAT=1.0_JPRB/RWSATM(JS)
-        ZLIC=RLAMBDAICE**(RWSATM(JS)-ZWU)
+        ZINVWSAT=1.0_JPRB/ZWSATM
+        ZLIC=RLAMBDAICE**(ZWSATM-ZWU)
 
         ZLAMBDASAT=ZLSM*ZLIC*ZLWT
 
         ZKERSTEN=RKERST2*LOG10(MAX(RKERST1,PWSAM1M(JL,JK)*ZINVWSAT))+RKERST3
-        ZDIF(JL,JK)=RLAMBDADRYM(JS)+ZKERSTEN*(ZLAMBDASAT-RLAMBDADRYM(JS))
+        ZDIF(JL,JK)=RLAMBDADRYM3D(JL,JK)+ZKERSTEN*(ZLAMBDASAT-RLAMBDADRYM3D(JL,JK))
         IF (YDSOIL%LESOILCOND ) THEN
-          ZDIF(JL,JK)=FSOILTCOND(PWSAM1M(JL,JK),ZFF,JS)
+          ZDIF(JL,JK)=FSOILTCOND(PWSAM1M(JL,JK),RLAMBDADRYM3D(JL,JK),ZWSATM,RLAMSAT1M3D(JL,JK), ZFF)
 !         print*,'soil cond',jk,PWSAM1M(JL,JK),js,ZDIF(JL,JK),FSOILTCOND(PWSAM1M(JL,JK),JS),ZDIF(JL,JK)-FSOILTCOND(PWSAM1M(JL,JK),JS)
         ENDIF
         IF ( LEURBAN ) THEN

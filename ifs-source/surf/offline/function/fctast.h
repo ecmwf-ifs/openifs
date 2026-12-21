@@ -1,20 +1,10 @@
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!      -----------------------------------------------------------
-
-! - Astronomical functions
-! you will find the description in the annex 1 of the documentation
-! RRS is the distance Sun-Earth
-! RDS is the declination of the Earth
-! RET is the equation of time
-
-! Orbit of the earth
+! nor does it submit to any jurisdiction
 
 !      -----------------------------------------------------------
 

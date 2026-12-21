@@ -10,10 +10,10 @@
  &    (YDVAB,YDDIMV,YDMODEL,KIDIA  , KFDIA , KLON, KLEV , KVCLIS, KTRAC, KCHEM ,&
  &    PTSTEP, KGPLAT, KFLDX, KFLDX2 , KLEVX,&
  &    PEXTRA , PEXTR2 ,PDELP, PRS1, PRSF1, PGEOH, PGEOF, PQP, PTP,&
- &    PLP,   PIP,  PRP,   PSP, PAP, PQSAT, PFPLCL, PFPLCN , PFPLSL , PFPLSN , PCOVPTOT,PLU,&
+ &    PLP,   PIP,  PRP,   PSP, PAP, PQSAT, PFPLCL, PFPLCN , PFPLSL , PFPLSN , PFCHQ, PCOVPTOT, PLU,&
  &    PALB, PWND, PLSM, PCSZA, PGELAT, PGELAM, PGEMU, PKOZO, PCFLX, PCFLXO, PDV, PGFL,&
  &    PAEROC,PCLOUDPH, PRAINPH, PCHEMPH, PCHEMPHR, PWETDIAM, PWETVOL, PND, PAERAOT, PAERAAOT, PAERASY,&
- &    PTENGFL, PCEN ,PTENC,PNEEFLX, PCH4FLX,PCHEM2AER,PCHEM2GHG,IKLEVTROP)
+ &    PTENGFL, PCEN ,PTENC,PNEEFLX, PCH4FLX,PCHEM2AER,PCHEM2GHG,KLEVTROP,KTROPOP,KRANGE_TROPOP)
 
 
 !**   DESCRIPTION
@@ -86,16 +86,20 @@
 !
 ! OUTPUTS:
 ! -------
-! PTENC  (KLON,KLEV,KTRAC)     : TENDENCY OF CONCENTRATION OF TRACERS including chemistry(kg/kg s-1)
+! PFCHQ(KLON,0:KLEV)           : Chemical humidity flux (kg m-2 s-1)
 ! PCHEM2AER  (KLON,KLEV,4)     : TENDENCY OF Selected TRACERS because specific reactions (kg/kg s-1)
 ! PCHEM2GHG  (KLON,KLEV,NCHEM2GHG)  : TENDENCY OF Selected TRACERS because specific reactions.
 !                                   1.  Field 1 containing CH4 loss rate  ( s-1)
 !                                   2. tropospheric CO2 production tendency due to CO oxidation [kg CO2/kg/s]
+! KTROPOP (KLON)               : PRESSURE INDEX OF TROPOPAUSE
+! KRANGE_TROPOP                : RANGE FOR TROPOPAUSE
+
 
 !
 ! INOUPUTS:
 !--------
 !
+! PTENC(KLON,KLEV,KTRAC)       : TENDENCY OF CONCENTRATION OF TRACERS including chemistry(kg/kg s-1 or mol/mol-1 depending on scheme)
 ! PEXTRA(KLON,KLEVX,KFLDX)     : extra 3d field for diagnostics
 ! PEXTR2(KLON,KFLDX2)          : extra 2d field for diagnostics
 !
@@ -111,8 +115,10 @@
 ! ZBUDJ(KLON,KLEV,NPHOTO_NSOA)     : PARTIAL TENDENCY OF CONCENTRATION OF TRACERS DUE TO PHOTOLYSIS / O3 PROD & LOSS (kg/kg s-1)
 ! ZBUDX(KLON,KLEV,NBUD_EXTRA)      : PARTIAL TENDENCY OF CONCENTRATION OF TRACERS DUE TO ADDITIONAL CHEMICAL RATES
 !                                   (e.g. boundary conditions (1st index), O3 budget, heterogeneous chemistry, ...) (kg/kg s-1)
-! ZOUT(KLON,0:KLEV,5)             : Any additional output such as tendencies of BC or Photolysis Rates   O3, NO2, O1D , XX, XX
-!                                   Extra zeroth level for additional boundary conditions in some schemes
+! ZOUT(KLON,0:MAX(KLEV,NBC),5)     : Any additional output such as tendencies of BC or Photolysis Rates   O3, NO2, O1D , XX, XX
+!                                   Extra zeroth level for CH4 boundary conditions, and at least NBC "levels" due to
+!                                   pseudo-level hackery for (:,1:NBC,1) for those schemes which use this
+! ZLAT(KLON)                       : Latitude in degree
 !
 !     Externals.
 !     ---------
@@ -132,7 +138,9 @@
 !        S. MASSART : 2015-12-30 add KGPLAT as an input for the linear carbon monoxide chemical scheme
 !        A. AGUSTI-PANAREDA: 2016-11-25  add carbon tracers
 !        18-09, M. Michou, call to ARPEGE-Climat 6.3 chemistry implemented (scheme arpclim_repro)
-
+!        22-03, M. Michou, call to ARPEGE-Climat RELACS chemistry implemented (scheme arpclim_relacs)
+!        22-09, M. Cussac: modification for mocage/RACMOBUS scheme, wich now outputs chemical water vapor fluxes
+!                          applied LLTENDUPDT to initial concentration initialisation
 
 USE TYPE_MODEL , ONLY : MODEL
 USE YOMVERT  , ONLY : TVAB
@@ -144,7 +152,7 @@ USE YOMCHEM  , ONLY : IEXTR_EM,IEXTR_ROH,IEXTR_PH,IEXTR_WD,IEXTR_NG,IEXTR_CH,IEX
 
 USE YOMLUN   , ONLY : NULOUT
 USE YOMCT3   , ONLY : NSTEP
-USE YOMCST   , ONLY : RMD
+USE YOMCST   , ONLY : RMD, YRCST
 USE TM5_CHEM_MODULE,    ONLY : NSOA_BUDG, NCHEM2AER, NCHEM2GHG, NBUD_EXTRA
 USE TM5_TRACERS,        ONLY : ICH4_TM5=>ICH4, IHNO3_TM5=>IHNO3, ISO2_TM5=>ISO2, ISO4_TM5=>ISO4, &
  &                             INH4_TM5=>INH4, IFLCO
@@ -167,7 +175,7 @@ IMPLICIT NONE
 
 TYPE(TVAB)        ,INTENT(IN) :: YDVAB
 TYPE(TDIMV)       ,INTENT(IN) :: YDDIMV
-TYPE(MODEL)       ,INTENT(INOUT):: YDMODEL
+TYPE(MODEL)       ,INTENT(IN) :: YDMODEL
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA , KFDIA , KLON , KLEV, KVCLIS
 INTEGER(KIND=JPIM),INTENT(IN) :: KTRAC, KLEVX, KFLDX, KFLDX2
 INTEGER(KIND=JPIM),INTENT(IN) :: KCHEM(YDMODEL%YRML_GCONF%YGFL%NCHEM)
@@ -227,19 +235,23 @@ REAL(KIND=JPRB),INTENT(IN)    :: PNEEFLX(KLON)
 REAL(KIND=JPRB),INTENT(IN)    :: PCH4FLX(KLON)
 REAL(KIND=JPRB),INTENT(OUT)   :: PCHEM2AER(KLON,KLEV,NCHEM2AER)
 REAL(KIND=JPRB),INTENT(OUT)   :: PCHEM2GHG(KLON,KLEV,NCHEM2GHG)
-INTEGER(KIND=JPIM),INTENT(OUT)   :: IKLEVTROP(KLON)
+REAL(KIND=JPRB),INTENT(OUT)   :: PFCHQ(KLON,0:KLEV)
+INTEGER(KIND=JPIM),INTENT(OUT):: KLEVTROP(KLON)
+INTEGER(KIND=JPIM),INTENT(INOUT):: KTROPOP(KLON)
+INTEGER(KIND=JPIM),INTENT(INOUT):: KRANGE_TROPOP
 
 !
 !*       0.5   LOCAL VARIABLES
 !              ---------------
-INTEGER(KIND=JPIM) :: JK, JL, JT, INO, IN2O, IJOUT, IPOS, ILI, IICH4, IIHNO3
-INTEGER(KIND=JPIM) :: ICO,IGHGCH4,FCO2,FCO2NOBIO,FCO2NOFLX, FCH4,FCH4NOWET, FCH4NOFLX
+INTEGER(KIND=JPIM) :: JK, JL, JT, JTRAC, INO, IN2O, IJOUT, IPOS, ILI, IICH4, IIHNO3
+INTEGER(KIND=JPIM) :: ICO, IGHGCH4, IFCO2, IFCO2NOBIO, IFCO2NOFLX, IFCH4, IFCH4NOWET, IFCH4NOFLX
 INTEGER(KIND=JPIM) :: IPCH4, ISAD
 REAL(KIND=JPRB)    :: ZDELP(KLON,KLEV)
 REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
 REAL(KIND=JPRB)    :: ZCON(KLON,KLEV,YDMODEL%YRML_GCONF%YGFL%NCHEM)
 REAL(KIND=JPRB)    :: ZTENC0(KLON,KLEV,YDMODEL%YRML_GCONF%YGFL%NCHEM)
 REAL(KIND=JPRB)    :: ZTENC1(KLON,KLEV,YDMODEL%YRML_GCONF%YGFL%NCHEM)
+REAL(KIND=JPRB)    :: ZGEOH(KLON,0:KLEV)
 REAL(KIND=JPRB)    :: ZSOGTOSOA(KLON,KLEV,2)
 REAL(KIND=JPRB)    :: ZQP(KLON,KLEV)
 REAL(KIND=JPRB)    :: ZLP(KLON,KLEV)
@@ -259,16 +271,29 @@ REAL(KIND=JPRB)    :: ZDLOSS(KLON,YDMODEL%YRML_GCONF%YGFL%NCHEM_DV)
 REAL(KIND=JPRB)    :: ZBUDR(KLON,KLEV,YDMODEL%YRML_GCONF%YGFL%NCHEM)
 REAL(KIND=JPRB)    :: ZBUDJ(KLON,KLEV,NPHOTO+NSOA_BUDG)
 REAL(KIND=JPRB)    :: ZBUDX(KLON,KLEV,NBUD_EXTRA)
-REAL(KIND=JPRB)    :: ZOUT(KLON,0:KLEV,5), ZDUM(KLON,KLEV)
+REAL(KIND=JPRB), ALLOCATABLE :: ZOUT(:,:,:)
+REAL(KIND=JPRB)    :: ZDUM(KLON,KLEV)
 REAL(KIND=JPRB)    :: ZNGFLX(KLON,0:KLEV)
 REAL(KIND=JPRB)    :: ZCONIN(KLON,KLEV), ZTENCIN(KLON,KLEV), ZTENCOUT(KLON,KLEV), ZEXTR(KLON,KLEVX)
-REAL(KIND=JPRB)    :: ZPTROP(KLON),ZCH4_CLIM
+REAL(KIND=JPRB)    :: ZPTROP(KLON),ZLAT(KLON),ZCH4_CLIM
 
 REAL(KIND=JPRB)    :: ZGAW(KLON), ZFCHQ(KLON,0:KLEV), ZTO3(KLON,KLEV)
 REAL(KIND=JPRB)    :: ZCOTRA(KLON,KLEV,3) ! 3 traceurs contrails, parametrisation à implementer
 REAL(KIND=JPRB)    :: ZEMIS(KLON,KLEV,3) ! 3 especes emises par l'aviation, parametrisation à implementer
 REAL(KIND=JPRB)    :: ZAREAD_NAT(KLON,KLEV),ZAREAD_ICE(KLON,KLEV),ZAREAD_SUL(KLON,KLEV)
 LOGICAL :: LLCHECK_METEO, LLTENDUPDT
+
+INTEGER(KIND=JPIM) :: INOYA
+
+! Local definition of NOy
+INTEGER(KIND=JPIM), PARAMETER :: INJ_NOY=10
+CHARACTER(LEN=6), DIMENSION(INJ_NOY):: CLCOMP_NOY
+! With corresponding number of N-atoms:
+REAL(KIND=JPRB),DIMENSION(INJ_NOY) :: ZNCL_COMP_NOY
+REAL(KIND=JPRB),DIMENSION(INJ_NOY) :: ZRMCOMP_NOY
+INTEGER(KIND=JPIM),DIMENSION(INJ_NOY) :: ICOMP_NOY
+
+
 !------------------------------------------------------------------------
 !------------------------------------------------------------------------
 !------------------------------------------------------------------------
@@ -292,6 +317,7 @@ LOGICAL :: LLCHECK_METEO, LLTENDUPDT
 
 
 #include "chem_emi3d.intfb.h"
+!!#include "bascoe_tropopause.intfb.h"
 
 IF (LHOOK) CALL DR_HOOK('CHEM_MAIN',0,ZHOOK_HANDLE)
 ASSOCIATE(YGFL=>YDMODEL%YRML_GCONF%YGFL,YDCHEM=>YDMODEL%YRML_CHEM%YRCHEM,YDCOMPO=>YDMODEL%YRML_CHEM%YRCOMPO, &
@@ -305,9 +331,9 @@ ASSOCIATE(NACTAERO=>YGFL%NACTAERO, NCHEM=>YGFL%NCHEM, NCHEM_DV=>YGFL%NCHEM_DV, &
  & LCHEM_DIAC=>YDCHEM%LCHEM_DIAC, LCHEM_FIX_CH4=>YDCHEM%LCHEM_FIX_CH4, &
  & LCHEM_JOUT=>YDCHEM%LCHEM_JOUT, LCHEM_LIGHT=>YDCHEM%LCHEM_LIGHT, &
  & LCHEM_TROPO=>YDCOMPO%LCHEM_TROPO, RCH4CONST=>YDCHEM%RCH4CONST, &
- & LCHEM_ARPCLIM=>YDCHEM%LCHEM_ARPCLIM, &
+ & LCHEM_ARPCLIM=>YDCHEM%LCHEM_ARPCLIM, KCHEM_NOXADV=>YDCHEM%KCHEM_NOXADV, &
  & LAERCHEM=>YGFL%LAERCHEM, LAERNITRATE => YDCOMPO%LAERNITRATE, KCHEM_WETDEP =>YDCHEM%KCHEM_WETDEP, &
- & LAERSOA=>YDCOMPO%LAERSOA,LAERSOA_COUPLED=>YDCOMPO%LAERSOA_COUPLED )
+ & LAERSOA=>YDCOMPO%LAERSOA,LAERSOA_COUPLED=>YDCOMPO%LAERSOA_COUPLED, RPI=>YRCST%RPI )
 !
 LLTENDUPDT=.TRUE.
 ZDUM(:,:)=0._JPRB
@@ -324,10 +350,15 @@ ZDUM(:,:)=0._JPRB
 
 
  IF (LCHEM_TROPO ) THEN
-! calculate tropopause pressure ! humidity based (TRUE)  , temperature based (FALSE)
-   CALL TROPLEV(KLON,KIDIA,KFDIA,KLEV,.FALSE.,PTP,PQP,PRSF1,IKLEVTROP)
+! calculate tropopause pressure
+   CALL TROPLEV(KLON,KIDIA,KFDIA,KLEV,1,PTP,PQP,PRSF1,KLEVTROP)
+! note the tropopause in chem_bascoetm5 is called using  BASCOE_TROPOPAUSE
+   ! DO JL=KIDIA,KFDIA
+   !   ZLAT(JL)=(180.0_JPRB/RPI)*PGELAT(JL)
+   ! ENDDO
+   ! CALL BASCOE_TROPOPAUSE(KIDIA,KFDIA,KLON,KLEV,PTP,PRSF1,PGEOH,ZLAT,KLEVTROP)
    DO JL=KIDIA,KFDIA
-     ZPTROP(JL)=PRSF1(JL,IKLEVTROP(JL))
+     ZPTROP(JL)=PRSF1(JL,KLEVTROP(JL))
    ENDDO
  ELSE
    DO JL=KIDIA,KFDIA
@@ -335,7 +366,7 @@ ZDUM(:,:)=0._JPRB
         ! find approximate trop-strat interface, required for detailed budget information
        DO JK = 1,KLEV
          IF (PRSF1(JL,JK) < ZPTROP(JL)) THEN
-           IKLEVTROP(JL) = JK
+           KLEVTROP(JL) = JK
          ELSE
              ! level found; exit this loop
           CYCLE
@@ -371,6 +402,8 @@ IF (LCHEM_DIA) THEN
      ENDDO
    ENDDO
    IF (LCHEM_DDFLX .AND. LCOMPO_DDFLX_DIR ) THEN
+     ! Note that if online BVOC emissions are active then that contribution is also included in PCFLXO.
+     ! This is subtracted again in routine CHEM_MAIN_LAYER from this deposition flux..
      DO JT=1,NCHEM
        DO JL=KIDIA,KFDIA
          PEXTRA(JL,JT, IEXTR_DD) = PEXTRA(JL,JT, IEXTR_DD ) - ( PCFLXO(JL,KCHEM(JT)) - PCFLX(JL,KCHEM(JT)) )* PTSTEP
@@ -385,11 +418,15 @@ DO JT=1,NCHEM
   IF (YCHEM(JT)%LADV ) THEN
     DO JK=1,KLEV
       DO JL=KIDIA,KFDIA
-        ! set to callpar concentration
-        ! these concentrations  contain advection and diffusion since update of ZCEN in callpar
-        ZCON(JL,JK,JT) = PCEN(JL,JK,KCHEM(JT))
-        ! test use of gfl concentration, i.e. at the start of callpar + full callpar tendencies
-        ! ZCON(JL,JK,JT)  =  PGFL(JL,JK,YCHEM(JT)%MP9_PH) +  PTENC(JL,JK,KCHEM(JT)) * PTSTEP
+        IF (.NOT. LLTENDUPDT) THEN
+          ! set to callpar/aplpar concentrations
+          ! these concentrations contain advection and diffusion since update of ZCEN in callpar
+          ! For Arpege concentrations are as at the begining of aplpar (and thus as t0)
+          ZCON(JL,JK,JT) = PCEN(JL,JK,KCHEM(JT))
+        ELSE
+          ! test use of gfl concentration, i.e. at the start of callpar + full callpar/aplpar tendencies
+          ZCON(JL,JK,JT)  =  PGFL(JL,JK,YCHEM(JT)%MP9_PH) +  PTENC(JL,JK,KCHEM(JT)) * PTSTEP
+        ENDIF
         ZTENC1(JL,JK,JT) = 0.0_JPRB
         ZTENC0(JL,JK,JT) = 0.0_JPRB
       ENDDO
@@ -412,6 +449,7 @@ PCHEM2GHG(KIDIA:KFDIA,1:KLEV,1:NCHEM2GHG)=0.0_JPRB
 
 ! copy meto input in local arrays
  ZALB(KIDIA:KFDIA) = PALB(KIDIA:KFDIA)
+ ZGEOH(KIDIA:KFDIA,0:KLEV) = PGEOH(KIDIA:KFDIA,0:KLEV)
  ZAP(KIDIA:KFDIA,1:KLEV) = PAP(KIDIA:KFDIA,1:KLEV)
  ZQP(KIDIA:KFDIA,1:KLEV) = PQP(KIDIA:KFDIA,1:KLEV)
  ZLP(KIDIA:KFDIA,1:KLEV) = PLP(KIDIA:KFDIA,1:KLEV)
@@ -431,6 +469,8 @@ IF (LLCHECK_METEO) THEN
 ! correct unphysical values in input
    WHERE (ZALB(KIDIA:KFDIA) > 0.9_JPRB) ZALB(KIDIA:KFDIA) = 0.9_JPRB
    WHERE (ZALB(KIDIA:KFDIA) < 0.0_JPRB) ZALB(KIDIA:KFDIA) = 0.0_JPRB
+
+   WHERE (ZGEOH(KIDIA:KFDIA,0:KLEV) < 0.0_JPRB)  ZGEOH(KIDIA:KFDIA,0:KLEV) = 0.0_JPRB
 
    WHERE (ZAP(KIDIA:KFDIA,1:KLEV) < 0.0_JPRB) ZAP(KIDIA:KFDIA,1:KLEV) = 0.0_JPRB
    WHERE (ZAP(KIDIA:KFDIA,1:KLEV) > 1.0_JPRB) ZAP(KIDIA:KFDIA,1:KLEV) = 1.0_JPRB
@@ -473,6 +513,7 @@ ENDIF
 SELECT CASE (TRIM(CHEM_SCHEME))
   CASE ("n2o")
 
+    ALLOCATE(ZOUT(KLON,0:KLEV,5))
     ZOUT = 0.0_JPRB
 
     CALL CHEM_N2O (YDMODEL%YRML_GCONF,YDMODEL%YRML_PHY_EC%YREPHY,YDMODEL%YRML_CHEM,YDMODEL%YRML_PHY_MF%YRPHY2, &
@@ -491,7 +532,7 @@ SELECT CASE (TRIM(CHEM_SCHEME))
 
       ! chemistry tendencies - troposphere only
       CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NCHEM, KLEVX,ZDELP,PTSTEP, &
-&          ZTENC1,ZTENC0,PEXTRA(:,:, IEXTR_CHTR),KTOP=IKLEVTROP)
+&          ZTENC1,ZTENC0,PEXTRA(:,:, IEXTR_CHTR),KTOP=KLEVTROP)
 
       ! Find N2O tracer index
       IN2O=-1
@@ -510,9 +551,10 @@ SELECT CASE (TRIM(CHEM_SCHEME))
 
   CASE ("bascoe")
 
+    ALLOCATE(ZOUT(KLON,0:MAX(KLEV,NBC),5))
     ZOUT = 0.0_JPRB
 
-    CALL CHEM_BASCOE (YDMODEL%YRML_GCONF, YDCHEM,&
+    CALL CHEM_BASCOE (YDVAB, YDMODEL%YRML_GCONF, YDCHEM,&
 &     NSTEP, KIDIA  , KFDIA , KLON, KLEV ,  &
 &     PTSTEP ,ZDELP, PRS1, PRSF1, PGEOH, ZQP, PTP, &
 &     ZALB, ZCSZA, PGELAT, PGELAM, &
@@ -526,7 +568,7 @@ SELECT CASE (TRIM(CHEM_SCHEME))
 
       ! chemistry tendencies - troposphere only
       CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NCHEM, KLEVX,ZDELP,PTSTEP,ZTENC1,&
-&                      ZTENC0,PEXTRA(:,:, IEXTR_CHTR),KTOP=IKLEVTROP)
+&                      ZTENC0,PEXTRA(:,:, IEXTR_CHTR),KTOP=KLEVTROP)
 
       DO JT=1,NBC
         ! LBC long-lived components as deposition. Note the zeroth index in ZOUT is preserved for CH4 boundary condition
@@ -542,15 +584,17 @@ SELECT CASE (TRIM(CHEM_SCHEME))
 
   CASE ("bascoetm5")
 
-    CALL CHEM_BASCOETM5 (YDDIMV, YDMODEL, &
+    ALLOCATE(ZOUT(KLON,0:MAX(KLEV,NBC_BT),5))
+
+    CALL CHEM_BASCOETM5 (YDVAB, YDDIMV, YDMODEL, &
  &     NSTEP, KIDIA, KFDIA, KLON, KLEV, NACTAERO , &
  &     PTSTEP ,ZDELP, PRS1, PRSF1, PGEOH, ZQP, PTP, PCLOUDPH, PRAINPH, PCHEMPH, PCHEMPHR,&
  &     ZLP, ZRP, ZSP, ZIP, ZAP, ZCOVPTOT, &
  &     ZFPLSL, ZFPLSN,ZFPLCL, ZFPLCN, &
- &     IKLEVTROP,ZALB, PWND, PLSM, ZCSZA, PGELAT, PGELAM, &
+ &     KLEVTROP,ZALB, PWND, PLSM, ZCSZA, PGELAT, PGELAM, &
  &     PGEMU, ZCON, ZTENC1, ZBUDR, ZBUDJ, ZBUDX, ZOUT, &
  &     PAEROC, PWETDIAM,PWETVOL, PND, PAERAOT, PAERAAOT, PAERASY, ZSOGTOSOA, &
- &     PCHEM2GHG )
+ &     PCHEM2GHG,KTROPOP,KRANGE_TROPOP )
 
 
     CALL CHEM_DECAY(YGFL,KIDIA,KFDIA,KLON,KLEV,PTSTEP, PRSF1, PGELAT, ZCON,ZTENC1)
@@ -575,6 +619,7 @@ SELECT CASE (TRIM(CHEM_SCHEME))
       PCHEM2AER(KIDIA:KFDIA,1:KLEV,6) = ZSOGTOSOA(KIDIA:KFDIA,1:KLEV,2)
     ENDIF
 
+
     ! Diagnostics in 3d extra fields
     IF (LCHEM_DIA) THEN
       ! chemistry tendencies
@@ -582,7 +627,7 @@ SELECT CASE (TRIM(CHEM_SCHEME))
 
       ! chemistry tendencies - troposphere only
       CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NCHEM, KLEVX,ZDELP,PTSTEP,ZTENC1,ZTENC0,&
-&                      PEXTRA(:,:, IEXTR_CHTR),KTOP=IKLEVTROP)
+&                      PEXTRA(:,:, IEXTR_CHTR),KTOP=KLEVTROP)
 
 
       IICH4=ICH4_BASCOETM5
@@ -610,20 +655,20 @@ SELECT CASE (TRIM(CHEM_SCHEME))
         ! accumulate tendencies due to reaction with OH
         CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NCHEM, KLEVX,  ZDELP, PTSTEP, ZBUDR,ZTENC0,PEXTRA(:,:,IEXTR_ROH))
         ! accumulate tendencies due to photolysis
-        CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NPHOTO+NSOA_BUDG, NPHOTO+NSOA_BUDG,  ZDELP, PTSTEP, ZBUDJ,ZTENC0(:,:,1:NPHOTO+NSOA_BUDG),&
-          & PEXTRA(:,1:NPHOTO+NSOA_BUDG,IEXTR_PH))
+        CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NPHOTO+NSOA_BUDG, NPHOTO+NSOA_BUDG,  ZDELP, PTSTEP, ZBUDJ,&
+          & ZTENC0(:,:,1:NPHOTO+NSOA_BUDG),PEXTRA(:,1:NPHOTO+NSOA_BUDG,IEXTR_PH))
         ! accumulate tendencies due to more detailed O3 budgets
         CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NBUD_EXTRA, NBUD_EXTRA,  ZDELP, PTSTEP, ZBUDX,ZTENC0(:,:,1:NBUD_EXTRA),&
              & PEXTRA(:,1:NBUD_EXTRA,IEXTR_CHEMX))
         ! accumulate tendencies due to reaction with OH, troposphere only
         CALL CHEM_INEXT(KIDIA, KFDIA, KLON, KLEV, NCHEM, KLEVX, ZDELP, PTSTEP,&
-        &  ZBUDR,ZTENC0,PEXTRA(:,:, IEXTR_ROH_TROP),KTOP=IKLEVTROP)
+        &  ZBUDR,ZTENC0,PEXTRA(:,:, IEXTR_ROH_TROP),KTOP=KLEVTROP)
         ! accumulate tendencies due to photolysis, troposphere only , "on top of IEXTR_PH"
         CALL CHEM_INEXT(KIDIA, KFDIA, KLON, KLEV, NPHOTO+NSOA_BUDG, NPHOTO+NSOA_BUDG, ZDELP, PTSTEP,&
-        &    ZBUDJ,ZTENC0(:,:,1:NPHOTO+NSOA_BUDG),PEXTRA(:,NPHOTO+NSOA_BUDG+1:2*(NPHOTO+NSOA_BUDG), IEXTR_PH),KTOP=IKLEVTROP)
+        &    ZBUDJ,ZTENC0(:,:,1:NPHOTO+NSOA_BUDG),PEXTRA(:,NPHOTO+NSOA_BUDG+1:2*(NPHOTO+NSOA_BUDG), IEXTR_PH),KTOP=KLEVTROP)
         ! accumulate tendencies due to detailed O3 budgets and other chemistry, troposphere only , "on top of IEXTRA_CHEMX "
         CALL CHEM_INEXT(KIDIA, KFDIA, KLON, KLEV, NBUD_EXTRA, NBUD_EXTRA, ZDELP, PTSTEP,&
-        &    ZBUDX,ZTENC0(:,:,1:NBUD_EXTRA),PEXTRA(:,NBUD_EXTRA+1:NBUD_EXTRA+NBUD_EXTRA, IEXTR_CHEMX),KTOP=IKLEVTROP)
+        &    ZBUDX,ZTENC0(:,:,1:NBUD_EXTRA),PEXTRA(:,NBUD_EXTRA+1:NBUD_EXTRA+NBUD_EXTRA, IEXTR_CHEMX),KTOP=KLEVTROP)
 
       ENDIF ! (LCHEM_DIAC)
 
@@ -631,12 +676,14 @@ SELECT CASE (TRIM(CHEM_SCHEME))
 
   CASE ("tm5")
 
+    ALLOCATE(ZOUT(KLON,0:KLEV,5))
+
     CALL CHEM_TM5(YDVAB,YDDIMV,YDMODEL,NSTEP, KIDIA  , KFDIA , KLON, KLEV , KVCLIS, NACTAERO ,&
  &     PTSTEP ,ZDELP, PRS1, PRSF1, PGEOH, ZQP, PTP,PCLOUDPH, PRAINPH, PCHEMPH, PCHEMPHR,&
  &     ZLP, ZRP, ZSP, ZIP, ZAP, ZCOVPTOT,  &
  &     ZFPLSL, ZFPLSN,ZFPLCL, ZFPLCN, &
  &     ZPTROP, ZALB, PWND, PLSM, ZCSZA, PGELAT, PGELAM,&
- &     PGEMU, PKOZO, IKLEVTROP,PDV, ZCON, ZTENC1, ZBUDR, ZBUDJ, ZBUDX, ZOUT,&
+ &     PGEMU, PKOZO, KLEVTROP,PDV, ZCON, ZTENC1, ZBUDR, ZBUDJ, ZBUDX, ZOUT,&
  &     PAEROC,PWETDIAM, PWETVOL,PND, PAERAOT, PAERAAOT, PAERASY, ZSOGTOSOA,PCHEM2GHG)
 
     CALL CHEM_DECAY(YGFL,KIDIA,KFDIA,KLON,KLEV,PTSTEP, PRSF1, PGELAT, ZCON,ZTENC1)
@@ -666,7 +713,7 @@ SELECT CASE (TRIM(CHEM_SCHEME))
       ! chemistry tendencies
       CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NCHEM, KLEVX,ZDELP,PTSTEP,ZTENC1,ZTENC0,PEXTRA(:,:, IEXTR_CH))
       CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NCHEM, KLEVX,ZDELP,&
-      & PTSTEP,ZTENC1,ZTENC0,PEXTRA(:,:, IEXTR_CHTR),KTOP=IKLEVTROP)
+      & PTSTEP,ZTENC1,ZTENC0,PEXTRA(:,:, IEXTR_CHTR),KTOP=KLEVTROP)
 
       IF (.NOT. LCHEM_ANACH4) THEN
         ! LBC CH4 as deposition, not emissions
@@ -693,20 +740,20 @@ SELECT CASE (TRIM(CHEM_SCHEME))
         ! accumulate tendencies due to reaction with OH
         CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NCHEM, KLEVX,  ZDELP, PTSTEP, ZBUDR,ZTENC0,PEXTRA(:,:,IEXTR_ROH))
         ! accumulate tendencies due to photolysis
-        CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NPHOTO+NSOA_BUDG, NPHOTO+NSOA_BUDG,  ZDELP, PTSTEP, ZBUDJ,ZTENC0(:,:,1:NPHOTO+NSOA_BUDG),&
-          & PEXTRA(:,1:NPHOTO+NSOA_BUDG,IEXTR_PH))
+        CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NPHOTO+NSOA_BUDG, NPHOTO+NSOA_BUDG,  ZDELP, PTSTEP, &
+          & ZBUDJ,ZTENC0(:,:,1:NPHOTO+NSOA_BUDG), PEXTRA(:,1:NPHOTO+NSOA_BUDG,IEXTR_PH))
         ! accumulate tendencies due to more detailed O3 budgets
         CALL CHEM_INEXT( KIDIA , KFDIA  , KLON , KLEV , NBUD_EXTRA, NBUD_EXTRA,  ZDELP, PTSTEP, ZBUDX,ZTENC0(:,:,1:NBUD_EXTRA),&
              & PEXTRA(:,1:NBUD_EXTRA,IEXTR_CHEMX))
         ! accumulate tendencies due to reaction with OH, troposphere only
         CALL CHEM_INEXT(KIDIA, KFDIA, KLON, KLEV, NCHEM, KLEVX, ZDELP, PTSTEP,&
-        &  ZBUDR,ZTENC0,PEXTRA(:,:, IEXTR_ROH_TROP),KTOP=IKLEVTROP)
+        &  ZBUDR,ZTENC0,PEXTRA(:,:, IEXTR_ROH_TROP),KTOP=KLEVTROP)
         ! accumulate tendencies due to photolysis, troposphere only , "on top of IEXTR_PH"
         CALL CHEM_INEXT(KIDIA, KFDIA, KLON, KLEV, NPHOTO+NSOA_BUDG, NPHOTO+NSOA_BUDG, ZDELP, PTSTEP,&
-        &    ZBUDJ,ZTENC0(:,:,1:NPHOTO+NSOA_BUDG),PEXTRA(:,NPHOTO+NSOA_BUDG+1:2*(NPHOTO+NSOA_BUDG), IEXTR_PH),KTOP=IKLEVTROP)
+        &    ZBUDJ,ZTENC0(:,:,1:NPHOTO+NSOA_BUDG),PEXTRA(:,NPHOTO+NSOA_BUDG+1:2*(NPHOTO+NSOA_BUDG), IEXTR_PH),KTOP=KLEVTROP)
         ! accumulate tendencies due to detailed O3 budgets and other chemistry, troposphere only , "on top of IEXTRA_CHEMX "
         CALL CHEM_INEXT(KIDIA, KFDIA, KLON, KLEV, NBUD_EXTRA, NBUD_EXTRA, ZDELP, PTSTEP,&
-        &    ZBUDX,ZTENC0(:,:,1:NBUD_EXTRA),PEXTRA(:,NBUD_EXTRA+1:NBUD_EXTRA+NBUD_EXTRA, IEXTR_CHEMX),KTOP=IKLEVTROP)
+        &    ZBUDX,ZTENC0(:,:,1:NBUD_EXTRA),PEXTRA(:,NBUD_EXTRA+1:NBUD_EXTRA+NBUD_EXTRA, IEXTR_CHEMX),KTOP=KLEVTROP)
 
       ENDIF ! (LCHEM_DIAC)
     ENDIF
@@ -784,15 +831,15 @@ SELECT CASE (TRIM(CHEM_SCHEME))
 
       ICO = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CO')
 
-      FCO2NOBIO = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CO2_NBI')
-      FCO2NOFLX = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CO2_NFX')
-      FCO2 = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CO2')
+      IFCO2NOBIO = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CO2_NBI')
+      IFCO2NOFLX = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CO2_NFX')
+      IFCO2 = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CO2')
 
-      FCH4NOWET = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CH4_NWE')
-      FCH4NOFLX = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CH4_NFX')
-      FCH4 = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CH4')
+      IFCH4NOWET = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CH4_NWE')
+      IFCH4NOFLX = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CH4_NFX')
+      IFCH4 = INDEX(TRIM( YCHEM(JT)%CNAME ), 'CH4')
 
-      IF ( ICO == 1 .AND. FCO2 == 0 ) THEN
+      IF ( ICO == 1 .AND. IFCO2 == 0 ) THEN
         WRITE(NULOUT,*) ' LINCO CALLED FOR Species ', JT , YCHEM(JT)%CNAME
         CALL CHEM_LINCO  (YDCHEM, YGFL, KIDIA, KFDIA, KLON, KLEV, KGPLAT, &
  &       PTSTEP , PTP, ZCON(:,:,JT) ,ZTENC1(:,:,JT))
@@ -816,14 +863,14 @@ SELECT CASE (TRIM(CHEM_SCHEME))
       !!! end of harcoding
 
 
-      IF ( FCO2NOBIO == 0 .AND. FCO2NOFLX == 0 .AND. FCO2 == 1 ) THEN
+      IF ( IFCO2NOBIO == 0 .AND. IFCO2NOFLX == 0 .AND. IFCO2 == 1 ) THEN
      ! store nee flux as chemical tendency (Sign of NEE is changed to follow atm budget convention)
        PEXTRA(KIDIA:KFDIA,JT, IEXTR_CH) = PEXTRA(KIDIA:KFDIA,JT, IEXTR_CH) - &
  &        PNEEFLX(KIDIA:KFDIA)  * PTSTEP
       ENDIF
 
       ! store online ch4 wetland flux as dry deposition (as done for ch4_ghg) in carbon tracers
-      IF ( FCH4NOWET == 0 .AND. FCH4NOFLX == 0 .AND. FCH4 == 1 ) THEN
+      IF ( IFCH4NOWET == 0 .AND. IFCH4NOFLX == 0 .AND. IFCH4 == 1 ) THEN
        PEXTRA(KIDIA:KFDIA,JT, IEXTR_DD) = PEXTRA(KIDIA:KFDIA,JT, IEXTR_DD) - &
  &        PCH4FLX(KIDIA:KFDIA)  * PTSTEP
       ENDIF
@@ -865,9 +912,9 @@ ENDIF
 ! CHEM_SCAV updates tendency
 !* convective precip
 
-  ! No scavenging when ARPEGE-Climat chemistry scheme is active -  NCHEM_SCV=0 but not used in CHEM_SCAV at this stage
-IF (.NOT.LCHEM_ARPCLIM) THEN
-    CALL  CHEM_SCAV&
+!MC : Failsafe for occasions where NSCAV>0 with arpclim_repro scheme (could use LCHEM_ONLYSTRAT as well)
+IF ((NCHEM_SCV > 0).AND.(TRIM(CHEM_SCHEME).NE."arpclim_repro")) THEN
+   CALL  CHEM_SCAV&
   & ( YDEAERATM, YDCHEM, YDCOMPO, YDMODEL%YRML_PHY_EC%YRECLDP, YDMODEL%YRML_PHY_AER%YREDBUG, YGFL, &
   & KIDIA , KFDIA  , KLON , KLEV , NCHEM ,NCHEM_SCV,  NSTEP, .FALSE., KCHEM_WETDEP, PTSTEP,&
   & PCHEMPHR, PRSF1, ZDELP, PTP, ZFPLCL, ZFPLCN, ZAP, ZLU, ZDUM, ZRP, ZSP, PLSM, ZCON,ZTENC0,&
@@ -883,7 +930,7 @@ ENDIF
 
 ZTENC0(KIDIA:KFDIA,1:KLEV,1:NCHEM)=ZTENC1(KIDIA:KFDIA,1:KLEV,1:NCHEM)
 ! * Grid-scale precip
-IF (.NOT.LCHEM_ARPCLIM) THEN
+IF (NCHEM_SCV > 0.AND.(TRIM(CHEM_SCHEME).NE."arpclim_repro")) THEN
    CALL  CHEM_SCAV&
   & ( YDEAERATM, YDCHEM, YDCOMPO, YDMODEL%YRML_PHY_EC%YRECLDP, YDMODEL%YRML_PHY_AER%YREDBUG, YGFL, &
   & KIDIA , KFDIA  , KLON , KLEV , NCHEM ,NCHEM_SCV , NSTEP, .FALSE. , KCHEM_WETDEP, PTSTEP,&
@@ -899,7 +946,7 @@ ENDIF
 ! direct application of dry deposition if not LCHEM_DDFLX or LCHEM_
 !*     3.5 Dry deposition
 !           ------------------
-IF ( .NOT. LCHEM_DDFLX ) THEN
+IF ( .NOT. LCHEM_DDFLX .AND. .NOT. LCHEM_ARPCLIM ) THEN !
   ZTENC0(KIDIA:KFDIA,1:KLEV,1:NCHEM)=ZTENC1(KIDIA:KFDIA,1:KLEV,1:NCHEM)
   CALL CHEM_DRYDEP&
  & (  YGFL, KIDIA , KFDIA  , KLON, KLEV , NCHEM , NCHEM_DV, PTSTEP,&
@@ -1008,19 +1055,66 @@ DO JT=1,NCHEM
   ENDIF
 ENDDO
 
-! write jo3, jno2 and etcs in extra files
-IF (LCHEM_JOUT) THEN
-  IJOUT=MIN(5,5_JPIM) ! only save O3 & NO2 & PAN photolysis rates
-  IPOS = 0
-  IF (LCHEM_DIA) IPOS = IEXTR_FE
-  IF (LCHEM_DIAC) IPOS = IEXTR_CHEMX
-  DO JT = 2, IJOUT
+! MC adaptation for MOCAGE chemistry in Arpege :
+! CHEM_NOYADV doesn't work properly because of SL/physics order differs from IFS
+! Suboptimal fix for now : calculate tendancies for NOXA and CLXA here.
+! /!\ check this is coherent with CHEM_NOYADV routine in terms of species
+! /!\ NOXA and CLXA are actually in mol(spec)/g(air), so tendancies should be mol(spec)/g(air) s-1
+IF(LCHEM_ARPCLIM .AND. TRIM(CHEM_SCHEME)=="mocage" .AND. KCHEM_NOXADV > 0) THEN
+  IF (KCHEM_NOXADV == 1_JPIM) THEN
+    ! NOXA is just NOX
+    ! Case depreciated, I don't bother coding it
+    WRITE (NULOUT,*) 'KCHEM_NOXADV=1 case is depreciated, abort'
+    CALL ABOR1("KCHEM_NOXADV=1 case is depreciated")
+  ELSE
+    ! NOXA is NOy or a subset of NOy (check CHEM_NOYADV)
+    CLCOMP_NOY(1:INJ_NOY)=(/ 'N     ','NO    ','NO2   ','NO3   ','HO2NO2','N2O5  ','HNO3  ','CLNO2 ','CLONO2','BRONO2' /)
+    ZNCL_COMP_NOY(1:INJ_NOY) =(/1._JPRB,1._JPRB,1._JPRB,1._JPRB,1._JPRB,2._JPRB,1._JPRB,1._JPRB,1._JPRB,1._JPRB/)
+
+    DO JT = 1, NCHEM
+      DO JTRAC=1,INJ_NOY
+        IF (TRIM(YCHEM(JT)%CNAME) == TRIM(CLCOMP_NOY(JTRAC)) )    ICOMP_NOY(JTRAC)=JT
+      ENDDO
+      ! Use NOXA-tracer to fill the stratospheric NOY field
+      IF (TRIM(YCHEM(JT)%CNAME) == 'NOXA' )    INOYA=JT
+    ENDDO
+
+    DO JTRAC=1,INJ_NOY
+      ZRMCOMP_NOY(JTRAC) = ZNCL_COMP_NOY(JTRAC) / YCHEM(ICOMP_NOY(JTRAC))%RMOLMASS
+    ENDDO
+
     DO JK=1,KLEV
       DO JL=KIDIA,KFDIA
-        PEXTRA(JL,JK,IPOS+JT) =  ZOUT(JL,JK,JT)
+        PTENC(JL,JK,INOYA) = 0._JPRB
+        DO JTRAC=1,INJ_NOY
+          PTENC(JL,JK,INOYA) = PTENC(JL,JK,INOYA) + ZRMCOMP_NOY(JTRAC) * PTENC(JL,JK,ICOMP_NOY(JTRAC))
+        ENDDO
       ENDDO
     ENDDO
-  ENDDO
+
+  ENDIF
+  !KCHEM_NOXADV == 3_JPIM case depreciated (CLXA removed), code removed
+ENDIF ! (LCHEM_ARPCLIM .AND. TRIM(CHEM_SCHEME)=="mocage" .AND. KCHEM_NOXADV > 0)
+
+
+
+IF (ALLOCATED(ZOUT)) THEN
+  ! write jo3, jno2 and etcs in extra files
+  IF (LCHEM_JOUT) THEN
+    IJOUT=MIN(5,5_JPIM) ! only save O3 & NO2 & PAN photolysis rates
+    IPOS = 0
+    IF (LCHEM_DIA) IPOS = IEXTR_FE
+    IF (LCHEM_DIAC) IPOS = IEXTR_CHEMX
+    DO JT = 2, IJOUT
+      DO JK=1,KLEV
+        DO JL=KIDIA,KFDIA
+          PEXTRA(JL,JK,IPOS+JT) =  ZOUT(JL,JK,JT)
+        ENDDO
+      ENDDO
+    ENDDO
+  ENDIF
+
+  DEALLOCATE(ZOUT)
 ENDIF
 
 END ASSOCIATE

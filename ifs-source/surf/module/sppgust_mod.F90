@@ -1,68 +1,10 @@
-
-! (C) Copyright 2000- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!     ------------------------------------------------------------------
-
-!**   *SPPGUST* - COMPUTES THE area averaged 10 m wind and the gust
-
-!     Author.
-!     -------
-!     A. Beljaars       E.C.M.W.F.    24/02/2000
-!     A. Beljaars       E.C.M.W.F.    15/11/2001 Fix orography problem
-
-!     Modifications.
-!     --------------
-!     M.Hamrud      01-Oct-2003 CY28 Cleaning
-!     P. Viterbo  ECMWF  12/05/2005 Externalize SURF (based on vdfppgust)
-!     A. Beljaars ECMWF  18/02/2006 Revised gust to accomodate stochastic physics
-!     N.Semane+P.Bechtold 04-10-2012 Add RPARZI
-!     M. Kelbling and S. Thober (UFZ) 25/3/2020 use of parameter values defined in namelist
-
-!     PURPOSE
-!     -------
-
-!     Compute wind gusts
-
-!     INTERFACE
-!     ---------
-
-!     *SPPGUST* IS CALLED BY *VDFMAIN*
-
-!     INPUT PARAMETERS (INTEGER):
-
-!     *KIDIA*        START POINT
-!     *KFDIA*        END POINT
-!     *KLON*         NUMBER OF GRID POINTS PER PACKET
-
-!     INPUT PARAMETERS (REAL):
-
-!     *PZ0MM*        AERODYNAMIC ROUGHNESS LENGTH
-!     *PBUOM*        BUOYANCY FLUX
-!     *PUSTAR*       FRICTION VELOCITY
-!      PU10M         U-COMPONENT WIND AT 10 M                         m/s
-!      PV10M         V-COMPONENT WIND AT 10 M                         m/s
-
-!     OUTPUT PARAMETERS (REAL):
-
-!     *PGUST*        WIND GUST AT 10 M
-
-!     METHOD
-!     ------
-
-!     MO scaling is used to estimate turbulence intensity               
-
-!     MODIFICATIONS
-!     -------------
-
-!     18/12/2020 P. Bechtold+A. Beljaars Change gust cefficient ZUGN from 7.72 to 7.2
-
-!     --------------------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SPPGUST_MOD
 CONTAINS
@@ -94,6 +36,7 @@ USE YOS_EXC  , ONLY : TEXC
 !     P. Viterbo  ECMWF  12/05/2005 Externalize SURF (based on vdfppgust)
 !     A. Beljaars ECMWF  18/02/2006 Revised gust to accomodate stochastic physics
 !     N.Semane+P.Bechtold 04-10-2012 Add RPARZI
+!     M. Kelbling and S. Thober (UFZ) 25/3/2020 use of parameter values defined in namelist
 
 !     PURPOSE
 !     -------
@@ -174,7 +117,8 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('SPPGUST_MOD:SPPGUST',0,ZHOOK_HANDLE)
 ASSOCIATE(RG=>YDCST%RG, RLSTT=>YDCST%RLSTT, RLVTT=>YDCST%RLVTT, RTT=>YDCST%RTT, &
- & REPDU2=>YDEXC%REPDU2, RKAP=>YDEXC%RKAP, RPARZI=>YDEXC%RPARZI)
+ & REPDU2=>YDEXC%REPDU2, RKAP=>YDEXC%RKAP, RPARZI=>YDEXC%RPARZI, &
+ & RUGNA=>YDEXC%RUGNA, RUGNB=>YDEXC%RUGNB, RUGN=>YDEXC%RUGN)
 Z10M=10._JPRB
 ZOROC=5._JPRB
 
@@ -210,8 +154,8 @@ ZOROC=5._JPRB
 !     ZUGN !        8.23  7.71  7.26 
 !             These numbers apply at 20 m/s
 
-ZUGN=7.20_JPRB
-ZCZI=0.5_JPRB/12._JPRB
+ZUGN=RUGN
+ZCZI=RUGNA/RUGNB
 Z1D3=1._JPRB/3._JPRB
 ZIPBL=RPARZI
 

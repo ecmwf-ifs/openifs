@@ -64,7 +64,7 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 
-TYPE(TYPE_GFLD)   ,INTENT(INOUT):: YGFL
+TYPE(TYPE_GFLD)   ,INTENT(IN) :: YGFL
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA , KFDIA , KLON
 INTEGER(KIND=JPIM),INTENT(IN) :: KMONTH,KYEAR, KCH4
 REAL(KIND=JPRB),INTENT(IN)  :: PGELAT(KLON)    ! Latitude ( radians)
@@ -75,11 +75,14 @@ REAL(KIND=JPRB),INTENT(OUT) :: PTENCH4(KLON)   ! tendencies
 REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
 REAL(KIND=JPRB)    :: ZLAT
 ! Choice of CH4 boundary conditions. 
+! Scheme 4 has seasonal cycle and trend based on 2003-2014 data, including stations over land,
+!              for period 2003-2014
+!          and trend of 10 ppbv from 2014 onwards
 ! Scheme 3 has seasonal cycle and trend based on 2003-2014 data, including stations over land.
 ! Scheme 2 is optimized including 
 ! seasonal cycle and annual trend based on 2000-2010 background data
 ! Scheme 1 is very basic.
-INTEGER(KIND=JPIM), PARAMETER :: IMODE = 3
+INTEGER(KIND=JPIM), PARAMETER :: IMODE = 4
 !
 ! latitudinal distribution for spring.
 !
@@ -588,6 +591,33 @@ IF (IMODE == 3_JPIM) THEN
 &             * (YCHEM(KCH4) %RMOLMASS ) / RMD
     PTENCH4(JL)  =(ZCH4_CONC  -  PY0(JL))  
   ENDDO
+ENDIF
+! Revised climatology of CH4 surface conc,
+! based on more data between 2003 and 2014
+IF (IMODE == 4_JPIM) THEN
+  IF (KYEAR < 2014) THEN
+    DO JL=KIDIA,KFDIA
+      ZLAT=(180.0_JPRB/RPI)*PGELAT(JL)
+      J_LAT = NINT((ZLAT + 90.0_JPRB ) / 2.0_JPRB + 1.0_JPRB)
+      J_LAT = MAX(1_JPIM,MIN(J_LAT,90_JPIM))
+    !*  tendency (kg/kg)
+      ZCH4_CONC=(ZCH4_CLIM10(J_LAT,KMONTH)*1E-9_JPRB +ZCH4_TREND_V3(J_LAT)*1E-9_JPRB * (KYEAR-ICH4_YEAR_V3))  &
+&               * (YCHEM(KCH4) %RMOLMASS ) / RMD
+      PTENCH4(JL)  =(ZCH4_CONC  -  PY0(JL))
+    ENDDO
+  ELSE
+    !from 2014 onwards use stronger positive trend of 10 ppbv/yr on avg.
+    DO JL=KIDIA,KFDIA
+      ZLAT=(180.0_JPRB/RPI)*PGELAT(JL)
+      J_LAT = NINT((ZLAT + 90.0_JPRB ) / 2.0_JPRB + 1.0_JPRB)
+      J_LAT = MAX(1_JPIM,MIN(J_LAT,90_JPIM))
+    !*  tendency (kg/kg)
+      ZCH4_CONC=(ZCH4_CLIM10(J_LAT,KMONTH)*1E-9_JPRB +ZCH4_TREND_V3(J_LAT)*1E-9_JPRB * ( 2013 -ICH4_YEAR_V3)  &
+&               + 10E-9_JPRB * ( KYEAR - 2013)) &
+&               * (YCHEM(KCH4) %RMOLMASS ) / RMD
+      PTENCH4(JL)  =(ZCH4_CONC  -  PY0(JL))
+    ENDDO
+   ENDIF
 ENDIF
 
 

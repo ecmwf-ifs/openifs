@@ -135,4 +135,4 @@ C
       ENDIF
 C     
       RETURN
-      END
+      END SUBROUTINE GETCOM1

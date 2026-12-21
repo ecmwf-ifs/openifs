@@ -38,10 +38,12 @@ INTEGER(KIND=JPIM) :: NRADELG
 INTEGER(KIND=JPIM) :: NOVLP
 INTEGER(KIND=JPIM) :: NRPROMA
 INTEGER(KIND=JPIM) :: NSW
+INTEGER(KIND=JPIM) :: NLW
 INTEGER(KIND=JPIM) :: NSWNL
 INTEGER(KIND=JPIM) :: NSWTL
 INTEGER(KIND=JPIM) :: NLWEMISS
 INTEGER(KIND=JPIM) :: NLWOUT
+INTEGER(KIND=JPIM) :: NTLW
 INTEGER(KIND=JPIM) :: NTSW
 INTEGER(KIND=JPIM) :: NUV
 INTEGER(KIND=JPIM) :: NCSRADF
@@ -78,6 +80,12 @@ INTEGER(KIND=JPIM) :: NSWWVCONTINUUM
 INTEGER(KIND=JPIM) :: NDUMPBADINPUTS
 INTEGER(KIND=JPIM) :: NDUMPINPUTS
 INTEGER(KIND=JPIM) :: NCLOUDOVERLAP
+INTEGER(KIND=JPIM) :: NAERCLIMVER
+
+INTEGER(KIND=JPIM) :: NRTCALL
+INTEGER(KIND=JPIM) :: IRTCALLREF
+INTEGER(KIND=JPIM) :: IRTCALLCLN
+
 REAL(KIND=JPRB)    :: RCLOUD_FRAC_STD
 REAL(KIND=JPRB)    :: RCLOUD_SEPARATION_SCALE_TOA, RCLOUD_SEPARATION_SCALE_SURF
 LOGICAL :: LFU_LW_ICE_OPTICS_BUG
@@ -117,6 +125,8 @@ LOGICAL :: LCCNL
 LOGICAL :: LCCNO
 LOGICAL :: LPERPET
 
+LOGICAL :: LCLEAN
+
 REAL(KIND=JPRB) :: RAOVLP , RBOVLP
 REAL(KIND=JPRB) :: RCCNLND, RCCNSEA
 LOGICAL :: LEDBUG
@@ -137,6 +147,9 @@ CHARACTER(LEN=256) :: CAEROPTICSMODEL_DD = ' '
 CHARACTER(LEN=256) :: CAEROPTICSMODEL_SU = ' '
 CHARACTER(LEN=256) :: CAEROPTICSMODEL_OM = ' '
 CHARACTER(LEN=256) :: CAEROPTICSMODEL_BC = ' '
+CHARACTER(LEN=256) :: CAEROPTICSMODEL_NI = ' '
+CHARACTER(LEN=256) :: CAEROPTICSMODEL_OA = ' '
+CHARACTER(LEN=256) :: CAEROPTICSMODEL_OB = ' '
 
 
 REAL(KIND=JPRB) :: RRATSEA, RRATLAND,RRATDRI
@@ -183,6 +196,7 @@ TYPE(TERAD), POINTER :: YRERAD => NULL()
 !    R J Hogan 5  Feb  2019: Added YSPECTPLANCK
 !    R J Hogan 11 Mar  2019: Added CGHG*FILE, CSOLARIRRADIANCEFILE
 !    R J Hogan 24 Jun  2021: Added NSWGASOPTICS, NLWGASOPTICS
+!    M. Michou, P. Nabat Jan 2023    : Modifications related to the use of chemistry and/or aerosol schemes
 !    R J Hogan 16 Apr  2022: Added CAERCLIMFILE
 
 !  NAME     TYPE     PURPOSE
@@ -194,7 +208,9 @@ TYPE(TERAD), POINTER :: YRERAD => NULL()
 ! LEPO3RA: LOGICAL : .T. IF PROGNOSTIC OZONE (EC) IS PASSED TO RADIATION
 ! NAER   : INTEGER : CONFIGURATION INDEX FOR AEROSOLS
 ! NMODE  : INTEGER : CONFIGURATION FOR RADIATION CODE: FLUX VS. RADIANCE
-! NOZOCL : INTEGER : CHOICE OF OZONE CLIMATOLOGY (0 old, 1 new)
+! NOZOCL : INTEGER : CHOICE OF OZONE/GHG CLIMATOLOGY (0: old O3, 1: new O3, 2: O3 climatological profile, 
+!                                                 3-4: MACC/CAMS O3 and GHG monthly climatology,
+!                                                 5-6: 3D concentrations of O3 and GHG from chemistry scheme)
 ! NRADFR : INTEGER : FREQUENCY OF FULL RADIATION COMPUTATIONS
 !                    IF(NRADFR.GT.0): RAD EVERY 'NRADFR' TIME-STEPS
 !                    IF(NRADFR.LT.0): RAD EVERY '-NRADFR' HOURS
@@ -218,6 +234,7 @@ TYPE(TERAD), POINTER :: YRERAD => NULL()
 ! NSW    : INTEGER : NUMBER OF SHORTWAVE SPECTRAL INTERVALS
 ! NSWNL  : INTEGER : NUMBER OF SHORTWAVE SPECTRAL INTERVALS IN NL MODEL
 ! NSWTL  : INTEGER : NUMBER OF SHORTWAVE SPECTRAL INTERVALS IN TL MODEL
+! NTLW   : INTEGER : MAXIMUM POSSIBLE NUMBER OF LW SPECTRAL INTERVALS 
 ! NTSW   : INTEGER : MAXIMUM POSSIBLE NUMBER OF SW SPECTRAL INTERVALS
 ! NUV    : INTEGER : NUMBER OF UV SPECTRAL INTERVALS FOR THE UV PROCESSOR
 ! LOPTRPROMA:LOGICAL: .T. NRPROMA will be optimised
@@ -234,6 +251,7 @@ TYPE(TERAD), POINTER :: YRERAD => NULL()
 !          1 = 10 microns over land, 13 microns over sea
 !          2 = Martin_et_al (1994) in terms of land-sea number conc
 !          3 = Linked to prognostic aerosols
+!          4 = CAMS cloud droplets and ICE3 gamma laws for cloud droplet size distribution are used
 ! NICEOPT: INTEGER : INDEX FOR ICE CLOUD OPTICAL PROPERTIES
 ! [Please note there are three radiation configurations to consider:
 !  McRad, ecRad-RRTMG and ecRad-generalized]
@@ -391,6 +409,9 @@ TYPE(TERAD), POINTER :: YRERAD => NULL()
 ! CAEROPTICSMODEL_SU :STRING: ...Sulfate
 ! CAEROPTICSMODEL_OM :STRING: ...Organic Matter
 ! CAEROPTICSMODEL_BC :STRING: ...Black Carbon
+! CAEROPTICSMODEL_NI :STRING: ...Nitrate
+! CAEROPTICSMODEL_OA :STRING: ...Anthropogenic secondary organic
+! CAEROPTICSMODEL_OB :STRING: ...Biogenic secondary organic
 ! NLWEMISS      : INTEGER :   Number of emissivity spectral intervals, set
 !                             according to the value of NEMISSSCHEME; traditionally
 !                             this has always been 2: outside the IR window and within
@@ -445,13 +466,22 @@ TYPE(TERAD), POINTER :: YRERAD => NULL()
 !     ------------------------------------------------------------------
 ! LDUSEASON : LOGICAL enables a monthly-varying scale height for the
 !                     dust aerosol climatology
-! LAER3D : LOGICAL : to enable aerosol climatology in 3D
+! LAER3D : LOGICAL : to enable aerosol climatology in 3D (deprecated: use NAERCLIMVER instead)
+! NAERCLIMVER : INTEGER : 2  Use 2D CAMS aerosol climatology
+!                         3  Use 3D CAMS aerosol climatology (Bozzo et al.)
+!                         4  Use 4D CAMS aerosol climatology (Tim Stockdale)
+!                         5  As 4 but with same optical properties as latest prognostic scheme
 !  --------------------------------------------------------------------
 ! RRATSEA : constant relating rvol to reff for cloud droplets over sea
 ! RRATLAND : constant relating rvol to reff for cloud droplets over land
 ! RRATDRI : constant relating rvol to reff for drizzle/rain droplets
 ! RCADECOR : if NDECOLAT=2, first coeff in the equation of the Decorrelation as a function of latitude (see radlswr.F90)
 ! RCBDECOR : if NDECOLAT=2 second coeff in the equation of Decorrelation as a function of latitude (see radlswr.F90)
+! NRTCALL : INTEGER  Maximum possible number of calls to radiation transfert code
+!                    for array dimensions
+!                     general case : 1
+! IRTCALLREF : INTEGER Reference call to radiation (=1)
+! IRTCALLCLN : INTEGER Call number to radiation for clean-sky computations
 
 CONTAINS
 
@@ -484,9 +514,11 @@ WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NRADE3H = ', SELF%NRADE3H
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NRADELG = ', SELF%NRADELG
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NOVLP = ', SELF%NOVLP
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NRPROMA = ', SELF%NRPROMA
+WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NLW = ', SELF%NLW
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NSW = ', SELF%NSW
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NSWNL = ', SELF%NSWNL
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NSWTL = ', SELF%NSWTL
+WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NTLW = ', SELF%NTLW
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NTSW = ', SELF%NTSW
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NLWEMISS = ', SELF%NLWEMISS
 WRITE(KOUTNO,*) REPEAT(' ',IDEPTHLOC) // 'NLWOUT = ', SELF%NLWOUT

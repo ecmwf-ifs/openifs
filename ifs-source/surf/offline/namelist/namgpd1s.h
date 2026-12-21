@@ -1,10 +1,10 @@
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
 
 REAL(KIND=JPRB) :: VALBF(12)
 REAL(KIND=JPRB) :: VLAIL(12)
@@ -33,6 +33,7 @@ REAL(KIND=JPRB) :: VCO2TYP
 
 REAL(KIND=JPRB) :: VSST
 REAL(KIND=JPRB) :: VCI
+REAL(KIND=JPRB) :: VCIL
 REAL(KIND=JPRB) :: VEMISF
 REAL(KIND=JPRB) :: VVEGF
 REAL(KIND=JPRB) :: VLAIF
@@ -45,6 +46,6 @@ REAL(KIND=JPRB) :: VCLAKE
 NAMELIST/NAMGPD1S/VALBF,VLAIL,VLAIH,&
                  &VRSML, VRSMH,VVEGF,VLAIF,& 
                  &VZ0F ,VITM ,VZ0H ,VCVL ,VCVH ,VCUR  ,VTVL ,VCO2TYP, VTVH ,&
-                 &VSST ,VCI  ,VEMISF,VSOTY,VSDOR,VLDEPTH,VCLAKE, VR0L, VR0H
+                 &VSST ,VCI  ,VCIL,VEMISF,VSOTY,VSDOR,VLDEPTH,VCLAKE, VR0L, VR0H
 
 !     ------------------------------------------------------------------

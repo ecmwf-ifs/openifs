@@ -12,21 +12,23 @@ $OIFS_TEST/openifs-test.sh -t
 
 Since the release of OpenIFS 48r1, the openifs-test suite includes 22 tests and can take up to 10 mins to run (depending on system). With later model cycles the number of tests may increase as the test coverage is improved, so the run time for `openifs-test.sh -t` will increase. 
 
-To speed this up, either a group of tests or one test can be run using the command line option `–R`, e.g.
+To speed this up, either a group of tests or one test can be run using the command line option `-R`, e.g.
 
 ```bash
-$OIFS_TEST/openifs-test.sh -t -R "test_fc”
+$OIFS_TEST/openifs-test.sh -t -R "test_fc"
 ```
 
 which will run all the tests with `test_fc` in their name
 
-Under the hood the `-R` option uses a regular expression, so to run an individual case, append the `test_name` with `$`, e.g.
+Under the hood the `-R` option uses a regular expression and registered test names end with a precision suffix (`.SP` or `.DP`), so to run an individual case, include the suffix before `$`, e.g.
 
 ```bash
-$OIFS_TEST/openifs-test.sh -t -R "test_fc$”
+$OIFS_TEST/openifs-test.sh -t -R "test_fc\.(SP|DP)$"
 ```
 
-Running a group or individual test can speed up testing, particularly if you are frequently running `openifs-test –t`  during your development workflow. It is important to note, however, that while it is useful and efficient to run individual or groups of tests, it is recommended that all tests are run periodically when making code changes, so that unexpected/unintended impacts of changes are captured.
+Use `"test_fc\.SP$"` or `"test_fc\.DP$"` to select a single precision.
+
+Running a group or individual test can speed up testing, particularly if you are frequently running `openifs-test -t` during your development workflow. It is important to note, however, that while it is useful and efficient to run individual or groups of tests, it is recommended that all tests are run periodically when making code changes, so that unexpected/unintended impacts of changes are captured.
 
 ## Bit identical testing
 
@@ -41,6 +43,11 @@ IFS_TEST_BITIDENTICAL=init $OIFS_TEST/openifs-test.sh -t
 ```
 
 Note that only -t  is used, so the above assumes that OpenIFS has already been built.
+
+For OpenIFS 50r1 host CI, Atlas tessellation requires Qhull (`libqhull-dev`
+on Debian or Ubuntu). The T21 surface test needs `cdo` for bit-comparison
+norms. It uses `cdo` from `PATH` when available and otherwise tries
+`module load cdo`. The GitHub host CI workflow installs both packages.
 
 When each test that supports bit identical testing runs, the above will filter out all the norms from the NODE file and write the data to a `SAVED_NORMS` file. These `SAVED_NORMS` represent the KGO to which other tests can be compared.
 

@@ -1,80 +1,10 @@
-! (C) Copyright 2001- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!     ------------------------------------------------------------------
-
-!**   *VOSKIN* - COMPUTES WARM AND COLD SKIN EFFECTS OVER THE OCEAN
-
-!     Original A. Beljaars       E.C.M.W.F.         02-01-2001
-
-!     PURPOSE
-!     -------
-
-!     SOLVES FOR OCEAN SURFACE TEMPERATURE COLD SKIN AND WARM LAYER
-
-!     INTERFACE
-!     ---------
-
-!     *VOSKIN* IS CALLED BY *CALLPAR*
-
-!     INPUT PARAMETERS (INTEGER):
-
-!     *KIDIA*        START POINT
-!     *KFDIA*        END POINT
-!     *KLON*         NUMBER OF GRID POINTS PER PACKET
-
-!     INPUT PARAMETERS (REAL):
-
-!     *PTMST*        PHYSICS TIME STEP
-!     *PSSRFL*       NET SOLAR RADIATION AT THE SURFACE
-!     *PSLRFL*       NET THERMAL RADIATION AT THE SURFACE
-!     *PAHFS*        SURFACE SENSIBLE HEAT FLUX
-!     *PAHFL*        SURFACE LATENT HEAT FLUX
-!     *PUSTR*        SURFACE STRESS X-DIRECTION
-!     *PVSTR*        SURFACE STRESS Y-DIRECTION
-!     *PUMLEV*       X-VELOCITY COMPONENT, lowest atmospheric level   m/s 
-!     *PVMLEV*       Y-VELOCITY COMPONENT, lowest atmospheric level   m/s 
-!     *PTSKM1M*      SKIN TEMPERATURE AT PREVIOUS TIME LEVEL
-!     *PSST*         SST
-!     *PUSTOKES*     SURFACE STOKES VELOCITY X-DIRECTION
-!     *PVSTOKES*     SURFACE STOKES VELOCITY Y-DIRECTION
-
-!     OUTPUT PARAMETERS (REAL):
-
-!     *PTSK*         NEW SKIN TEMPERATURE 
-
-!     METHOD
-!     ------
-
-!     The cool skin formulation follows Fairall et al. (1996) and  
-!     depends ON surface energy balance and wind speed. The warm skin 
-!     model uses the skin temperature as a prognostic variable for the 
-!     top ocean layer. Two formulations exist:
-!     Formulation A follows she diagnostic form by Webster et al. (1996)
-!       cast into a empirical prognostic form. 
-!     Formulation C is based on derivation by Xubin Zeng
-
-!     For more details see Beljaars (1997): Air-sea interaction in the 
-!     ECMWF model, in Seminar on Atmospher-surface interaction, 
-!     8-12 September 1997. 
-
-!     Both formulations can be activated independently by 
-!     switches. 
-
-!     Takaya et al. (2009)
-!     Modification of the stability function for stable condition and 
-!     Langmuir circulation effect 
-!     N.Semane+P.Bechtold 04-10-2012 Add PRPLRG factor for small planet
-!     A. Beljaars+P.Bechtold 28-12-2020 T depend viscosity
-!     R.Forbes 15-01-2021 corrected zeroing of ZDCOOL/ZDWARM to outside if test
-!     J. Bidlot Temperature dependent thermal expansion coefficient for sea water 
-!
-!     -----------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE VOSKIN_MOD
 CONTAINS
@@ -305,9 +235,9 @@ IF (LEOCCO) then
 
     ZUSTW2=ZROADRW*ZUST(JL)**2
     ZQ=MAX(1.0_JPRB,-PSLRFL(JL)-PAHFS(JL)-PAHFL(JL))
-    ZLAMB=ZCSA*(1.0_JPRB+(ZQ*ZALPHA(JL)*ZCON2/ZUSTW2**2)**ZCON34)**ZCONM13
+    ZLAMB=ZCSA*(1.0_JPRB+(ZQ*ZALPHA(JL)*ZCON2/MAX(100._JPRB*EPSILON(ZUSTW2),ZUSTW2**2))**ZCON34)**ZCONM13
 
-    ZDELTA=ZLAMB*ZNUW/SQRT(ZUSTW2)
+    ZDELTA=ZLAMB*ZNUW/SQRT(MAX(100._JPRB*EPSILON(ZUSTW2),ZUSTW2))
 
 !          Solar absorption
 

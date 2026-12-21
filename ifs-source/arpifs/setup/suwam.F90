@@ -50,9 +50,12 @@ USE YOEWCOU     , ONLY : TEWCOU
 !     ------------------------------------------------------------------
 
 IMPLICIT NONE
+
+#ifdef WITH_WAVE
 #include "wvwamdecomp.intfb.h"
 #include "wvwaminit.intfb.h"
 #include "wvwaminit1.intfb.h"
+#endif
 
 TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
 TYPE(TEWCOU)      ,INTENT(INOUT) :: YDEWCOU
@@ -96,7 +99,9 @@ WRITE(NULOUT,*) 'SETTING UP THE WAVE MODEL FOR TWO-WAY INTERACTION BETWEEN WIND 
 IF (.NOT.ALLOCATED(YDEWCOU%MASK_WAVE_OUT) ) THEN
 
   LLRNL=.TRUE.
+#ifdef WITH_WAVE
   CALL WVWAMINIT(LWCOU,NULOUT,LLRNL,NGAUSSW,NLONW,NLATW,RSOUTW,RNORTW)
+#endif
 
   RDEGREW=(RNORTW-RSOUTW)/(NLATW-1)
 

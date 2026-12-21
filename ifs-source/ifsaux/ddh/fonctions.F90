@@ -39,7 +39,7 @@ SUBROUTINE CIN_CAPE(KLEV,PT,PQV,PP,PCIN,PCAPE,KLC,KLFC,KLNB,KCLOUD,PTHETAE_TOP,P
 !   pprec (kg/m2): precipitations cumulated over all ascents.
 ! --------------------------------------------------------------
 !
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 USE CONST_THER, ONLY: RG,RTT
 IMPLICIT NONE
 INTEGER(KIND=JPIM) :: IPOS
@@ -128,7 +128,7 @@ DO JLEV1=KLEV,1,-1
     !
     ZT=PT(JLEV1)
     ZQV=PQV(JLEV1)
-    IF(ZQV/QS(ZT,PP(JLEV1)) > 0.9) THEN
+    IF(ZQV/QS(ZT,PP(JLEV1)) > 0.9_JPRD) THEN
         !
         !-------------------------------------------------
         ! "Near saturation" cloud.
@@ -152,7 +152,7 @@ DO JLEV1=KLEV,1,-1
         !-------------------------------------------------
         !
         ZPRESS=PP(JLEV)
-        LLSAT=ZQV > 0.99*ZQS ! true if saturated parcel.
+        LLSAT=ZQV > 0.99_JPRD*ZQS ! true if saturated parcel.
         !
         !-------------------------------------------------
         ! The parcel buoyancy is computed from the ratio
@@ -514,7 +514,7 @@ FUNCTION HCLA(KLEV,PTHETA,PZ,CDMETHODE)
 ! Types implicites.
 !-------------------------------------------------
 !
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 IMPLICIT NONE
 CHARACTER*(*) CDMETHODE
 INTEGER(KIND=JPIM) KLEV,JLEV
@@ -565,8 +565,8 @@ IF(CDMETHODE(1:LEN_TRIM(CDMETHODE)) == 'DINT') THEN
     ! Défauts:
     !-------------------------------------------------
     !
-    ZKHI0=0.25
-    ZKHI1=0.12
+    ZKHI0=0.25_JPRD
+    ZKHI1=0.12_JPRD
     !
     !-------------------------------------------------
     ! Intégrale ascendante.
@@ -647,7 +647,7 @@ ELSEIF(CDMETHODE(1:LEN_TRIM(CDMETHODE)) == 'AY1996') THEN
         ! .
         !-------------------------------------------------
         !
-        IF(ZX > 0.25) THEN
+        IF(ZX > 0.25_JPRD) THEN
             HCLA=ZZ(JLEV+1)
             RETURN
         ENDIF
@@ -820,7 +820,7 @@ SUBROUTINE EVOL_AD_HUM_ISOBARE(PT0,PQV0,PP0,PT,PQV)
 !   pqv: humidité spécifique d'arrivée (kg/kg).
 !       Elle est égale à qs(pt,pp0).
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 USE CONST_THER, ONLY : RCPD
 USE CONST_THER, ONLY : RCPV
 USE CONST_THER, ONLY : RTT
@@ -871,7 +871,7 @@ DO JIT=1,10
     ! si on a la solution à epsilon près.
     !-------------------------------------------------
     !
-    IF(ABS(PT-ZT_DEPART) < 0.01) EXIT
+    IF(ABS(PT-ZT_DEPART) < 0.01_JPRD) EXIT
     ZT_DEPART=PT
 ENDDO
 END SUBROUTINE EVOL_AD_HUM_ISOBARE
@@ -1057,7 +1057,7 @@ SUBROUTINE POINT_CONDENS(PT0,PQV0,PP0,PTCOND,PPCOND)
 !   ptcond température du point de condensation (K).
 !   ppcond pression du point de condensation (Pa).
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 IMPLICIT NONE
 INTEGER(KIND=JPIM) :: JIT
 REAL(KIND=JPRB) :: PP0
@@ -1074,7 +1074,7 @@ REAL(KIND=JPRB) :: ZTPLUS,QS,T_EVOL_AD_SECHE
 
 PTCOND=PT0
 PPCOND=PP0
-ZDP=5.
+ZDP=5._JPRD
 ZQV=0._JPRB
 DO JIT=1,10
     ZPPREC=PPCOND
@@ -1083,7 +1083,7 @@ DO JIT=1,10
     ZDERI=(QS(ZTPLUS,PPCOND+ZDP)-ZFONC)/ZDP ! dérivée [qs(T(p+dp),p+dp)-qs(T,p)]/dp.
     PPCOND=PPCOND-(ZFONC-PQV0)/ZDERI
     PTCOND=T_EVOL_AD_SECHE(PTCOND,ZQV,ZPPREC,PPCOND)
-    IF(ABS(PPCOND-ZPPREC) < 50.) EXIT
+    IF(ABS(PPCOND-ZPPREC) < 50._JPRD) EXIT
 ENDDO
 END SUBROUTINE POINT_CONDENS
 FUNCTION QS(PT,PP)
@@ -1186,7 +1186,7 @@ FUNCTION T_EVOL_AD_HUM(PT0,PP0,PP)
 ! En sortie:
 !   température d'arrivée (K).
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 USE CONST_THER, ONLY : RCPD
 USE CONST_THER, ONLY : RCPV
 USE CONST_THER, ONLY : RD
@@ -1278,7 +1278,7 @@ DO JETAPES=1,IETAPES
         ! si on a la solution à epsilon près.
         !-------------------------------------------------
         !
-        IF(ABS(ZT-ZT_PREC) < 0.01) EXIT
+        IF(ABS(ZT-ZT_PREC) < 0.01_JPRD) EXIT
     ENDDO
 ENDDO
 T_EVOL_AD_HUM=ZT
@@ -1332,7 +1332,7 @@ FUNCTION TD(PE)
 ! En entree: pe tension de vapeur en Pa.
 ! En sortie: Td en K.
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 IMPLICIT NONE
 INTEGER(KIND=JPIM) :: JIT
 REAL(KIND=JPRB) :: PE
@@ -1467,7 +1467,7 @@ FUNCTION THETAE(PP,PT,PQV)
 ! En sortie:
 !   thetae en K.
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 IMPLICIT NONE
 INTEGER(KIND=JPIM) :: IETAPES
 INTEGER(KIND=JPIM) :: JETAPES
@@ -1593,7 +1593,7 @@ FUNCTION THETAE_BOLTON(PP,PT,PQV)
 ! En sortie:
 !   thetae_bolton en K.
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 USE CONST_THER, ONLY : RATM
 IMPLICIT NONE
 REAL(KIND=JPRB) :: PP
@@ -1604,15 +1604,15 @@ REAL(KIND=JPRB) :: ZR
 REAL(KIND=JPRB) :: ZTCOND,THETAE_BOLTON,E
 
 ZE=E(MAX(0._JPRB,PQV),PP)
-ZR=PQV/(1._JPRB-PQV)*1000. ! r en g/kg.
+ZR=PQV/(1._JPRB-PQV)*1000._JPRD ! r en g/kg.
 IF(ZE /= 0._JPRB) THEN
-    ZTCOND=2840./(3.5*LOG(PT)-LOG(ZE/100.)-4.805)+55. ! equ. (21) de Bolton 1980.
+    ZTCOND=2840._JPRD/(3.5_JPRD*LOG(PT)-LOG(ZE/100._JPRD)-4.805_JPRD)+55._JPRD ! equ. (21) de Bolton 1980.
     !zhr=ze/es(pt) ; ztcond=1._JPRB/(1._JPRB/(pt-55.)-log(zhr)/2840.)+55. ! equ. (22) de Bolton 1980.
 ELSE
     ZTCOND=PT
 ENDIF
-THETAE_BOLTON=PT*(RATM/PP)**(0.2854*(1._JPRB-0.28E-3*ZR)) &
-&*EXP((3.376/ZTCOND-0.00254)*ZR*(1+0.81E-3*ZR)) ! equ. (43) de Bolton 1980.
+THETAE_BOLTON=PT*(RATM/PP)**(0.2854_JPRD*(1._JPRB-0.28E-3_JPRD*ZR)) &
+&*EXP((3.376_JPRD/ZTCOND-0.00254_JPRD)*ZR*(1+0.81E-3_JPRD*ZR)) ! equ. (43) de Bolton 1980.
 END FUNCTION THETAE_BOLTON
 FUNCTION THETAES(PP,PT)
 ! --------------------------------------------------------------
@@ -1744,7 +1744,7 @@ FUNCTION THETAPW(PP,PT,PQV,PQL,PQI)
 ! En entree:
 ! En sortie:
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 USE CONST_THER, ONLY : RATM
 USE CONST_THER, ONLY : RCPD
 USE CONST_THER, ONLY : RCPV
@@ -1817,10 +1817,10 @@ ZKDW=RKAPPA*RESTT*( FOLH (RTT,0._JPRB)/(RV*RTT))**2
 ZKDI=RKAPPA*RESTT*( FOLH (RTT,1._JPRB)/(RV*RTT))**2
 ZCPLNTT=RCPD*LOG(RTT)
 !
-ZEPSP=10.
-ZEPSRH=0.001
-ZTMIN=155.
-ZTMAX=355.
+ZEPSP=10._JPRD
+ZEPSRH=0.001_JPRD
+ZTMIN=155._JPRD
+ZTMAX=355._JPRD
 !
 !
 ! *
@@ -2363,7 +2363,7 @@ FUNCTION WETPOINT_ARP(PP,PT,PQV,PQL,PQI)
 ! En entree:
 ! En sortie:
 ! --------------------------------------------------------------
-USE PARKIND1  ,ONLY : JPIM ,JPRB
+USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 USE CONST_THER, ONLY : RCPD
 USE CONST_THER, ONLY : RCPV
 USE CONST_THER, ONLY : RCS
@@ -2435,10 +2435,10 @@ ZKDW=RKAPPA*RESTT*( FOLH (RTT,0._JPRB)/(RV*RTT))**2
 ZKDI=RKAPPA*RESTT*( FOLH (RTT,1._JPRB)/(RV*RTT))**2
 ZCPLNTT=RCPD*LOG(RTT)
 !
-ZEPSP=10.
-ZEPSRH=0.001
-ZTMIN=155.
-ZTMAX=355.
+ZEPSP=10._JPRD
+ZEPSRH=0.001_JPRD
+ZTMIN=155._JPRD
+ZTMAX=355._JPRD
 !
 !
 ! *

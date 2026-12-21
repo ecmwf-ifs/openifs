@@ -1,50 +1,10 @@
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *WRTP1S*  - Writing prognostic variables of the one-column surface model
-
-!     Purpose.
-!     --------
-!     Write out prognostic variables
-
-!**   Interface.
-!     ----------
-!        *CALL* *WRTP1S
-
-!        Explicit arguments :
-!        --------------------
-
-
-!        Implicit arguments :
-!        --------------------
-
-!     Method.
-!     -------
-!        See documentation
-
-!     Externals.
-!     ----------
-!        None
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation 
-!        of the one-column surface model
-
-!     Author.
-!     -------
-!        Jean-Francois Mahfouf and Pedro Viterbo  *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 95-03-22
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
       SUBROUTINE WRTP1S
 

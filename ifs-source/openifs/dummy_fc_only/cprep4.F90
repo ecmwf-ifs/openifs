@@ -7,6 +7,5 @@
 ! nor does it submit to any jurisdiction
 
 SUBROUTINE CPREP4
-USE MPL_MODULE
 call abor1("CPREP4 should never be called with this build configuration - EXITING")
 END SUBROUTINE CPREP4

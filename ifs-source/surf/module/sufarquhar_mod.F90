@@ -1,39 +1,10 @@
-! (C) Copyright 2021- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**   *SUFARQUHAR* - DOES THE INITIALISATION OF AGS PARAMETERS
- 
-!    PURPOSE
-!    -------
-
-!     Initialize model to calculate net assimilation of 
-!     CO2 and stomatal conductance.
-!              
-!     METHOD
-!    ------
-!     Yin et al. (2009) [from model of Farquhar(1980)]
-
-!     EXTERNAL
-!     --------
-!     none
-
-!     REFERENCE
-!     ---------
-
-!     Yin et al. (2009)
-
-!     MODIFICATIONS
-!     -------------
-!     V.Bastrikov,F.Maignan,P.Peylin,A.Agusti-Panareda/S.Boussetta Feb 2021 Add Farquhar photosynthesis model
-
-
-!     -------------------------------------------------------------------------
-!
+! nor does it submit to any jurisdiction
 
 MODULE SUFARQUHAR_MOD
 CONTAINS
@@ -491,7 +462,7 @@ YDAGF%RTAU_TEMP_AIR_MONTH=RTAU_TEMP_AIR_MONTH
 
 END ASSOCIATE
 
-IF (LHOOK) CALL DR_HOOK('SUFARQUHAR_MOD:SUFARQUHAR_MOD',1,ZHOOK_HANDLE)
+IF (LHOOK) CALL DR_HOOK('SUFARQUHAR_MOD:SUFARQUHAR',1,ZHOOK_HANDLE)
 
 END SUBROUTINE SUFARQUHAR
  

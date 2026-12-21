@@ -128,7 +128,8 @@ scripts/ci/
 │   ├── defaults.yml          # Shared defaults for host and Docker CI
 │   └── cycles/
 │       ├── 48r1.yml          # Cycle-specific settings for 48r1
-│       └── 49r1.yml          # Cycle-specific settings for 49r1
+│       ├── 49r1.yml          # Cycle-specific settings for 49r1
+│       └── 50r1.yml          # Cycle-specific settings for 50r1
 ├── docker_ci/config/
 │   └── defaults.yml          # Docker-only defaults
 └── host_ci/config/
@@ -247,6 +248,7 @@ as truthy strings.
 | `control_openifs_test_extra_flags` / `test_openifs_test_extra_flags` | Optional per-branch overrides for `openifs_test_extra_flags` (useful for cross-cycle comparisons). Leave empty (`""`) or omit to inherit `openifs_test_extra_flags` unchanged |
 | `clone_openifs_control`                   | When False, do not clone the control branch — expect the source pre-populated at `<openifs_build_docker_dir>/build_dir_control/<openifs_version>/`. Test has no equivalent flag (auto-detected from `test_branch`) |
 | `reuse_control_if_present`                | Skip the entire control phase if the image-keyed control NORMS tarball (`control_saved_norms_<version>_gcc<image>.tgz`) already exists |
+| `test_stack_kib`                          | Set the soft stack limit in KiB for CTest and its child processes. Omit to inherit the container default. The requested limit must not exceed the container's hard limit. |
 | `remove_existing_container_before_run`    | When True (default), remove any existing `oifs-ci-control` / `oifs-ci-test` container before starting a new run |
 | `remove_test_container`                   | Whether to `docker rm -f` containers on success |
 | `cleanup_control_build`                   | When True, remove the control container, control Docker image, and `build_dir_control` after exporting `SAVED_NORMS` and logs (default False locally; GitHub Actions overrides to True) |
@@ -254,16 +256,26 @@ as truthy strings.
 | `use_local_inidata_cache` / `local_inidata_cache_dir` | Optional host-side initial-data cache copied into the test image (default False / `""` in `../config/cycles/49r1.yml`) |
 | `force_rebuild`, `force_reclone`          | Same semantics as `../docker/config/create_openifs_docker.yml`. Recommend `force_rebuild: False` for fast iteration: control and test images share their first ~80% of layers (apt install, OpenMPI build, user setup), so the second sequential build reuses the first's cache and only re-runs from `COPY ${OPENIFS_DIR}` onward. Flip to `True` only if you suspect cache corruption |
 
+### 49r1 to 50r1: runtime stack limit
+
+With GCC 14 on AArch64, the 50r1 forecast and SCM executables need about
+12 MiB of stack at startup and segfault with the 8 MiB soft limit that
+worked for 49r1. The 50r1 config (`scripts/ci/config/cycles/50r1.yml`, under
+`docker:`) sets `test_stack_kib: 65536` (64 MiB);
+all 23 OpenIFS CTest cases passed at that limit with bit-comparison disabled.
+This is separate from `-j 1`, which limits build concurrency to avoid
+running out of memory during compilation.
+
 ## Files
 
 | File                              | Role |
 | --------------------------------- | ---- |
 | `ci-oifs-docker.py`               | Driver — orchestrates both branches and the in-container comparison |
-| `Dockerfile.ci`                   | Minimal image — only the toolchain (apt + OpenMPI build) and the OpenIFS source. No SCM data, no experiment data, no ifsdata/rtables/climate (ctest fetches its own inputs from ECPDS via `ifs-test/bin/storage.py`) |
+| `Dockerfile.ci`                   | Toolchain (apt + OpenMPI build), CDO for surface-test postprocessing, and OpenIFS source. No SCM data, experiment data, or ifsdata/rtables/climate (CTest fetches its own inputs from ECPDS). |
 | `openifs_branch_bitcompare.py`    | SAVED_NORMS comparator (per-test `filecmp`-based, with `--report`) |
 | `config/defaults.yml`             | Docker-only CI defaults (`base_docker_image`, `Dockerfile.ci`, container/cache switches) |
 | `../config/defaults.yml`          | Shared CI defaults for both `host_ci` and `docker_ci` |
-| `../config/cycles/<cycle>.yml`    | Per-cycle settings (e.g. `48r1.yml`, `49r1.yml`), with optional `host:` / `docker:` sub-dicts. GitHub Actions resolves the cycle derived from `bundle.yml` (falling back numerically to the latest `<N>r<M>.yml` with a warning) |
+| `../config/cycles/<cycle>.yml`    | Per-cycle settings (e.g. `48r1.yml`, `49r1.yml`, `50r1.yml`), with optional `host:` / `docker:` sub-dicts. GitHub Actions resolves the cycle derived from `bundle.yml` (falling back numerically to the latest `<N>r<M>.yml` with a warning) |
 | `../host_ci/config/defaults.yml`  | Host-only CI defaults for `../host_ci/ci-oifs-host.py` |
 | `../tests/`                       | `unittest` suite (`test_ci_config.py`) and legacy fixtures validating config loading, precedence, and workflow rendering |
 

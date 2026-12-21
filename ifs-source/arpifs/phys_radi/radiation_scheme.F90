@@ -18,7 +18,7 @@ SUBROUTINE RADIATION_SCHEME &
      &  PPRESSURE_H, PTEMPERATURE_H, &
      &  PQ, PCO2, PCH4, PN2O, PNO2, PCFC11, PCFC12, PHCFC22, PCCL4, PO3_DP, &
      &  PCLOUD_FRAC, PQ_LIQUID, PQ_ICE, PQ_RAIN, PQ_SNOW, &
-     &  PAEROSOL_OLD, PAEROSOL, &
+     &  PAEROSOL_OLD, PAEROSOL, PAEROSOLCPL, &
      &  PFLUX_SW, PFLUX_LW, PFLUX_SW_CLEAR, PFLUX_LW_CLEAR, &
      &  PFLUX_SW_DN, PFLUX_LW_DN, PFLUX_SW_DN_CLEAR, PFLUX_LW_DN_CLEAR, &
      &  PFLUX_DIR, PFLUX_DIR_CLEAR, PFLUX_DIR_INTO_SUN, &
@@ -64,6 +64,8 @@ SUBROUTINE RADIATION_SCHEME &
 !   2020-10-12  M. Leutbecher SPP abstraction
 !   2021-08-26  R. Hogan  Added "true" Coddington solar spectrum
 !   2022-07-08  R. El Khatib Contribution to the encapsulation of YOMCST and YOETHF
+!   2023-01, M. Michou : modifications so that chemistry interacts with ecRad
+!   2023-09, P. Nabat : add AEROCPL for TACTIC aerosol-radiation coupling
 !
 !-----------------------------------------------------------------------
 
@@ -148,6 +150,7 @@ REAL(KIND=JPRB),   INTENT(IN) :: PQ_SNOW(KLON,KLEV)
 ! *** Aerosol mass mixing ratios
 REAL(KIND=JPRB),   INTENT(IN) :: PAEROSOL_OLD(KLON,6,KLEV)
 REAL(KIND=JPRB),   INTENT(IN) :: PAEROSOL(KLON,KLEV,KAEROSOL)
+REAL(KIND=JPRB),   INTENT(IN) :: PAEROSOLCPL(KLON,KLEV,YDMODEL%YRML_PHY_RAD%YRERAD%NTLW,6)
 
 REAL(KIND=JPRB),   INTENT(IN) :: PCCN_LAND(KLON) 
 REAL(KIND=JPRB),   INTENT(IN) :: PCCN_SEA(KLON) 
@@ -278,7 +281,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 #include "liquid_effective_radius.intfb.h"
 #include "ice_effective_radius.intfb.h"
 #include "cloud_overlap_decorr_len.intfb.h"
-#include "satur.intfb.h"
+!#include "satur.intfb.h"
 !#include "abor1.intfb.h"
 
 IF (LHOOK) CALL DR_HOOK('RADIATION_SCHEME',0,ZHOOK_HANDLE)
@@ -291,7 +294,8 @@ IF (LHOOK) CALL DR_HOOK('RADIATION_SCHEME',0,ZHOOK_HANDLE)
 RAD_CONFIG => YDMODEL%YRML_PHY_RAD%YRADIATION%RAD_CONFIG
 
 ASSOCIATE(YDRADIATION=>YDMODEL%YRML_PHY_RAD%YRADIATION, &
-     &    YRERAD=>YDMODEL%YRML_PHY_RAD%YRERAD, &
+     &    YDERAD=>YDMODEL%YRML_PHY_RAD%YRERAD, &
+     &    YDEAERATM=>YDMODEL%YRML_PHY_RAD%YREAERATM, &
      &    YDSPP_CONFIG=>YDMODEL%YRML_GCONF%YRSPP_CONFIG, &
      &    YDERDI=>YDMODEL%YRML_PHY_RAD%YRERDI)
 ASSOCIATE(RPI=>YRCST%RPI, RSIGMA=>YRCST%RSIGMA, &
@@ -303,18 +307,29 @@ ASSOCIATE(RPI=>YRCST%RPI, RSIGMA=>YRCST%RSIGMA, &
      &    WEIGHT_PAR=>YDRADIATION%WEIGHT_PAR(:), &
      &    TROP_BG_AER_MASS_EXT=>YDRADIATION%TROP_BG_AER_MASS_EXT, &
      &    STRAT_BG_AER_MASS_EXT=>YDRADIATION%STRAT_BG_AER_MASS_EXT, &
-     &    NACTAERO=>YDMODEL%YRML_GCONF%YGFL%NACTAERO)
+     &    NACTAERO=>YDMODEL%YRML_GCONF%YGFL%NACTAERO, &
+     &    LAERCCN=>YDEAERATM%LAERCCN, LAERRRTM=>YDEAERATM%LAERRRTM, &
+     &    LAERRADCPL=>YDEAERATM%LAERRADCPL, &
+     &    NAERMACC=>YDERAD%NAERMACC, &
+     &    NOZOCL=>YDERAD%NOZOCL,&
+     &    NTSW=>YDERAD%NTSW, NTLW=>YDERAD%NTLW)
+
 ! Allocate memory in radiation objects
-CALL SINGLE_LEVEL%ALLOCATE(KLON, YRERAD%NSW, YRERAD%NLWEMISS, &
+CALL SINGLE_LEVEL%ALLOCATE(KLON, YDERAD%NSW, YDERAD%NLWEMISS, &
      &                     USE_SW_ALBEDO_DIRECT=.TRUE.)
 CALL THERMODYNAMICS%ALLOCATE(KLON, KLEV, USE_H2O_SAT=.TRUE.)
 CALL GAS%ALLOCATE(KLON, KLEV)
 CALL YLCLOUD%ALLOCATE(KLON, KLEV)
-IF (YDMODEL%YRML_PHY_RAD%YREAERATM%LAERCCN &
-     &  .OR. YDMODEL%YRML_PHY_RAD%YREAERATM%LAERRRTM &
-     &  .OR. YRERAD%NAERMACC == 1 .OR. NACTAERO > 0) THEN
+IF (LAERCCN &
+     &  .OR. LAERRRTM &
+     &  .OR. YDERAD%NAERMACC == 1 .OR. NACTAERO > 0) THEN
   LL_USE_TEGEN_AEROSOLS = .FALSE.
-  CALL AEROSOL%ALLOCATE(KLON, 1, KLEV, KAEROSOL) ! MACC aerosols
+  IF (LAERRADCPL) THEN
+     ! Aerosol optical properties already computed in aerradcpl.F90 (from aplpar)
+     CALL AEROSOL%ALLOCATE_DIRECT(RAD_CONFIG, KLON, 1, KLEV)
+  ELSE
+     CALL AEROSOL%ALLOCATE(KLON, 1, KLEV, KAEROSOL) ! Prognostic or CAMS/MACC aerosols
+  ENDIF
 ELSE
   LL_USE_TEGEN_AEROSOLS = .TRUE.
   WRITE(NULOUT,'(A)') 'RADIATION_SCHEME: Warning, assuming Tegen aerosols'
@@ -358,11 +373,11 @@ THERMODYNAMICS%TEMPERATURE_HL(KIDIA:KFDIA,KLEV+1)&
 ! Compute saturation specific humidity, used to hydrate aerosols. The
 ! "2" for the last argument indicates that the routine is not being
 ! called from within the convection scheme.
-CALL SATUR(YRTHF, YRCST, KIDIA, KFDIA, KLON, 1, KLEV, YDMODEL%YRML_PHY_SLIN%YREPHLI%LPHYLIN, &
-     &  PPRESSURE, PTEMPERATURE, THERMODYNAMICS%H2O_SAT_LIQ, 2)  
+!CALL SATUR(YRTHF, YRCST, KIDIA, KFDIA, KLON, 1, KLEV, YDMODEL%YRML_PHY_SLIN%YREPHLI%LPHYLIN, &
+!     &  PPRESSURE, PTEMPERATURE, THERMODYNAMICS%H2O_SAT_LIQ, 2)  
 ! Alternative approximate version using temperature and pressure from
 ! the thermodynamics structure
-!CALL thermodynamics%calc_saturation_wrt_liquid(KIDIA, KFDIA)
+CALL thermodynamics%calc_saturation_wrt_liquid(KIDIA, KFDIA)
 
 ! Set single-level fileds
 SINGLE_LEVEL%SOLAR_IRRADIANCE              = PSOLAR_IRRADIANCE
@@ -375,14 +390,14 @@ SINGLE_LEVEL%LW_EMISSIVITY(KIDIA:KFDIA,:)  = PSPECTRALEMISS(KIDIA:KFDIA,:)
 
 ! Do we adjust the solar spectrum for time in the solar cycle? Only
 ! available with the ecCKD gas optics scheme.
-IF (YRERAD%LSPECTRALSOLARCYCLE) THEN
+IF (YDERAD%LSPECTRALSOLARCYCLE) THEN
   ! Solar cycles are counted from solar minima, so whole numbers lead to a
   ! multiplier of minus one (solar minimum), values ending in .5 lead
   ! to a multiplier of plus one (solar maximum)
   SINGLE_LEVEL%SPECTRAL_SOLAR_CYCLE_MULTIPLIER = YDERDI%RSOLARCYCLEMULT
 ELSE
   SINGLE_LEVEL%SPECTRAL_SOLAR_CYCLE_MULTIPLIER = 0.0_JPRB
-END IF
+ENDIF
 
 ! Create the relevant seed from date and time get the starting day
 ! and number of minutes since start
@@ -404,11 +419,11 @@ DO JLON = KIDIA, KFDIA
 ENDDO
 
 ! Set the solar spectrum scaling, if required
-IF (YRERAD%NSOLARSPECTRUM /= 0) THEN
+IF (YDERAD%NSOLARSPECTRUM /= 0) THEN
   ALLOCATE(SINGLE_LEVEL%SPECTRAL_SOLAR_SCALING(RAD_CONFIG%N_BANDS_SW))
   ! RRTMG uses the old Kurucz solar spectrum. The following scalings
   ! adjust it to match more recent measured spectra.
-  IF (YRERAD%NSOLARSPECTRUM == 1) THEN
+  IF (YDERAD%NSOLARSPECTRUM == 1) THEN
     ! The Whole Heliosphere Interval (WHI) 2008 reference spectrum for
     ! solar minimum conditions in 2008:
     ! https://lasp.colorado.edu/lisird/data/whi_ref_spectra This
@@ -440,7 +455,7 @@ YLCLOUD%FRACTION(KIDIA:KFDIA,:) = PCLOUD_FRAC(KIDIA:KFDIA,:)
 
 ! Compute effective radii and convert to metres
 
-CALL LIQUID_EFFECTIVE_RADIUS(YDMODEL%YRML_PHY_RAD%YRERAD, &
+CALL LIQUID_EFFECTIVE_RADIUS(YDERAD, &
      &  YDMODEL%YRML_PHY_EC%YRECLDP,YDSPP_CONFIG,YDMODEL%YRML_GCONF%YGFL, &
      &  KIDIA, KFDIA, KLON, KLEV, &
      &  PPRESSURE, PTEMPERATURE, PCLOUD_FRAC, PQ_LIQUID, PQ_RAIN, &
@@ -448,7 +463,7 @@ CALL LIQUID_EFFECTIVE_RADIUS(YDMODEL%YRML_PHY_RAD%YRERAD, &
      &  ZRE_LIQUID_UM, PPERT=PPERT)
 YLCLOUD%RE_LIQ(KIDIA:KFDIA,:) = ZRE_LIQUID_UM(KIDIA:KFDIA,:) * 1.0E-6_JPRB
 
-CALL ICE_EFFECTIVE_RADIUS(YRERAD, YDSPP_CONFIG, KIDIA, KFDIA, KLON, KLEV, &
+CALL ICE_EFFECTIVE_RADIUS(YDERAD, YDSPP_CONFIG, YDMODEL%YRML_PHY_STOCH%YRPERTPAR, KIDIA, KFDIA, KLON, KLEV, &
      &  PPRESSURE, PTEMPERATURE, PCLOUD_FRAC, PQ_ICE, PQ_SNOW, PGEMU, &
      &  ZRE_ICE_UM, PPERT=PPERT)
 YLCLOUD%RE_ICE(KIDIA:KFDIA,:) = ZRE_ICE_UM(KIDIA:KFDIA,:) * 1.0E-6_JPRB
@@ -459,7 +474,7 @@ YLCLOUD%RE_ICE(KIDIA:KFDIA,:) = ZRE_ICE_UM(KIDIA:KFDIA,:) * 1.0E-6_JPRB
 ! decorrelation lengths for cloud water content inhomogeneities and
 ! cloud boundaries, and set it in the "rad_config" object.
 CALL CLOUD_OVERLAP_DECORR_LEN(YDMODEL%YRML_PHY_EC%YRECLD,KIDIA,KFDIA,KLON, &
-     &  PGEMU,YRERAD%NDECOLAT, &
+     &  PGEMU,YDERAD%NDECOLAT, &
      &  PDECORR_LEN_EDGES_KM=ZDECORR_LEN_KM, PDECORR_LEN_RATIO=ZDECORR_LEN_RATIO)
 
 ! prepare SPP
@@ -503,7 +518,7 @@ ENDDO
 ! Cloud water content fractional standard deviation is configurable
 ! from namelist NAERAD but must be globally constant. Before it was
 ! hard coded at 1.0.
-CALL YLCLOUD%CREATE_FRACTIONAL_STD(KLON, KLEV, YRERAD%RCLOUD_FRAC_STD)
+CALL YLCLOUD%CREATE_FRACTIONAL_STD(KLON, KLEV, YDERAD%RCLOUD_FRAC_STD)
 
 ! if using regionally varying FSD, overwrite constant value with 
 ! varying value
@@ -531,8 +546,8 @@ IF (         RAD_CONFIG%I_SOLVER_LW == ISOLVERSPARTACUS &
   ! We are using the SPARTACUS solver so need to specify cloud scale,
   ! and use Mark Fielding's parameterization based on ARM data
   CALL YLCLOUD%PARAM_CLOUD_EFFECTIVE_SEPARATION_ETA(KLON, KLEV, &
-       &  PPRESSURE_H, YRERAD%RCLOUD_SEPARATION_SCALE_SURF, &
-       &  YRERAD%RCLOUD_SEPARATION_SCALE_TOA, 3.5_JPRB, 0.75_JPRB, &
+       &  PPRESSURE_H, YDERAD%RCLOUD_SEPARATION_SCALE_SURF, &
+       &  YDERAD%RCLOUD_SEPARATION_SCALE_TOA, 3.5_JPRB, 0.75_JPRB, &
        &  KIDIA, KFDIA)
 ENDIF
 
@@ -542,34 +557,54 @@ CALL THERMODYNAMICS%GET_LAYER_MASS(KIDIA,KFDIA,ZLAYER_MASS)
 
 ! Copy over aerosol mass mixing ratio
 IF (.NOT. LL_USE_TEGEN_AEROSOLS) THEN
-  ! MACC aerosol from climatology or prognostic aerosol variables -
-  ! this is already in mass mixing ratio units with the required array
-  ! orientation so we can copy it over directly
-  ! AB need to cap the minimum mass mixing ratio/AOD to avoid instability 
-  ! in case of negative values in input
-  DO JAER = 1,KAEROSOL  
-    DO JLEV = 1,KLEV    
-      DO JLON = KIDIA,KFDIA
-        AEROSOL%MIXING_RATIO(JLON,JLEV,JAER) = MAX(PAEROSOL(JLON,JLEV,JAER),0.0_JPRB)
-      ENDDO
-    ENDDO
-  ENDDO
+  ! In the case LAERRADCPL, we use the is_direct attribute of aerosol
+  ! since aerosol optical properties are already computed
+  IF (LAERRADCPL) THEN
+     DO JLON = KIDIA,KFDIA
+       DO JLEV = 1,KLEV    
+         ! Shortwave
+         AEROSOL%OD_SW(1:NTSW,JLEV,JLON)  = MAX(PAEROSOLCPL(JLON,JLEV,1:NTSW,1),0.0_JPRB)
+         AEROSOL%SSA_SW(1:NTSW,JLEV,JLON) = MAX(PAEROSOLCPL(JLON,JLEV,1:NTSW,2),0.0_JPRB)
+         AEROSOL%G_SW(1:NTSW,JLEV,JLON)   = MAX(PAEROSOLCPL(JLON,JLEV,1:NTSW,3),0.0_JPRB)
+         ! Longwave
+         AEROSOL%OD_LW(1:NTLW,JLEV,JLON)  = MAX(PAEROSOLCPL(JLON,JLEV,1:NTLW,4),0.0_JPRB)
+         AEROSOL%SSA_LW(1:NTLW,JLEV,JLON) = MAX(PAEROSOLCPL(JLON,JLEV,1:NTLW,5),0.0_JPRB)
+         AEROSOL%G_LW(1:NTLW,JLEV,JLON)   = MAX(PAEROSOLCPL(JLON,JLEV,1:NTLW,6),0.0_JPRB)
+       ENDDO
+     ENDDO
+  ELSE
+     ! MACC aerosol from climatology or prognostic aerosol variables -
+     ! this is already in mass mixing ratio units with the required array
+     ! orientation so we can copy it over directly
+     ! AB need to cap the minimum mass mixing ratio/AOD to avoid instability 
+     ! in case of negative values in input
+     DO JAER = 1,KAEROSOL  
+       DO JLEV = 1,KLEV    
+         DO JLON = KIDIA,KFDIA
+           AEROSOL%MIXING_RATIO(JLON,JLEV,JAER) = MAX(PAEROSOL(JLON,JLEV,JAER),0.0_JPRB)
+         ENDDO
+       ENDDO
+     ENDDO
 
   IF (.NOT. LL_USE_TEGEN_AEROSOLS) THEN
-    ! Add the tropospheric and stratospheric backgrounds contained in the
-    ! old Tegen arrays - this is very ugly!
-    IF (TROP_BG_AER_MASS_EXT > 0.0_JPRB) THEN
-      AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_TROP_BG_AER)&
-           &  = AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_TROP_BG_AER)&
-           &  + PAEROSOL_OLD(KIDIA:KFDIA,1,:)&
-           &  / (ZLAYER_MASS * TROP_BG_AER_MASS_EXT)
-    ENDIF
-    IF (STRAT_BG_AER_MASS_EXT > 0.0_JPRB) THEN
-      AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_STRAT_BG_AER)&
-           &  = AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_STRAT_BG_AER)&
-           &  + PAEROSOL_OLD(KIDIA:KFDIA,6,:)&
-           &  / (ZLAYER_MASS * STRAT_BG_AER_MASS_EXT)
-    ENDIF
+       ! Add the tropospheric backgrounds contained in the
+       ! old Tegen arrays - this is very ugly!
+       IF (TROP_BG_AER_MASS_EXT > 0.0_JPRB) THEN
+         AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_TROP_BG_AER)&
+              &  = AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_TROP_BG_AER)&
+              &  + PAEROSOL_OLD(KIDIA:KFDIA,1,:)&
+              &  / (ZLAYER_MASS * TROP_BG_AER_MASS_EXT)
+       ENDIF
+     ENDIF
+
+     ! Add the tropospheric backgrounds contained in the
+     ! old Tegen arrays - this is very ugly!
+     IF (STRAT_BG_AER_MASS_EXT > 0.0_JPRB) THEN
+        AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_STRAT_BG_AER)&
+              &  = AEROSOL%MIXING_RATIO(KIDIA:KFDIA,:,YDRADIATION%ITYPE_STRAT_BG_AER)&
+              &  + PAEROSOL_OLD(KIDIA:KFDIA,6,:)&
+              &  / (ZLAYER_MASS * STRAT_BG_AER_MASS_EXT)
+     ENDIF
   ENDIF
 ELSE
 
@@ -601,16 +636,28 @@ DO JLEV = 1,KLEV
   ENDDO
 ENDDO
 
-! Insert gas mixing ratios
-CALL GAS%PUT(IH2O,    IMASSMIXINGRATIO, PQ)
-CALL GAS%PUT(ICO2,    IMASSMIXINGRATIO, PCO2)
-CALL GAS%PUT(ICH4,    IMASSMIXINGRATIO, PCH4)
-CALL GAS%PUT(IN2O,    IMASSMIXINGRATIO, PN2O)
-CALL GAS%PUT(ICFC11,  IMASSMIXINGRATIO, PCFC11)
-CALL GAS%PUT(ICFC12,  IMASSMIXINGRATIO, PCFC12)
-CALL GAS%PUT(IHCFC22, IMASSMIXINGRATIO, PHCFC22)
-CALL GAS%PUT(ICCL4,   IMASSMIXINGRATIO, PCCL4)
-CALL GAS%PUT(IO3,     IMASSMIXINGRATIO, ZO3)
+! Insert gas mixing ratios (mol mol-1 or kg kg-1)
+IF (NOZOCL == 5) THEN ! chemistry scheme in mol mol-1
+   CALL GAS%PUT(IH2O,    IMASSMIXINGRATIO, PQ)
+   CALL GAS%PUT(ICO2,    IVOLUMEMIXINGRATIO, PCO2)
+   CALL GAS%PUT(ICH4,    IVOLUMEMIXINGRATIO, PCH4)
+   CALL GAS%PUT(IN2O,    IVOLUMEMIXINGRATIO, PN2O)
+   CALL GAS%PUT(ICFC11,  IVOLUMEMIXINGRATIO, PCFC11)
+   CALL GAS%PUT(ICFC12,  IVOLUMEMIXINGRATIO, PCFC12)
+   CALL GAS%PUT(IHCFC22, IVOLUMEMIXINGRATIO, PHCFC22)
+   CALL GAS%PUT(ICCL4,   IVOLUMEMIXINGRATIO, PCCL4)
+   CALL GAS%PUT(IO3,     IVOLUMEMIXINGRATIO, ZO3)
+ELSE ! MACC climatologies, or chemistry scheme in kg kg-1
+   CALL GAS%PUT(IH2O,    IMASSMIXINGRATIO, PQ)
+   CALL GAS%PUT(ICO2,    IMASSMIXINGRATIO, PCO2)
+   CALL GAS%PUT(ICH4,    IMASSMIXINGRATIO, PCH4)
+   CALL GAS%PUT(IN2O,    IMASSMIXINGRATIO, PN2O)
+   CALL GAS%PUT(ICFC11,  IMASSMIXINGRATIO, PCFC11)
+   CALL GAS%PUT(ICFC12,  IMASSMIXINGRATIO, PCFC12)
+   CALL GAS%PUT(IHCFC22, IMASSMIXINGRATIO, PHCFC22)
+   CALL GAS%PUT(ICCL4,   IMASSMIXINGRATIO, PCCL4)
+   CALL GAS%PUT(IO3,     IMASSMIXINGRATIO, ZO3)
+ENDIF
 CALL GAS%PUT_WELL_MIXED(IO2, IVOLUMEMIXINGRATIO, 0.20944_JPRB)
 
 ! Ensure the units of the gas mixing ratios are what is required by
@@ -622,8 +669,8 @@ CALL RADIATION(KLON, KLEV, KIDIA, KFDIA, RAD_CONFIG,&
      &  SINGLE_LEVEL, THERMODYNAMICS, GAS, YLCLOUD, AEROSOL, FLUX)
 
 ! Check fluxes are within physical bounds
-IF (YRERAD%NDUMPBADINPUTS /= 0 &
-     &  .AND. (N_BAD_FLUXES == 0 .OR. N_BAD_FLUXES < YRERAD%NDUMPBADINPUTS)) THEN
+IF (YDERAD%NDUMPBADINPUTS /= 0 &
+     &  .AND. (N_BAD_FLUXES == 0 .OR. N_BAD_FLUXES < YDERAD%NDUMPBADINPUTS)) THEN
   IF (FLUX%OUT_OF_PHYSICAL_BOUNDS(KIDIA,KFDIA)) THEN
 !$OMP CRITICAL
     N_BAD_FLUXES = N_BAD_FLUXES+1
@@ -633,12 +680,12 @@ IF (YRERAD%NDUMPBADINPUTS /= 0 &
     ! Implicit assumption that KFDIA==KLON
     CALL SAVE_INPUTS(TRIM(CL_FILE_NAME), RAD_CONFIG, SINGLE_LEVEL, &
          &  THERMODYNAMICS, GAS, YLCLOUD, AEROSOL, &
-         &  LAT=ASIN(PGEMU)*180.0/RPI, LON=PGELAM*180.0/RPI, IVERBOSE=3)
+         &  LAT=ASIN(PGEMU)*180.0_JPRB/RPI, LON=PGELAM*180.0_JPRB/RPI, IVERBOSE=3)
     WRITE(CL_FILE_NAME, '(A,I0,A,I0,A)') './bad_outputs_', &
          &  MPL_MYRANK(), '_', N_BAD_FLUXES, '.nc'
     WRITE(NULERR,*) '  Writing ', TRIM(CL_FILE_NAME)
     CALL SAVE_FLUXES(TRIM(CL_FILE_NAME), RAD_CONFIG, THERMODYNAMICS, FLUX, IVERBOSE=3)
-    IF (YRERAD%NDUMPBADINPUTS < 0) THEN
+    IF (YDERAD%NDUMPBADINPUTS < 0) THEN
       ! Abort on the first set of bad fluxes
       CALL ABOR1("RADIATION_SCHEME: ABORT DUE TO FLUXES OUT OF PHYSICAL BOUNDS")
     ENDIF
@@ -648,7 +695,7 @@ ENDIF
 
 ! For debugging, do we store a certain number of inputs and outputs
 ! regardless of whether bad fluxes have been detected?
-IF (N_OUTPUT_FLUXES < YRERAD%NDUMPINPUTS) THEN
+IF (N_OUTPUT_FLUXES < YDERAD%NDUMPINPUTS) THEN
 !$OMP CRITICAL
   N_OUTPUT_FLUXES = N_OUTPUT_FLUXES+1
   WRITE(CL_FILE_NAME, '(A,I0,A,I0,A)') './inputs_', &
@@ -657,7 +704,7 @@ IF (N_OUTPUT_FLUXES < YRERAD%NDUMPINPUTS) THEN
   ! Implicit assumption that KFDIA==KLON
   CALL SAVE_INPUTS(TRIM(CL_FILE_NAME), RAD_CONFIG, SINGLE_LEVEL, &
        &  THERMODYNAMICS, GAS, YLCLOUD, AEROSOL, &
-       &  LAT=ASIN(PGEMU)*180.0/RPI, LON=PGELAM*180.0/RPI, IVERBOSE=3)
+       &  LAT=ASIN(PGEMU)*180.0_JPRB/RPI, LON=PGELAM*180.0_JPRB/RPI, IVERBOSE=3)
   WRITE(CL_FILE_NAME, '(A,I0,A,I0,A)') './outputs_', &
        &  MPL_MYRANK(), '_', N_OUTPUT_FLUXES, '.nc'
   WRITE(NULERR,*) '  Writing ', TRIM(CL_FILE_NAME)
@@ -675,7 +722,7 @@ PFLUX_LW_CLEAR(KIDIA:KFDIA,:)&
      &  = FLUX%LW_DN_CLEAR(KIDIA:KFDIA,:) - FLUX%LW_UP_CLEAR(KIDIA:KFDIA,:)
 ! Now the surface fluxes
 PFLUX_SW_DN      (KIDIA:KFDIA) = FLUX%SW_DN             (KIDIA:KFDIA,KLEV+1)
-IF (YRERAD%NLWOUT == 1) THEN
+IF (YDERAD%NLWOUT == 1) THEN
   ! Broadband longwave flux
   PFLUX_LW_DN    (KIDIA:KFDIA,1)=FLUX%LW_DN             (KIDIA:KFDIA,KLEV+1)
 ELSE
@@ -719,11 +766,11 @@ ENDDO
 ! possible to provide a broadband emissivity that can reproduce the
 ! upwelling surface flux given the downwelling flux and the skin
 ! temperature.
-IF (YRERAD%NLWOUT == 1) THEN
+IF (YDERAD%NLWOUT == 1) THEN
   ZBLACK_BODY_NET_LW = PFLUX_LW_DN(KIDIA:KFDIA,1) &
        &  - RSIGMA*PTEMPERATURE_SKIN(KIDIA:KFDIA)**4
   PEMIS_OUT(KIDIA:KFDIA) = PSPECTRALEMISS(KIDIA:KFDIA,1) ! Default value
-  WHERE (ABS(ZBLACK_BODY_NET_LW) > 1.0E-5) 
+  WHERE (ABS(ZBLACK_BODY_NET_LW) > 1.0E-5_JPRB) 
     ! This calculation can go outside the range of any individual
     ! spectral emissivity value, so needs to be capped
     PEMIS_OUT(KIDIA:KFDIA) = MAX(0.8_JPRB, MIN(0.99_JPRB, PFLUX_LW(KIDIA:KFDIA,KLEV+1) / ZBLACK_BODY_NET_LW))
@@ -735,12 +782,12 @@ ELSE
 ENDIF
 
 ! Copy longwave derivatives
-IF (YRERAD%LAPPROXLWUPDATE) THEN
+IF (YDERAD%LAPPROXLWUPDATE) THEN
   PLWDERIVATIVE(KIDIA:KFDIA,:) = FLUX%LW_DERIVATIVES(KIDIA:KFDIA,:)
 ENDIF
 
 ! Store the shortwave downwelling fluxes in each albedo band
-IF (YRERAD%LAPPROXSWUPDATE) THEN
+IF (YDERAD%LAPPROXSWUPDATE) THEN
   PSWDIFFUSEBAND(KIDIA:KFDIA,:) = TRANSPOSE(FLUX%SW_DN_DIFFUSE_SURF_CANOPY(:,KIDIA:KFDIA))
   PSWDIRECTBAND (KIDIA:KFDIA,:) = TRANSPOSE(FLUX%SW_DN_DIRECT_SURF_CANOPY (:,KIDIA:KFDIA))
 ENDIF

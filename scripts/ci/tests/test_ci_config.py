@@ -435,6 +435,109 @@ class TestLegacyParity(unittest.TestCase):
         self.assertIs(d49["use_local_inidata_cache"], False)
         self.assertEqual(d49["local_inidata_cache_dir"], "")
 
+    def test_50r1_parity_with_cy50r1_preset_and_host_config(self):
+        preset_path = os.path.join(
+            HEADS_DIR,
+            "cy50r1-3fc19c7",
+            "scripts",
+            "ci",
+            "docker_ci",
+            "config",
+            "ci_test_docker_50r1.yml",
+        )
+        self.assertTrue(os.path.isfile(preset_path), f"Missing preset: {preset_path}")
+        expected_expanded = read_yml_config.main(preset_path)
+        with open(preset_path, encoding="utf-8") as f:
+            expected_raw = yaml.safe_load(f) or {}
+
+        docker_expanded = ci_lib.load_ci_config("docker", cycle="50r1", expand=True)
+        docker_raw = ci_lib.load_ci_config("docker", cycle="50r1", expand=False)
+
+        self.assertNotIn("host", docker_expanded)
+        self.assertNotIn("docker", docker_expanded)
+
+        # Deliberate differences from the CY50R1 Docker preset:
+        # - 50r1 builds with --clean, like 48r1 and 49r1.
+        # - While main is still 49r1, the control is built with the 49r1 flags.
+        deliberate_changes = {
+            "openifs_test_extra_flags": (
+                "-j 4 --ninja --without-double-precision "
+                "--cmake=BUILD_ifsbench=OFF --clean"
+            ),
+            "control_openifs_test_extra_flags": (
+                "-j 4 --without-single-precision "
+                "--cmake=BUILD_ifsbench=OFF --clean"
+            ),
+        }
+        for key, value in deliberate_changes.items():
+            self.assertEqual(docker_raw[key], value, f"Deliberate key {key!r}")
+            self.assertEqual(docker_expanded[key], value, f"Deliberate key {key!r}")
+
+        for key, exp_val in expected_expanded.items():
+            if key in deliberate_changes:
+                continue
+            self.assertIn(key, docker_expanded, f"Missing key {key!r}")
+            self.assertEqual(docker_expanded[key], exp_val, f"Key {key!r}")
+            self.assertIs(
+                type(docker_expanded[key]),
+                type(exp_val),
+                f"Type mismatch for key {key!r}",
+            )
+            self.assertEqual(docker_raw[key], expected_raw[key], f"Raw key {key!r}")
+
+        # Keys absent from the CY50R1 preset must equal the Docker driver code defaults.
+        for key in set(docker_expanded) - set(expected_expanded) - set(deliberate_changes):
+            self.assertIn(
+                key,
+                DRIVER_CODE_DEFAULTS["docker"],
+                f"Extra key {key!r} has no documented code default",
+            )
+            self.assertEqual(
+                docker_expanded[key],
+                DRIVER_CODE_DEFAULTS["docker"][key],
+                f"Extra key {key!r} differs from driver code default",
+            )
+            self.assertEqual(
+                docker_raw[key],
+                DRIVER_CODE_DEFAULTS["docker"][key],
+                f"Raw extra key {key!r} differs from driver code default",
+            )
+
+        # Host 50r1 shares version, control_branch, and flags, without test_stack_kib.
+        host_50r1 = ci_lib.load_ci_config("host", cycle="50r1", expand=False)
+        self.assertNotIn("host", host_50r1)
+        self.assertNotIn("docker", host_50r1)
+        self.assertEqual(host_50r1["openifs_version"], "50r1")
+        self.assertEqual(host_50r1["control_branch"], "main")
+        for key in deliberate_changes:
+            self.assertEqual(host_50r1[key], docker_raw[key], f"Host key {key!r}")
+        self.assertNotIn("test_stack_kib", host_50r1)
+
+    def test_docker_50r1_test_stack_kib_wraps_test_command_only(self):
+        cfg_50 = ci_lib.load_ci_config("docker", cycle="50r1")
+        for label in ("control", "test"):
+            with self.subTest(label=label):
+                cb_cmd, t_cmd = DOCKER_DRIVER._build_stage_commands(cfg_50, label)
+                self.assertTrue(
+                    t_cmd.startswith("ulimit -Ss 65536 && {"),
+                    f"Unexpected {label} test command: {t_cmd}",
+                )
+                self.assertTrue(t_cmd.endswith("; }"))
+                self.assertNotIn("ulimit -Ss", cb_cmd)
+
+        cfg_49 = ci_lib.load_ci_config("docker", cycle="49r1")
+        for label in ("control", "test"):
+            with self.subTest(cycle="49r1", label=label):
+                cb_cmd, t_cmd = DOCKER_DRIVER._build_stage_commands(cfg_49, label)
+                self.assertNotIn("ulimit -Ss", cb_cmd)
+                self.assertNotIn("ulimit -Ss", t_cmd)
+
+        for bad_val in (0, -1, "65536", True, False, None):
+            with self.subTest(bad_test_stack_kib=bad_val):
+                bad_cfg = dict(cfg_50, test_stack_kib=bad_val)
+                with self.assertRaises(ValueError):
+                    DOCKER_DRIVER._build_stage_commands(bad_cfg, "test")
+
 
 # ---------------------------------------------------------------------------
 # (2) Schema validation

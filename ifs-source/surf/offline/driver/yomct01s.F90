@@ -1,11 +1,12 @@
-MODULE YOMCT01S
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE YOMCT01S
 USE PARKIND1  ,ONLY : JPIM     ,JPRB
 
 IMPLICIT NONE
@@ -20,7 +21,7 @@ SAVE
 ! LNF     : .T. = start, .F. = restart
 ! LMPLOT  : .T. = plotting requested
 ! NFRPLT  : plotting frequency
-! NCYCLE  : number of the experiment
+! NOSMCYCLE: number of the experiment
 ! CNMEXP  : name of the experiment
 !           An experiment is identified by its name (16 characters)
 !           and its cycle (typically same experiment but without a bug)
@@ -61,7 +62,7 @@ INTEGER(KIND=JPIM) :: NHISTS(0:JPNPST)
 CHARACTER*16 CNMEXP
 
 INTEGER(KIND=JPIM) :: NFRPLT
-INTEGER(KIND=JPIM) :: NCYCLE
+INTEGER(KIND=JPIM) :: NOSMCYCLE
 INTEGER(KIND=JPIM) :: NSTART
 INTEGER(KIND=JPIM) :: NSTOP
 INTEGER(KIND=JPIM) :: NFRPOS

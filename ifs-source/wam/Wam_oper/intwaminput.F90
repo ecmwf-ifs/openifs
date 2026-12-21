@@ -54,17 +54,18 @@ PROGRAM intwaminput
      &            NGRBRESS ,HOPERI   ,HOPERS   ,LGRHDIFS ,LNEWLVTP ,    &
      &            LPADPOLES,NGRIB_VERSION
       USE YOWGRID  , ONLY : DELPHI   ,IJS, IJL, NTOTIJ, NPROMA_WAM, NCHNK    
-      USE YOWMAP   , ONLY : IRGG     ,AMOWEP   ,AMOSOP   ,AMOEAP   ,    &
+      USE YOWMAP   , ONLY : IPER, IRGG, AMOWEP   ,AMOSOP   ,AMOEAP   ,  &
      &            AMONOP   ,XDELLA   ,ZDELLO   ,NLONRGG  ,IQGAUSS  ,    &
      &            NGX      ,NGY      ,NIBLO    ,CLDOMAIN
       USE YOWMPP   , ONLY : IRANK    ,NPROC    ,NINF     ,NSUP     ,    &
-     &            KTAG     ,NPRECR   ,NPRECI
+     &            KTAG     ,NPRECI
       USE YOWPARAM , ONLY : NANG     ,NFRE     ,NFRE_RED ,LLUNSTR
       USE YOWPCONS , ONLY : ZMISS    ,EPSMIN
       USE YOWSTAT  , ONLY : MARSTYPE ,YCLASS   ,YEXPVER  ,ISTREAM  ,    &
      &            NLOCGRB , IREFRA   ,NENSFNB  ,NTOTENS
       USE YOWSPEC  , ONLY : NSTART   ,NEND
       USE YOWTEST  , ONLY : IU06     ,ITEST
+
       USE MPL_MODULE,ONLY : MPL_INIT, MPL_END
 
       USE YOWGRIB
@@ -89,19 +90,16 @@ PROGRAM intwaminput
 
       INTEGER(KIND=JWIM) :: NBIT = 1600000
 
-      INTEGER(KIND=JWIM) :: I4(2), KRET, KPLENG, ISIZE, KLEN
+      INTEGER(KIND=JWIM) :: KRET, KPLENG, ISIZE, KLEN
       INTEGER(KIND=JWIM) :: ISYSTEM_STAT, ISTAT
-      INTEGER(KIND=JWIM) :: KLENG, KLENP, KWORD, NC, NR, NTOT, I, J,    &
-     &                      JRGG, IR, JQGAUSS
-      INTEGER(KIND=JWIM) :: IREPR, IPARAM, ITABLE, KANG, KFRE, IALLFLD, &
-     &                      JSN
+      INTEGER(KIND=JWIM) :: IGRIB_VERSION 
+      INTEGER(KIND=JWIM) :: KLENG, KLENP, KWORD, NC, NR, NTOT, I, J, JRGG, IR, JQGAUSS
+      INTEGER(KIND=JWIM) :: IREPR, IPARAM, ITABLE, KANG, KFRE, IALLFLD, JSN
       INTEGER(KIND=JWIM) :: NXS, NXE, NYS, NYE
       INTEGER(KIND=JWIM) :: IFR1, KFR1, IFR, IC, JC, MMSHIFT, MLAST
-      INTEGER(KIND=JWIM) :: IFORP, KZLEV, K, M, KKK, MMM, JPARAM,       &
-     &                      KKKPR, NGYFULL
-      INTEGER(KIND=JWIM) :: IPERIODIC, NRFULL, JSTREAM, ISTART, ISTOP,  &
-     &                      IDUM
-      INTEGER(KIND=JWIM) :: IU05, IU07, ILEVTYPE, KSTREAM
+      INTEGER(KIND=JWIM) :: IFORP, KZLEV, K, M, KKK, MMM, JPARAM, KKKPR, NGYFULL
+      INTEGER(KIND=JWIM) :: IPERIODIC, NRFULL, JSTREAM, ISTART, ISTOP, IDUM
+      INTEGER(KIND=JWIM) :: IU05, ILEVTYPE, KSTREAM
       INTEGER(KIND=JWIM) :: KAMONOP, KAMOEAP, KAMOSOP, KAMOWEP
       INTEGER(KIND=JWIM) :: KRMONOP, KRMOEAP, KRMOSOP, KRMOWEP
       INTEGER(KIND=JWIM) :: LFILE, KFILE_HANDLE, KGRIB_HANDLE, IGRIB_LEN
@@ -109,8 +107,9 @@ PROGRAM intwaminput
       INTEGER(KIND=JWIM) :: IVAL
       INTEGER(KIND=JWIM) :: IRET
       INTEGER(KIND=JWIM) :: IPLPRESENT, NB_PL
-      INTEGER(KIND=JWIM) :: IDIRSCALING, IFRESCALING
+      INTEGER(KIND=JWIM) :: IFRESCALING
       INTEGER(KIND=JWIM) :: IUOUT
+      INTEGER(KIND=JWIM), DIMENSION(:), ALLOCATABLE :: INTFR 
       INTEGER(KIND=JWIM), DIMENSION(:), ALLOCATABLE :: PL
       INTEGER(KIND=JWIM), ALLOCATABLE :: KGRIB_BUFR(:)
       INTEGER(KIND=JWIM), ALLOCATABLE ::  NLONRGG_LOC(:)
@@ -118,21 +117,20 @@ PROGRAM intwaminput
 
       INTEGER(KIND=JPKSIZE_T) :: KBYTES
 
-      REAL(KIND=JWRB) :: X4(2)
       REAL(KIND=JWRB) :: STEP, START_STEP, END_STEP
       REAL(KIND=JWRB) :: RMONOP, RMOSOP, RMOEAP, RMOWEP
       REAL(KIND=JWRB) :: PRPLRADI
-      REAL(KIND=JWRB) ::  DELLO, DELLA
+      REAL(KIND=JWRB) :: DELLO, DELLA
       REAL(KIND=JWRB) :: ONETHIRD, TWOTHIRD
       REAL(KIND=JWRB), ALLOCATABLE, DIMENSION(:,:) :: FIELD, TEMP
       REAL(KIND=JWRB), ALLOCATABLE, DIMENSION(:,:) :: XLON, YLAT
-      REAL(KIND=JWRB), ALLOCATABLE :: SCFR(:), SCTH(:)
+      REAL(KIND=JWRB), ALLOCATABLE, DIMENSION(:) :: SCFR
 
 
       CHARACTER(LEN=70) :: CLHEADER
-      CHARACTER(LEN=2) :: MARSFCTYPE
-      CHARACTER(LEN=4) :: CSTREAM
-      CHARACTER(LEN=8) :: CSTEPTYPE
+      CHARACTER(LEN=2)  :: MARSFCTYPE
+      CHARACTER(LEN=4)  :: CSTREAM
+      CHARACTER(LEN=8)  :: CSTEPTYPE
       CHARACTER(LEN=14) :: CDATE
       CHARACTER(LEN=11) :: IFILENAME
       CHARACTER(LEN=12) :: OFILENAME
@@ -141,22 +139,25 @@ PROGRAM intwaminput
 
       LOGICAL :: LLEXISTS
       LOGICAL :: LLEOF
-      LOGICAL :: LLINTERPOL, LLNONWAVE, LASTREAM
+      LOGICAL :: LLINTERPOL, LLSAMEEDITION, LLNONWAVE, LASTREAM
       LOGICAL :: LLFR1OK
       LOGICAL :: LLEXIST
       LOGICAL :: LFDB
       LOGICAL :: LLWAIT
+      LOGICAL :: LLUSEGRIBRES   !! if true then use the horizontal resolution of the input grin data rather then the model one
+      LOGICAL :: LLPROBE  !! if true then intwaminput of only used to produce wave_spectral_resolution
+      LOGICAL :: LLCHKINT
 
 ! ----------------------------------------------------------------------
 
-      NAMELIST /NALINE/ CLHEADER, CLDOMAIN, NANG, IFRE1, FR1, NFRE
+      NAMELIST /NALINE/ CLHEADER, CLDOMAIN, NANG, IFRE1, FR1, NFRE, LLUSEGRIBRES, LLPROBE, NGRIB_VERSION
 
       CALL MPL_INIT()
       IU05 = 5
       IU06 = 6
-      IU07 = IWAM_GET_UNIT(IU06, 'wam_grid_tables', 'r', 'u', 0, 'READWRITE')
 
       WRITE(IU06,*) ' INTWAMINPUT STARTED '
+
 
 !!!!!  because this program will write its output in grib, it is not yet ready for unsctructured grid
       LLUNSTR=.FALSE.
@@ -179,19 +180,19 @@ PROGRAM intwaminput
 
       IRANK=1
       NPROC=1
-      X4=1.0_JWRB
-      NPRECR = KIND(X4)
-      I4=1
-      NPRECI = KIND(I4)
       KTAG=100
 
       ONETHIRD = 1.0_JWRB/3.0_JWRB
       TWOTHIRD = 2.0_JWRB/3.0_JWRB
+
       ! reset PPMIN to avoid imposing a minmimum value in *WGRIBENCODE*
       PPMIN_RESET=LOG10(PPEPS)+ABS(PPREC)+EPSMIN 
       LPADPOLES=.FALSE. ! do not pad poles in *WGRIBENCODE*
 
       LFDB=.FALSE.
+
+      LLCHKINT = .TRUE.
+
       ALLOCATE (NSTART(NPROC),NEND(NPROC))
 
       KGRIB_HANDLE=0
@@ -206,6 +207,9 @@ PROGRAM intwaminput
       NFRE  = 0
       IFRE1 = -1
       FR1   = 0.0_JWRB
+      LLUSEGRIBRES = .FALSE.
+      LLPROBE = .FALSE.
+      NGRIB_VERSION = 2
 
 
       INQUIRE(FILE="intwaminput_input", EXIST=LLEXISTS)
@@ -229,6 +233,9 @@ PROGRAM intwaminput
         WRITE(IU06,*)' NFRE  = ',NFRE
         WRITE(IU06,*)' IFRE1 = ',IFRE1
         WRITE(IU06,*)' FR1   = ',FR1
+        WRITE(IU06,*)' LLUSEGRIBRES   = ',LLUSEGRIBRES
+        WRITE(IU06,*)' LLPROBE   = ',LLPROBE
+        WRITE(IU06,*)' NGRIB_VERSION = ',NGRIB_VERSION
       ELSE
         WRITE(IU06,*)'++++++++++++++++++++++++++++++'
         WRITE(IU06,*)'+ NO INPUT NAMELIST FOUND    +'
@@ -241,53 +248,7 @@ PROGRAM intwaminput
       NFRE_RED = NFRE
       IF( NANG > 0 .AND. NFRE > 0 .AND. IFRE1 > 0 .AND. FR1 > 0.0_JWRB ) CALL MFREDIR
 
-
-      CALL READMDLCONF (IU07)
-
-      NINF=1
-      NSUP=NIBLO
-
-      NSTART=1
-      NEND=IJL
-      NTOTIJ = IJL-IJS+1
-
-      NPROMA_WAM = NTOTIJ 
-      NCHNK = 1
-
-
-      IF (LLUNSTR) THEN
-        WRITE(*,*) 'NOT YET READY FOR UNSTRUCTURED GRID '
-        CALL ABORT1
-      ELSE
-        NXS = 1
-        NXE = NGX
-        NYS = 1
-        NYE = NGY
-        ALLOCATE(NLONRGG_LOC(NGY))
-      ENDIF
-
-      IF (.NOT.ALLOCATED(XLON)) ALLOCATE(XLON(NXS:NXE, NYS:NYE))
-      XLON(:,:)=ZMISS
-      IF (.NOT.ALLOCATED(YLAT)) ALLOCATE(YLAT(NXS:NXE, NYS:NYE))
-      YLAT(:,:)=ZMISS
-
-      IF (LLUNSTR) THEN
-        WRITE(*,*) 'NOT YET READY FOR UNSTRUCTURED GRID '
-!!!!    still too many NGX, NGY
-        CALL ABORT1
-      ELSE
-        NLONRGG_LOC(:)=NLONRGG(:)
-!$OMP   PARALLEL DO SCHEDULE(STATIC) PRIVATE(J,I,JSN)
-        DO J = NYS, NYE
-          JSN = NGY-J+1
-          DO I = MAX(1,NXS), MIN(NLONRGG(JSN),NXE)
-            XLON(I,J) = AMOWEP + (I-1)*ZDELLO(JSN)
-            YLAT(I,J) = AMOSOP + (JSN-1)*XDELLA
-          ENDDO
-        ENDDO
-!$OMP   END PARALLEL DO
-      ENDIF
-
+      CALL READMDLCONF (LLREADBATHY=.FALSE.)
 
       IFILENAME='input_field'
       OFILENAME='output_field'
@@ -337,6 +298,12 @@ PROGRAM intwaminput
 
       KGRIB_HANDLE=-99
       CALL IGRIB_NEW_FROM_MESSAGE(KGRIB_HANDLE,KGRIB_BUFR)
+
+      CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'editionNumber', IGRIB_VERSION)
+      LLSAMEEDITION = (NGRIB_VERSION == IGRIB_VERSION)
+      WRITE(IU06,*) ' '
+      WRITE(IU06,*) ' INPUT GRIB EDITION : ',IGRIB_VERSION
+      WRITE(IU06,*) ' OUTPUT GRIB EDITION: ',NGRIB_VERSION
 
       CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'Nj',NR)
 
@@ -425,7 +392,7 @@ PROGRAM intwaminput
 !     DETERMINE GRID PARAMETERS.
 
       IF (.NOT.ALLOCATED(KLONRGG)) ALLOCATE(KLONRGG(NR))
-      KLONRGG=0
+      KLONRGG(:)=0
 
       CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'latitudeOfFirstGridPointInDegrees',RMONOP)
       CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'latitudeOfLastGridPointInDegrees',RMOSOP)
@@ -465,13 +432,13 @@ PROGRAM intwaminput
 
       IF (JRGG == 1) THEN
         ISTART=1
-        DO WHILE(PL(ISTART).EQ.0 .AND. ISTART.LT.NB_PL)
+        DO WHILE(PL(ISTART) == 0 .AND. ISTART < NB_PL)
           ISTART=ISTART+1
         ENDDO
         ISTART=ISTART-1
 
         ISTOP=0
-        DO WHILE(PL(NB_PL-ISTOP).EQ.0 .AND. ISTOP.LT.NB_PL)
+        DO WHILE(PL(NB_PL-ISTOP) == 0 .AND. ISTOP < NB_PL)
           ISTOP=ISTOP+1
         ENDDO
 
@@ -483,8 +450,8 @@ PROGRAM intwaminput
 
         IF( JQGAUSS /= 1 ) THEN
           CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'jDirectionIncrementInDegrees',DELLA)
-          RMONOP =  RMONOP-ISTART*DELLA
-          RMOSOP =  RMOSOP+ISTOP*DELLA
+          RMONOP = RMONOP-ISTART*DELLA
+          RMOSOP = RMOSOP+ISTOP*DELLA
         ELSE
           DELLA = 0.0_JWRB
         ENDIF
@@ -508,37 +475,50 @@ PROGRAM intwaminput
           CALL ABORT1
         ENDIF
 
-        CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'numberOfDirections',KANG)
-        CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'numberOfFrequencies',KFRE)
+ 
+        IF ( IGRIB_VERSION == 1 ) THEN
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'numberOfDirections',KANG)
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'numberOfFrequencies',KFRE)
+          IF (.NOT.ALLOCATED(SCFR)) ALLOCATE(SCFR(KFRE))
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'frequencyScalingFactor',IFRESCALING)
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'scaledFrequencies',SCFR)
+        ELSE
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'scaledValuesOfWaveDirections',KANG)
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'numberOfWaveFrequencies',KFRE)
+          IF (.NOT.ALLOCATED(SCFR)) ALLOCATE(SCFR(KFRE))
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'scaleFactorOfWaveFrequencies',IFRESCALING)
+          CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'scaledValuesOfWaveFrequencies',SCFR)
+        ENDIF
 
-!       input data first frequency
-        IF (.NOT.ALLOCATED(SCFR)) ALLOCATE(SCFR(KFRE))
-        IF (.NOT.ALLOCATED(SCTH)) ALLOCATE(SCTH(KANG))
 
-        CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'directionScalingFactor',IDIRSCALING)
-        CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'scaledDirections',SCTH)
+!       !!! The scaling of freqeuncies is different between grib1 and grib2
+!       !!! We are scaling the model frequencies to compare them to the decoded ones SCFR
+        ALLOCATE(INTFR(NFRE))
+        IF ( IGRIB_VERSION == 1 ) THEN
+          INTFR(:) = NINT(IFRESCALING*FR(:))
+        ELSE
+          INTFR(:) = NINT(FR(:)*10**IFRESCALING)
+        ENDIF
 
-        CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'frequencyScalingFactor',IFRESCALING)
-        CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'scaledFrequencies',SCFR)
-
+!       Find first frequency
         KFR1=NINT(SCFR(1))
 !       model first frequency
-        IFR1=NINT(IFRESCALING*FR(1))
+        IFR1=INTFR(1)
 
         IF (IFR1 /= KFR1 ) THEN
           LLFR1OK=.FALSE.
           IF (IFR1 < KFR1) THEN
             IC=1
             IFR=IFR1
-            DO WHILE (IFR.LT.KFR1 .AND. IC.LT.NFRE) 
+            DO WHILE (IFR < KFR1 .AND. IC < NFRE) 
               IC=IC+1
-              IFR=NINT(IFRESCALING*FR(IC))
+              IFR=INTFR(IC)
             ENDDO
             MMSHIFT=IC-1
           ELSE
             IC=1
             IFR=KFR1
-            DO WHILE (IFR.LT.IFR1 .AND. IC.LT.NFRE) 
+            DO WHILE (IFR < IFR1 .AND. IC < NFRE) 
               IC=IC+1
               IFR=NINT(SCFR(IC))
             ENDDO
@@ -549,7 +529,87 @@ PROGRAM intwaminput
           MMSHIFT=0
         ENDIF
 
+        DEALLOCATE(INTFR)
+
       ENDIF
+
+
+      IF ( LLUSEGRIBRES ) THEN
+        WRITE(IU06,*)''
+        WRITE(IU06,*)' WILL NOT PERFORM SPATIAL INTERPOLATION !!! '
+        WRITE(IU06,*)' WILL INSTEAD KEEP THE SPATIAL RESOLUTION OF THE INPUT !!! '
+        WRITE(IU06,*)''
+        ! Only allow spectral interpolation of the input by resetting the model grid to the input one
+        NGX = NC
+        NGY = NR
+
+        IF (ALLOCATED(NLONRGG)) DEALLOCATE(NLONRGG)
+        ALLOCATE(NLONRGG(NGY))
+        NLONRGG(:) = KLONRGG(:)
+
+        IPER = IPERIODIC
+        IRGG = JRGG
+        AMONOP = RMONOP
+        AMOSOP = RMOSOP
+        AMOWEP = RMOWEP
+        AMOEAP = RMOEAP
+        XDELLA = DELLA
+        IF ( XDELLA <= 0.0_JWRB) XDELLA = (AMONOP-AMOSOP)/REAL(NGY-1,JWRB)
+
+        ! Reset configuration without reading it again
+        CALL READMDLCONF (LLREADPRE=.FALSE.)
+      ENDIF
+
+
+      ! Some more model setup:
+
+      NINF=1
+      NSUP=NIBLO
+
+      NSTART=1
+      NEND=IJL
+      NTOTIJ = IJL-IJS+1
+
+      NPROMA_WAM = NTOTIJ 
+      NCHNK = 1
+
+      IF (LLUNSTR) THEN
+        WRITE(*,*) 'NOT YET READY FOR UNSTRUCTURED GRID '
+        CALL ABORT1
+      ELSE
+        NXS = 1
+        NXE = NGX
+        NYS = 1
+        NYE = NGY
+        ALLOCATE(NLONRGG_LOC(NGY))
+      ENDIF
+
+      IF ( .NOT. LLPROBE ) THEN 
+
+        IF (.NOT.ALLOCATED(XLON)) ALLOCATE(XLON(NXS:NXE, NYS:NYE))
+        XLON(:,:)=ZMISS
+        IF (.NOT.ALLOCATED(YLAT)) ALLOCATE(YLAT(NXS:NXE, NYS:NYE))
+        YLAT(:,:)=ZMISS
+
+        IF (LLUNSTR) THEN
+          WRITE(*,*) 'NOT YET READY FOR UNSTRUCTURED GRID '
+!!!!      still too many NGX, NGY
+          CALL ABORT1
+        ELSE
+          NLONRGG_LOC(:)=NLONRGG(:)
+!$OMP     PARALLEL DO SCHEDULE(STATIC) PRIVATE(J,I,JSN)
+          DO J = NYS, NYE
+            JSN = NGY-J+1
+            DO I = MAX(1,NXS), MIN(NLONRGG(JSN),NXE)
+              XLON(I,J) = AMOWEP + (I-1)*ZDELLO(JSN)
+              YLAT(I,J) = AMOSOP + (JSN-1)*XDELLA
+            ENDDO
+          ENDDO
+!$OMP     END PARALLEL DO
+        ENDIF
+
+      ENDIF
+
 
 !      FIND WHETHER INTERPOLATION IS NEEDED
 !      ------------------------------------
@@ -601,19 +661,20 @@ PROGRAM intwaminput
 
        IF (IPARAM == 251) THEN
          IF (KANG /= NANG .OR. KFRE /= NFRE .OR. IFR1 /= KFR1 ) THEN
-!        it's assumed here that we will not change the initial direction
-!        without changing the total number of directions
+!          it's assumed here that we will not change the initial direction
+!          without changing the total number of directions
            LLINTERPOL=.TRUE.
          ENDIF
 
-         open(17,FILE='wave_spectral_resolution')
+         OPEN(17,FILE='wave_spectral_resolution')
          WRITE(17,*) 'NANG ', KANG
          WRITE(17,*) 'NFRE ', KFRE
-         WRITE(17,*) 'INTERPOL ', LLINTERPOL
-         close(17)
+         WRITE(17,*) 'INTERPOL ', (LLINTERPOL .OR. .NOT.LLSAMEEDITION)
+         CLOSE(17)
+         IF ( LLPROBE ) GOTO 8888 
        ENDIF
 
-       IF (.NOT.LLINTERPOL) THEN
+       IF (.NOT.LLINTERPOL .AND. LLSAMEEDITION) THEN
 !      THERE IS NO NEED FOR INTERPOLATION, THE INPUT FILE
 !      WILL SIMPLY BE RECOPIED TO THE OUTPUT DESTINATION.
          WRITE(IU06,*) ' THERE IS NO NEED FOR INTERPOLATION'
@@ -645,8 +706,6 @@ PROGRAM intwaminput
 !        PREPARE OUTPUT
          CALL IGRIB_GET_VALUE(KGRIB_HANDLE, 'localDefinitionNumber',NLOCGRB)
 
-         CALL IGRIB_GET_VALUE(KGRIB_HANDLE,'editionNumber', NGRIB_VERSION)
-!!!!! We might need to impose girb2 at later stage
 
 !        GRIB HANDLES FOR OUTPUT
          LGRHDIFS=.FALSE.
@@ -672,8 +731,7 @@ PROGRAM intwaminput
 
          WRITE(IU06,*) ' '
          IF (KANG == NANG .AND. KFRE == NFRE .AND. LLFR1OK ) THEN
-           WRITE(IU06,*) ' NO DIRECTIONAL OR FREQUENCY INTERPOLATION',  &
-     &                   ' REQUIRED. '
+           WRITE(IU06,*) ' NO DIRECTIONAL OR FREQUENCY INTERPOLATION REQUIRED.'
          ELSEIF (KANG == NANG .AND. .NOT.LLFR1OK ) THEN
            WRITE(IU06,*) ' NO DIRECTIONAL INTERPOLATION REQUIRED'
            WRITE(IU06,*) ' BUT FREQUENCY INTERPOLATION IS REQUIRED'
@@ -683,7 +741,7 @@ PROGRAM intwaminput
          ELSEIF (KANG == 2*NANG .OR. 2*KANG == NANG .OR.                &
      &           KANG == 3*NANG .OR. 3*KANG == NANG .OR.                &
      &           4*KANG == 3*NANG .OR.                                  &
-     &         2*KANG == 3*NANG .OR. 3*KANG == 2*NANG) THEN
+     &           2*KANG == 3*NANG .OR. 3*KANG == 2*NANG) THEN
            WRITE(IU06,*) ' DIRECTIONAL INTERPOLATION REQUIRED.'
            WRITE(IU06,*) ' INPUT NUMBER OF DIRECTIONS: ',KANG 
            WRITE(IU06,*) ' MODEL NUMBER OF DIRECTIONS: ',NANG 
@@ -746,12 +804,12 @@ PROGRAM intwaminput
          IF (.NOT. LLFR1OK) THEN
 !        SET MODEL VALUES TO MISSING FOR THE FIRST MMSHIFT FREQUENCY BINS
 !        (WHEN MMSHIFT>0) SINCE NO INPUT DATA AVAILABLE FOR THOSE BINS.
-           FIELD=ZMISS
+           FIELD(:,:)=ZMISS
            
            DO M=1,MMSHIFT
              DO K=1,NANG
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              ENDDO
            ENDDO
@@ -763,7 +821,7 @@ PROGRAM intwaminput
 
            CALL GRIB2WGRID (IU06, NPROMA_WAM,                           &
      &                      KGRIB_HANDLE, KGRIB_BUFR, ISIZE,            &
-     &                      LLUNSTR,                                    &
+     &                      LLUNSTR, LLCHKINT,                          &
      &                      NGY, IRGG, NLONRGG_LOC,                     &
      &                      NXS, NXE, NYS, NYE,                         &
      &                      XLON, YLAT,                                 &
@@ -785,33 +843,33 @@ PROGRAM intwaminput
 !            NO SPECTRAL INTERPOLATION REQUIRED
              K=KKK
              CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,              &
-     &                     ITABLE, IPARAM, 0, K , M,                    &
+     &                     ITABLE, IPARAM, 0, 0, 0, K , M,              &
      &                     CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
            ELSEIF (2*KANG == NANG) THEN
 !            DOUBLING THE NUMBER OF DIRECTIONS
              K=2*KKK-1
              CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,              &
-     &                     ITABLE, IPARAM, 0, K , M,                    &
+     &                     ITABLE, IPARAM, 0, 0, 0, K , M,              &
      &                     CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              K=2*KKK
              CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,              &
-     &                     ITABLE, IPARAM, 0, K , M,                    &
+     &                     ITABLE, IPARAM, 0, 0, 0, K , M,              &
      &                     CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
            ELSEIF (3*KANG == NANG) THEN
 !            TRIPLING THE NUMBER OF DIRECTIONS
              K=3*KKK-2
              CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,              &
-     &                     ITABLE, IPARAM, 0, K , M,                    &
+     &                     ITABLE, IPARAM, 0, 0, 0, K , M,              &
      &                     CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              K=3*KKK-1
              CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,              &
-     &                     ITABLE, IPARAM, 0, K , M,                    &
+     &                     ITABLE, IPARAM, 0, 0, 0, K , M,              &
      &                     CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              K=3*KKK
              CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,              &
-     &                     ITABLE, IPARAM, 0, K , M,                    &
+     &                     ITABLE, IPARAM, 0, 0, 0, K , M,              &
      &                     CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
            ELSEIF (3*KANG == 2*NANG) THEN
@@ -832,7 +890,7 @@ PROGRAM intwaminput
 
                K=3*KKK/2
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              ELSE
 !              AVERAGE OUT THE INPUT WITH PREVIOUSLY SAVED ONE 
@@ -851,11 +909,11 @@ PROGRAM intwaminput
 
                K=3*KKK/2-1
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, TEMP,             &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
                K=3*KKK/2
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              ENDIF
 
@@ -876,7 +934,7 @@ PROGRAM intwaminput
 
                K=4*KKK/3
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
              ELSEIF (MOD(KKK,3) == 2) THEN
@@ -896,7 +954,7 @@ PROGRAM intwaminput
 
                K=4*KKK/3
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, TEMP,             &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
 !              KEEP INPUT (!! TO AVERAGE OUT FOR NEXT OUTPUT BIN)
@@ -928,11 +986,11 @@ PROGRAM intwaminput
                ENDDO
                K=4*KKK/3-1
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, TEMP,             &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
                K=4*KKK/3
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              ENDIF
 
@@ -969,7 +1027,7 @@ PROGRAM intwaminput
 
                K=KKK/2
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
 
@@ -1022,7 +1080,7 @@ PROGRAM intwaminput
 
                K=KKK/3
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              ENDIF
 
@@ -1057,7 +1115,7 @@ PROGRAM intwaminput
                ENDDO
                K=2*(KKK/3)+1
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, TEMP,             &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
 !              KEEP INPUT
@@ -1088,7 +1146,7 @@ PROGRAM intwaminput
                ENDDO
                K=2*(KKK/3)
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, TEMP,             &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
              ENDIF
@@ -1116,8 +1174,7 @@ PROGRAM intwaminput
 2021       ISIZE=NBIT
            KBYTES=ISIZE*NPRECI
            ALLOCATE(KGRIB_BUFR(ISIZE))
-           CALL IGRIB_READ_FROM_FILE(KFILE_HANDLE,KGRIB_BUFR,           &
-     &                               KBYTES,IRET)
+           CALL IGRIB_READ_FROM_FILE(KFILE_HANDLE,KGRIB_BUFR,KBYTES,IRET) 
            IF (IRET == JPGRIB_BUFFER_TOO_SMALL) THEN
 !!!          *IGRIB_READ_FROM_FILE* does not read through the file if
 !!!          the size is too small, so figure out the size and read again.
@@ -1154,7 +1211,7 @@ PROGRAM intwaminput
            DO M=MLAST+1,NFRE
              DO K=1,NANG
                CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,            &
-     &                       ITABLE, IPARAM, 0, K , M,                  &
+     &                       ITABLE, IPARAM, 0, 0, 0, K , M,            &
      &                       CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
              ENDDO
            ENDDO
@@ -1168,7 +1225,7 @@ PROGRAM intwaminput
          IF (.NOT.ALLOCATED(FIELD)) ALLOCATE(FIELD(NGX,NGY))
          CALL GRIB2WGRID (IU06, NPROMA_WAM,                             &
      &                    KGRIB_HANDLE, KGRIB_BUFR, ISIZE,              &
-     &                    LLUNSTR,                                      &
+     &                    LLUNSTR, LLCHKINT,                            &
      &                    NGY, IRGG, NLONRGG_LOC,                       &
      &                    NXS, NXE, NYS, NYE,                           &
      &                    XLON, YLAT,                                   &
@@ -1185,7 +1242,7 @@ PROGRAM intwaminput
          MMM=0
 
          CALL WGRIBENOUT(IU06, ITEST, NGX, NGY, FIELD,                  &
-     &                 ITABLE, IPARAM, KZLEV, KKK , MMM,                &
+     &                 ITABLE, IPARAM, KZLEV, 0, 0, KKK , MMM,          &
      &                 CDATE, IFORP, MARSTYPE, LFDB, IUOUT)
 
        ENDIF
@@ -1194,7 +1251,7 @@ PROGRAM intwaminput
 
       CALL IGRIB_RELEASE(KGRIB_HANDLE)
       CALL IGRIB_CLOSE_FILE(KFILE_HANDLE)
-      IF (LLINTERPOL) CALL IGRIB_CLOSE_FILE(IUOUT)
+      IF ( (LLINTERPOL .OR. .NOT.LLSAMEEDITION) .AND. .NOT. LLPROBE ) CALL IGRIB_CLOSE_FILE(IUOUT)
  
       CALL MPL_END()
       WRITE (IU06,*) ' PROGRAM INTWAMINPUT: ALL DONE'

@@ -1,48 +1,10 @@
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUDYN1S*   - Initialize constants and control for temporal evolution
-!                   of the one-column surface model
-
-!     Purpose.
-!     --------
-!           Initialize YOMDYN1S
-
-!**   Interface.
-!     ----------
-!        *CALL* *SUDYN1S(KULOUT)
-
-!        Explicit arguments :
-!        --------------------
-!        KULOUT : Logical unit for the output
-
-!        Implicit arguments :
-!        --------------------
-!        COMMON YOMDYN1S
-!        COMMON YOMLUN1S
-
-!     Method.
-!     -------
-!        See documentation
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation 
-!        of the one-column surface model
-
-!     Author.
-!     -------
-!        Jean-Francois Mahfouf and Pedro Viterbo  *ECMWF*
-
-!     Modifications.
-!     --------------
-!        95-03-21
-!      03/12/2013 : E. DUTRA ADD LOGICAL CONTROLING FORCING INTERPOLATION 
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUDYN1S(KULOUT)
 USE PARKIND1  ,ONLY : JPIM     ,JPRB          ,JPRD
@@ -109,7 +71,7 @@ IF (LHOOK) CALL DR_HOOK('SUDYN1S',0,ZHOOK_HANDLE)
 
 !        1.1 Set implicit default values
 
-TSTEP=1800.
+TSTEP=1800._JPRB
 TDT  =TSTEP
 NSTEP=0
 NACCTYPE=0 ! Forcing fluxes assument centered on timestamp (linear interp.)
@@ -119,7 +81,7 @@ NACCTYPE=0 ! Forcing fluxes assument centered on timestamp (linear interp.)
 LPREINT=.FALSE. ! PRECIPITATION DISTRIBUTION OF FORCING 
 LSWINT=.FALSE. ! SOLAR ANGLE INTERPOLATION 
 LFLXINT=.FALSE. ! Linear interpolation of solar and thermal rad 
-TCOUPFREQ=86400._JPRB ! Coupling frequency with cama-flood 
+TCOUPFREQ=1._JPRB ! Coupling frequency with cama-flood 
 !     ------------------------------------------------------------------
 
 !*       2.    Modify default values.

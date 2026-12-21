@@ -110,6 +110,7 @@ SUBROUTINE CULIGHT &
 !    P. Lopez 08/10/2015     Moved lightning NOx computations to CULINOX.
 !    P. Lopez 25/03/2021     Extended usage to the case of explicit convection (i.e. at very high resolutions).
 !     R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
+!    P. Lopez 09/05/2025     Retuning of lightning main coefficient (ZA) when RMFDPREC > 0.05.
 !
 !----------------------------------------------------------------------
 
@@ -176,7 +177,7 @@ REAL(KIND=JPRB) :: ZGEO2KM, ZBASHG
 REAL(KIND=JPRB) :: ZPCTG, Z1G, ZDEPTH, ZRHO, ZAREA_REF
 REAL(KIND=JPRB) :: ZAREA(KLON)
 REAL(KIND=JPRB) :: ZCDEPTH(KLON), ZPREC_CV(KLON), ZCBASEH(KLON)
-REAL(KIND=JPRB) :: ZQGRAUP, ZQSNOW, ZBETA, ZPFROZEN, ZCOLDDPT, ZHBMAX
+REAL(KIND=JPRB) :: ZQGRAUP, ZQSNOW, ZBETA, ZPFROZEN, ZCOLDDPT, ZHBMAX, ZA
 
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE   
 
@@ -187,7 +188,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('CULIGHT',0,ZHOOK_HANDLE)
 
-ASSOCIATE(NLIMODE=>YDEPHY%NLIMODE, LMFPEN=>YDECUMF%LMFPEN, &
+ASSOCIATE(NLIMODE=>YDEPHY%NLIMODE, LMFPEN=>YDECUMF%LMFPEN, RMFDPREC=>YDECUMF%RMFDPREC,&
  & RA=>YDCST%RA, RD=>YDCST%RD, RDAYI=>YDCST%RDAYI, RG=>YDCST%RG, RPI=>YDCST%RPI, RTT=>YDCST%RTT)
 !----------------------------------------------------------------------
 !     0.           INITIALIZE CONSTANTS AND FIELDS
@@ -389,8 +390,12 @@ DO JL=KIDIA,KFDIA
         ! New lightning parameterization (Ph. Lopez, 2015; flash density in flashes/km2/day).
         IF (ZCDEPTH(JL) > 4.0_JPRB .AND. PCAPE(JL) > 175._JPRB .AND. ZCBASEH(JL) > 0.1_JPRB .AND. &
           & KCTOP(JL) < IFREEZ15 .AND. PCDEPTH(JL) > 1.0_JPRB) THEN
-          PLIGH_TOT(JL) = 36.0_JPRB * MIN(1.0_JPRB, (SQRT(ZAREA(JL)) / 30.0_JPRB)**0.15_JPRB) &
-                      & * PCHARGE(JL) * SQRT(PCAPE(JL)) * MIN(ZCBASEH(JL),ZHBMAX)**2
+          IF (RMFDPREC > 0.05_JPRB) THEN
+            ZA = 36.0_JPRB 
+          ELSE
+            ZA = 43.0_JPRB
+          ENDIF
+          PLIGH_TOT(JL) = ZA * PCHARGE(JL) * SQRT(PCAPE(JL)) * MIN(ZCBASEH(JL),ZHBMAX)**2
         ENDIF
 
       ELSEIF ( NLIMODE == 7 ) THEN

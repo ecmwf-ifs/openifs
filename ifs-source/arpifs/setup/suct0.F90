@@ -131,7 +131,7 @@ USE YOMCT0   , ONLY : JPNPST   ,NPOSTS   ,NHISTS   ,NGDITS   , &
  &                    LWRSPECA_GP,LSUSPECA_GP,LWRSPECA_GP_UV,LSUSPECA_GP_UV,&
  &                    NHISTSMIN, NSFXHISTSMIN, NPOSTSMIN, LGRIB_API,&
  &                    NUNDEFLD, LCOUPLO4, L4DVAR, L_OOPS, L_OOPS_VERBOSE_NORMS,&
- &                    NITER_ADTEST,LCONSERV,LCORWAT
+ &                    NITER_ADTEST, LCONSERV, LCORWAT, LREAD_OROGRAPHY_FIRST
 USE YOMIOPNH , ONLY : LTRAJNH
 USE YOMLUN   , ONLY : NULNAM   
 USE YOMMP0   , ONLY : NPROC, NPRGPEW, NPRINTLEV
@@ -539,6 +539,10 @@ CNPPATH=' '
 CSCRIPT_PPSERVER=' '
 CSCRIPT_LAMRTC='atcp'
 
+!     1.5 Orography setup before SI dyn
+
+LREAD_OROGRAPHY_FIRST=.FALSE.
+
 !      ----------------------------------------------------------------
 
 !*       2.    READ NAMELIST.
@@ -813,6 +817,9 @@ WRITE(UNIT=KULOUT,FMT='('' NFPOS = '',I3, '' LECFPOS = '',L2)') NFPOS, LECFPOS
 
 WRITE(KULOUT,*) '* SUCT0: Script filenames.'
 WRITE(UNIT=KULOUT,FMT='('' CSCRIPT_LAMRTC  = '',A,'' CSCRIPT_PPSERVER = '',A)') TRIM(CSCRIPT_LAMRTC), TRIM(CSCRIPT_PPSERVER)
+
+WRITE(KULOUT,*) '* SUCT0: call geometry setup before SIdyn'
+WRITE(UNIT=KULOUT,FMT='('' LREAD_OROGRAPHY_FIRST = '',L2)') LREAD_OROGRAPHY_FIRST
 
 !     ------------------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('SUCT0',1,ZHOOK_HANDLE)

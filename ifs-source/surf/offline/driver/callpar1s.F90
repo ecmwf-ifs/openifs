@@ -1,11 +1,79 @@
-
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+SUBROUTINE CALLPAR1S (CDCONF &
+     & , KIDIA,KFDIA,KLON,KLEVS,KTILES,KVTYPES &
+     & , KLEV   ,KSTART ,KSTEP  ,KTRAC   &
+     & , KLEVI  ,KLEVO  ,KLEVSN          &                      !KPP
+     & , KDHVTLS,KDHFTLS,KDHVTSS,KDHFTSS &
+     & , KDHVTTS,KDHFTTS,KDHVTIS,KDHFTIS &
+     & , KDHVSSS,KDHFSSS,KDHVIIS,KDHFIIS &
+     & , KDHVWLS,KDHFWLS,KDHVRESS,KDHFRESS &
+     & , KDHVCO2S,KDHFCO2S &
+     & , KDHVBIOS,KDHFBIOS,KDHVBVOCS,KDHVVEGS,KDHFVEGS &
+     & , PTSPHY &
+!-----------------------------------------------------------------------
+! - INPUT .
+     & , PSSDP2, PSSDP3, PGEOM1 , PAPRS &
+     & , PU     , PV     , PT     , PQ   , PC &
+     & , PSNS &
+     & , PASN ,   PRSN ,  PTSN, PWSN &
+     & , PTSA   , PWL    , PTL    , PWSA &
+     & , PTIA &
+     & , PTLICE,PTLMNW,PTLWML,PTLBOT,PTLSF & !FLAKE
+     & , PHLICE,PHLML,PLDEPTH,PCLAKE &       !FLAKE 
+     & , PALBF & 
+     & , PALUVP , PALUVD , PALNIP , PALNID &
+     & , PALUVI , PALUVV , PALUVG &
+     & , PALNII , PALNIV , PALNIG &
+     & , PCVL   , PCVH   , PCUR    , PTVL   , PCO2TYP, PISOP_EP, PTVH   &
+     & , PLAILC,  PLAIHC, PFWET, PAVGPAR, PRSML, PRSMH &
+     & , PSOTY  , PSDOR   &
+     & , PCI , PCIL, PSST , PGEMU, PLAT, PCFLX &
+     & , PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI &
+     & , PANDAYVT,PANFMVT &
+     & , PRESPBSTR,PRESPBSTR2,PBIOMASS_LAST,PBIOMASSTR_LAST,PBIOMASSTR2_LAST &   
+     & , PBLOSSVT, PBGAINVT &
+     & , PLSM &
+     & , PZ0MCL , PMU0M &
+     & , PZ0HCL &
+     & , PZO     ,PHO     ,PHO_INV  ,PDO      ,POCDEPTH  &!KPP
+     & , PADVT   ,PADVS   ,PTRI0    ,PTRI1    ,PSWDK_SAVE&!KPP
+!     & , PUOC    ,PVOC    ,PUSTRC   ,PVSTRC              &!KPP
+     & , PUO0    ,PVO0     ,PTO0     ,PSO0               &!KPP
+! - INPUT AT T+1, AND/OR ATMOSPHERIC FORCING
+     & , PU1    , PV1    , PT1    , PQ1 , PC1  &
+     & , PSRSOD , PSRTHD &
+     & , PFPLCL, PFPLCN  , PFPLSL , PFPLSN &
+! - OUTPUT .
+     & , PEVAPTIU & 
+     &  ,PU10M  ,PV10M   ,PT2M    ,PD2M  &
+     &  ,PQ2M   ,PMEAN   ,PGUST   ,PZIDLWV   ,PBLH  &
+     & , PDIFTQ , PDIFTS &
+     & , PFRSO &
+     & , PFRTH &
+     & , PSTRTU , PSTRTV &
+     & , PAN, PAG, PRD, PRSOIL_STR, PRECO, PCO2FLUX, PCH4FLUX, PBVOCFLUX &
+     & , PLAI,PLAILI,PLAIHI, PBIOM, PBLOSS, PBGAIN, PBIOMSTR, PBIOMSTR2 &
+     & , PALB &
+     & , PFTG12 , PFWEV  , PFWSB  , PFWG12 , PFWMLT , PZ0M  , PZ0H  &
+     & , PFWROD , PFWRO1 , PFTLHEV, PFTLHSB &
+     & , PVDIS &
+     & , PDIFM    ,PDIFT   ,PDIFS, POTKE  &                      !KPP/TKE
+     & , PSNSE1 , PASNE1 , PRSNE1 , PTSNE1, PWSNE1 &
+     & , PTSAE1 &
+     & , PWLE1  , PTLE1  , PWSAE1 &
+     & , PTIAE1  &
+     & , PTLICEE1,PTLMNWE1,PTLWMLE1 &         !FLAKE 
+     & , PTLBOTE1,PTLSFE1,PHLICEE1,PHLMLE1 &  !FLAKE 
+     & , PUOE1   ,PVOE1    ,PTOE1    ,PSOE1 &             !KPP
+     & , PLAIE1, PBSTRE1, PBSTR2E1 &
+     & , PDHTLS,PDHTSS,PDHTTS,PDHTIS,PDHIIS,PDHSSS,PDHWLS,PDHRESS,PDHCO2S,PDHBVOCS,PDHBIOS,PDHVEGS)
 
 !**** *CALLPAR1S * - CALL PHYSICS
 
@@ -273,337 +341,6 @@
 !     ******************************************************************
 !     ******************************************************************
 
-SUBROUTINE CALLPAR1S (CDCONF &
-     & , KIDIA,KFDIA,KLON,KLEVS,KTILES,KVTYPES &
-     & , KLEV   ,KSTART ,KSTEP  ,KTRAC   &
-     & , KLEVI  ,KLEVO  ,KLEVSN          &                      !KPP
-     & , KDHVTLS,KDHFTLS,KDHVTSS,KDHFTSS &
-     & , KDHVTTS,KDHFTTS,KDHVTIS,KDHFTIS &
-     & , KDHVSSS,KDHFSSS,KDHVIIS,KDHFIIS &
-     & , KDHVWLS,KDHFWLS,KDHVRESS,KDHFRESS &
-     & , KDHVCO2S,KDHFCO2S &
-     & , KDHVBIOS,KDHFBIOS,KDHVVEGS,KDHFVEGS &
-     & , PTSPHY &
-!-----------------------------------------------------------------------
-! - INPUT .
-     & , PGEOM1 , PAPRS &
-     & , PU     , PV     , PT     , PQ   , PC &
-     & , PSNS &
-     & , PASN ,   PRSN ,  PTSN, PWSN &
-     & , PTSA   , PWL    , PTL    , PWSA &
-     & , PTIA &
-     & , PTLICE,PTLMNW,PTLWML,PTLBOT,PTLSF & !FLAKE
-     & , PHLICE,PHLML,PLDEPTH,PCLAKE &       !FLAKE 
-     & , PALBF & 
-     & , PALUVP , PALUVD , PALNIP , PALNID &
-     & , PALUVI , PALUVV , PALUVG &
-     & , PALNII , PALNIV , PALNIG &
-     & , PCVL   , PCVH   , PCUR    , PTVL   , PCO2TYP, PTVH   &
-     & , PLAILC,  PLAIHC, PFWET, PRSML, PRSMH &
-     & , PSOTY  , PSDOR   &
-     & , PCI , PSST , PGEMU, PLAT, PCFLX &
-     & , PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI &
-     & , PANDAYVT,PANFMVT &
-     & , PRESPBSTR,PRESPBSTR2,PBIOMASS_LAST,PBIOMASSTR_LAST,PBIOMASSTR2_LAST &   
-     & , PBLOSSVT, PBGAINVT &
-     & , PLSM &
-     & , PZ0MCL , PMU0M &
-     & , PZ0HCL &
-     & , PZO     ,PHO     ,PHO_INV  ,PDO      ,POCDEPTH  &!KPP
-     & , PADVT   ,PADVS   ,PTRI0    ,PTRI1    ,PSWDK_SAVE&!KPP
-!     & , PUOC    ,PVOC    ,PUSTRC   ,PVSTRC              &!KPP
-     & , PUO0    ,PVO0     ,PTO0     ,PSO0               &!KPP
-! - INPUT AT T+1, AND/OR ATMOSPHERIC FORCING
-     & , PU1    , PV1    , PT1    , PQ1 , PC1  &
-     & , PSRSOD , PSRTHD &
-     & , PFPLCL, PFPLCN  , PFPLSL , PFPLSN &
-! - OUTPUT .
-     & , PEVAPTIU & 
-     &  ,PU10M  ,PV10M   ,PT2M    ,PD2M  &
-     &  ,PQ2M   ,PMEAN   ,PGUST   ,PZIDLWV   ,PBLH  &
-     & , PDIFTQ , PDIFTS &
-     & , PFRSO &
-     & , PFRTH &
-     & , PSTRTU , PSTRTV &
-     & , PAN, PAG, PRD, PRSOIL_STR, PRECO, PCO2FLUX, PCH4FLUX &
-     & , PLAI,PLAILI,PLAIHI, PBIOM, PBLOSS, PBGAIN, PBIOMSTR, PBIOMSTR2 &
-     & , PALB &
-     & , PFTG12 , PFWEV  , PFWSB  , PFWG12 , PFWMLT , PZ0M  , PZ0H  &
-     & , PFWROD , PFWRO1 , PFTLHEV, PFTLHSB &
-     & , PVDIS &
-     & , PDIFM    ,PDIFT   ,PDIFS, POTKE  &                      !KPP/TKE
-     & , PSNSE1 , PASNE1 , PRSNE1 , PTSNE1, PWSNE1 &
-     & , PTSAE1 &
-     & , PWLE1  , PTLE1  , PWSAE1 &
-     & , PTIAE1  &
-     & , PTLICEE1,PTLMNWE1,PTLWMLE1 &         !FLAKE 
-     & , PTLBOTE1,PTLSFE1,PHLICEE1,PHLMLE1 &  !FLAKE 
-     & , PUOE1   ,PVOE1    ,PTOE1    ,PSOE1 &             !KPP
-     & , PLAIE1, PBSTRE1, PBSTR2E1 &
-     & , PDHTLS,PDHTSS,PDHTTS,PDHTIS,PDHIIS,PDHSSS,PDHWLS,PDHRESS,PDHCO2S,PDHBIOS,PDHVEGS)
-
-!**** *CALLPAR1S * - CALL PHYSICS
-
-!     PURPOSE.
-!     --------
-!     - CALL THE SUBROUTINES OF THE PHYSICS PACKAGE.
-
-!**   Interface.
-!     ----------
-!        *CALL* *CALLPAR1S*
-
-!-----------------------------------------------------------------------
-
-! -   INPUT ARGUMENTS.
-!     -------------------
-
-! - DIMENSIONS ETC.
-
-! KIDIA   : START OF HORIZONTAL LOOP
-! KFDIA   : END OF HORIZONTAL LOOP
-! KLON    : HORIZONTAL DIMENSION
-! KTRAC   : NUMBER OF TRACERS
-! KLEVS   : NUMBER OF LEVELS IN SOIL
-! KTILES  : NUMBER OF vegetation (surface cover) tiles
-! KVTYPES : NUMBER OF VEGETATION TYPES
-! KLEV    : END OF VERTICAL LOOP AND VERTICAL DIMENSION
-! KSTART  : FIRST STEP OF MODEL
-! KSTEP   : CURRENT TIME STEP
-!    *KLEVSN*       Number of snow layers (diagnostics) 
-!    *KLEVI*        Number of sea ice layers (diagnostics)
-!    *KDHVTLS*      Number of variables for individual tiles
-!    *KDHFTLS*      Number of fluxes for individual tiles
-!    *KDHVTSS*      Number of variables for snow energy budget
-!    *KDHFTSS*      Number of fluxes for snow energy budget
-!    *KDHVTTS*      Number of variables for soil energy budget
-!    *KDHFTTS*      Number of fluxes for soil energy budget
-!    *KDHVTIS*      Number of variables for sea ice energy budget
-!    *KDHFTIS*      Number of fluxes for sea ice energy budget
-!    *KDHVIIS*      Number of variables for interception water budget
-!    *KDHFIIS*      Number of fluxes for interception water budget
-!    *KDHVWLS*      Number of variables for soil water budget
-!    *KDHFWLS*      Number of fluxes for soil water budget
-!    *KDHVRESS*     Number of variables for resistances 
-!    *KDHFRESS*     Number of fluxes for resistances
-
-!    *KDHVCO2S*     Number of variables for CO2
-!    *KDHFCO2S*     Number of fluxes for CO2
-!    *KDHVBIOS*     Number of variables for biomass
-!    *KDHFBIOS*     Number of fluxes for biomass
-!    *KDHVVEGS*     Number of variables for variables per vegetation type
-!    *KDHFVEGS*     Number of fluxes for variables per vegetation type
-
-! PTSPHY  : PHYSICS TIME STEP
-
-! - 2D (0:KLEV) .
-
-! PAPRS      : PRESSURE ON HALF-LEVELS.
-
-! - 2D (1:KLEV) .
-
-! PGEOM1     : GEOPOTENTIAL ON FULL LEVELS.
-! PU         : X-COMPONENT OF WIND.
-! PV         : Y-COMPONENT OF WIND.
-! PT         : TEMPERATURE.
-! PQ         : SPECIFIC HUMIDITY (WATER VAPOUR).
-
-! - 1D (PROGNOSTIC QUANTITIES) .
-
-! PSNS       : SNOW DEPTH (kg m-2)
-! PASN       : Snow albedo (0-1)
-! PRSN       : Snow density (kg m-3)
-! PTSN       : Snow temperature (K)
-! PTSA       : MULTI-LAYER SOIL TEMPERATURE
-! PWSA       : MULTI-LAYER SOIL WETNESS
-! PWL        : SKIN RESERVOIR WATER CONTENT (kg m-2)
-! PTL        : SKIN TEMPERATURE
-! PTIA       : MULTI-LAYER ICE TEMPERATURE
-
-! - 1D (GEOGRAPHICAL DISTRIBUTION) .
-
-! PALBF      : BACKGROUND SURFACE SHORTWAVE ALBEDO (SNOW-FREE).
-! PALUVP     : MODIS ALBEDO UV-VIS PARALLEL (DIRECT) RADIATION
-! PALUVD     : MODIS ALBEDO UV-VIS DIFFUSE RADIATION
-! PALNIP     : MODIS ALBEDO NEAR IR PARALLEL (DIRECT) RADIATION
-! PALNID     : MODIS ALBEDO NEAR IR DIFFUSE RADIATION
-! PAL[UV|NI][I|V|G] : 6-component MODIS albedo coefficients
-! PSDOR      : OROGRAPHIC STANDARD DEVIATION (M)
-! PGEMU      : SIN of latitude
-! PLSM       : LAND/SEA MASK.
-! PZ0MCL     : ROUGHNESS LENGTH   (NB: Units   m)
-! PMU0M      : LOCAL COSINE OF INSTANTANEOUS MEAN SOLAR ZENITH ANGLE.
-! PZ0HCL     : ROUGHNESS LENGTH FOR HEAT   (NB: Units   m)
-! PTVL       : LOW VEGETATION TYPE
-! PCO2TYP   : TYPE OF PHOTOSYNTHESIS PATHWAY FOR LOW VEGETATION (C3/C4)
-! PTVH       : HIGH VEGETATION TYPE
-
-! PLAIH      : LEAF AREA INDEX HIGH
-! PLAIL      : LEAF AREA INDEX LOW
-! PRSMH      : STOMATAL RESISTANCE HIGH VEGETATION
-! PRSML      : STOMATAL RESISTANCE LOW VEGETATION
-! PANDAYVT   : DAILY NET CO2 ASSIM.OVER CANOPY PER VEGTYPE     KG_CO2/M2
-! PANFMVT    : MAXIMUM LEAF ASSIMILATION PER VEGTYPE         KG_CO2/KG_AIR M/S  
-! PRESPBSTR  : RESPIRATION OF ABOVE GROUND STRUCTURAL BIOMASS    KG_CO2/M2
-! PRESPBSTR2 : RESPIRATION OF BELOW GROUND STRUCTURAL BIOMASS    KG_CO2/M2
-! PBIOMASS_LAST: (ACTIVE) LEAF BIOMASS OF PREVIOUS DAY               KG/M2
-!     NB: value only after nitro_decline, not after laigain!!!!
-! PBIOMASSTR_LAST: ABOVE GROUND STRUCTURAL BIOMASS OF PREVIOUS DAY   KG/M2
-! PBIOMASSTR2_LAST: BELOW GROUND STRUCTURAL BIOMASS OF PREVIOUS DAY  KG/M2
-! PBLOSSVT   : ACTIVE BIOMASS LOSS                                   KG/M2
-! PBGAINVT   : ACTIVE BIOMASS GAIN                                   KG/M2
-
-
-! PSOTY      : SOIL TYPE
-! PCVL       : LOW VEGETATION COVER
-! PCVH       : HIGH VEGETATION COVER
-! PCUR       : URBAN COVER (PASSIVE)
-! PCFLX      : TRACER SURFACE FLUX
-! PUSTRTI    : (INSTANTANEOUS) TILED SURFACE STRESS U-COMPONENT
-! PVSTRTI    : (INSTANTANEOUS) TILED SURFACE STRESS V-COMPONENT
-! PAHFSTI    : (INSTANTANEOUS) TILED SURFACE SENSIBLE HEAT FLUX
-! PEVAPTI    : (INSTANTANEOUS) TILED EVAPORATION
-! PTSKTI     : TILED SKIN TEMPERATURE
-! PSLRFLTI    : Tile net longwave (not I/O of callpar1s)
-
-! - 2D (1:KLEV) AT T+1 .
-
-! PT1        : TEMPERATURE AT T+1
-! PQ1        : HUMIDITY AT T+1
-! PU1        : U-COMP. AT T+1
-! PV1        : V-COMP. AT T+1
-
-! - 1D (SURFACE 1D FORCING) .
-
-! PSRSOD     : SURFACE SHORTWAVE RADIATIVE FLUX DOWNWARDS.
-! PSRTHD     : SURFACE LONGWAVE RADIATIVE FLUX DOWNWARDS.
-! PFPLCL     : CONVECTIVE PRECIPITATION AS RAIN.
-! PFPLCN     : CONVECTIVE PRECIPITATION AS SNOW.
-! PFPLSL     : STRATIFORM PRECIPITATION AS RAIN.
-! PFPLSN     : STRATIFORM PRECIPITATION AS SNOW.
-!-----------------------------------------------------------------------
-
-! -   OUTPUT ARGUMENTS.
-!     --------------------
-
-! - 2D (0:KLEV) FLUXES .
-
-! PDIFTQ     : TURBULENT FLUX (INC. Q NEGATIVE) OF SPECIFIC HUMIDITY.
-! PDIFTS     : TURBULENT FLUX OF HEAT.
-! PFRSO      : SHORTWAVE RADIATIVE FLUX.
-! PFRTH      : LONGWAVE RADIATIVE FLUX.
-! PSTRTU     : TURBULENT FLUX OF MOMENTUM "U".
-! PSTRTV     : TURBULENT FLUX OF MOMENTUM "V".
-
-! PAN        : NET CO2 ASSIMILATION OVER CANOPY.          
-! PAG        : GROSS CO2 ASSIMILATION OVER CANOPY.       
-! PRD        : DARK RESPIRATION.                         
-! PRSOIL_STR : RESPIRATION FROM SOIL AND STRUCTURAL BIOMASS.
-! PRECO      : ECOSYSTEM RESPIRATION.                   
-! PCO2FLUX   : CO2 FLUX.
-! PCH4FLUX   : CH4 FLUX.
-
-! - 1D (TENDENCIES FROM SURFACE SCHEME)
-
-! PSNSE1     : OF SNOW MASS PER UNIT SURFACE
-! PASNE1     : of snow albedo
-! PRSNE1     : of snow density
-! PTSNE1     : of snow temperature
-! PWLE1      : OF SKIN RESERVOIR WATER CONTENT
-! PTLE1      : OF SKIN TEMPERATURE
-! PTSAE1     : OF MULTI-LAYER SOIL TEMPERATURE
-! PWSAE1     : OF MULTI-LAYER SOIL WETNESS
-! PTIAE1     : OF MULTI-LAYER ICE TEMPERATURE
-
-! PLAIE1     : OF LAI PER VEGETATION TYPE
-! PBSTRE1    : OF ABOVE GROUND STRUCTURAL BIOMASS PER VEGETATION TYPE 
-! PBSTR2E1   : OF BELOW GROUND STRUCTURAL BIOMASS PER VEGETATION TYPE 
-
-
-! - 1D (DIAGNOSTIC) .
-
-! PLAI       : LAI (M2/M2)
-! PBIOM      : BIOMASS (KG/M2)
-! PBLOSS     : BIOMASS LOSS (KG/M2)
-! PBGAIN     : BIOMASS GAIN (KG/M2)
-! PBIOMSTR   : ABOVE GROUND STRUCTURAL BIOMASS (KG/M2)
-! PBIOMSTR2  : BELOW GROUND STRUCTURAL BIOMASS (KG/M2)
-
-
-! PALB       : MODEL SURFACE SHORTWAVE ALBEDO.
-! PFTLHEV    : SURFACE LATENT HEAT FLUX (SNOW FREE FRACTION)
-! PFTLHSB    : SURFACE LATENT HEAT FLUX (SNOW COVERED FRACTION)
-! PFTG12     : HEAT FLUX FROM LAYER 1 TO 2
-! PFWEV      : SURFACE WATER VAPOUR FLUX (EVAPORATION)
-! PFWSB      : SURFACE WATER VAPOUR FLUX (SUBLIMATION)
-! PFWG12     : WATER FLUX FROM LAYER 1 TO 2
-! PFWMLT     : WATER FLUX CORRESPONDING TO SURFACE SNOW MELT.
-! PZ0M       : ROUGHNESS LENGTH (CURRENT)    (NB: Units   m)
-! PZ0H       : ROUGHNESS LENGTH FOR HEAT (CURRENT)   (NB: Units   m)
-! PFWROD     : RUN-OFF FLUX AT DEEPER LAYERS (2-4)
-! PFWRO1     : RUN-OFF FLUX AT LAYER 1
-! PVDIS      : TURBULENT DISSIPATION
-!    *PU10M*        U-COMPONENT WIND AT 10 M                      M/S
-!    *PV10M*        V-COMPONENT WIND AT 10 M                      M/S
-!    *PT2M*         TEMPERATURE AT 2M                                K
-!    *PD2M*         DEW POINT TEMPERATURE AT 2M                      K
-!    *PQ2M*         SPECIFIC HUMIDITY AT 2M                       KG/KG
-!    *PMEAN*        AREA AVERAGED WIND SP. AT 10 M INT. FROM KLEV   M/S
-!    *PGUST*        GUST AT 10 M                                    M/S
-!    *PZIDLWV*      Zi/L used for gustiness in wave model           m/m
-!                   (NOTE: Positive values of Zi/L are set to ZERO)
-!    *PBLH*         BOUNDARY LAYER HEIGHT                            M
-!    *PDHTLS*       Diagnostic array for tiles (see module yomcdh)
-!    *PDHTTS*       Diagnostic array for soil T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!    *PDHTIS*       Diagnostic array for ice T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!    *PDHTSS*     Diagnostic array for snow T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!    *PDHSSS*     Diagnostic array for snow mass (see module yomcdh)
-!                      (m/s for fluxes)
-!    *PDHIIS*     Diagnostic array for interception layer (see module yomcdh)
-!    *PDHWLS*     Diagnostic array for soil water (see module yomcdh)
-!    *PDHRESS*      Diagnostic array for resistances (see module yomcdh) 
-
-!    *PDHCO2S*    Diagnostic array for CO2 (see module yomcdh)
-!    *PDHBIOS*    Diagnostic array for biomass (see module yomcdh)
-!    *PDHVEGS*    Diagnostic array for variables per vegetation type
-!                (see module yomcdh)
-
-
-!-----------------------------------------------------------------------
-
-!     Externals.  RADSRF -
-!     ---------   VDFMAIN1S-
-!                 SRFMAIN-
-
-!     Method. See documentaion.
-!     -------
-!     Modifications.
-!     --------------
-!     ORIGINAL 95-03-08 Pedro VITERBO
-!            2008-01-22 Victor STEPANENKO
-!     Components of wind stress (PUSTRTI AND PVSTRTI)
-!     and sea surface temperature (PSST) are added to the arguments of subroutine SURFTSTP  
-!     S. Boussetta/G.Balsamo May 2010 Add CTESSEL based on: 
-!     Marita Voogt (KNMI) CTESSEL
-!     Sebastien simplified CTESSEL
-!     E. Dutra      29/05/2014      net longwave tiled
-!     R. Hogan      15/01/2019      6-component MODIS albedo coefficients
-
-!-----------------------------------------------------------------------
-!     ******************************************************************
-!     ****** IDIOSYNCRASIES *** IDIOSYNCRASIES *** IDIOSYNCRASIES ******
-!     ******************************************************************
-!     ***  MOREOVER, WATER IN DEEPER LAYERS HAS TO BE NORMALIZED TO  ***
-!     ***  THE FIRST LAYER DEPTH. THIS IS EQUIVALENT TO A CHANGE OF  ***
-!     ***  UNITS FROM PURE VOLUMETRIC UNITS (M3/M3, USED ELSEWHERE   ***
-!     ***  IN THE CODE) TO MODIFIED VOLUMETRIC UNITS, NORMALIZED BY  ***
-!     ***  THE DEPTH OF THE FIRST LAYER (M/0.07M, USED IN THE        ***
-!     ***  PHYSICS)                                                  ***
-!     ******************************************************************
-!     ******************************************************************
-
 
 USE YOMLUN1S , ONLY : NULOUT
 USE YOMGF1S  , ONLY : RALT     ,RZUV
@@ -613,14 +350,14 @@ USE YOMCST   , ONLY : RSIGMA   ,RDAY
 USE YOERAD   , ONLY : NSW      ,NTSW, NLWEMISS
 USE YOERDI1S , ONLY : REMISS
 USE YOMRIP   , ONLY : RSTATI   ,NSSSSS
-USE YOEPHY   , ONLY : LERADS, LESICE, LESURF, LEVDIF, LECTESSEL, LEINTWIND, LEWARMSTART, LESNML, NALBEDOSCHEME
+USE YOEPHY   , ONLY : LERADS, LESICE, LESURF, LEVDIF, LECTESSEL, LEINTWIND, LEWARMSTART, LESNML,LESNICE, NALBEDOSCHEME, NCWS, LBVOC_EMIS
 USE YOETHF   , ONLY : RHOH2O
 USE YOMLOG1S , ONLY : LSEMISS
 USE YOMGDI1S , ONLY : D1SRFLD  ,D1SRFLU  ,D1TRFLD  ,D1TRFLU &
      &             , D1SALB, D1SWDS  ,D1SSDS   ,D1SWLDS
 
 USE YOMDPHY  ,ONLY : YDSURF
-USE PARKIND1 ,ONLY : JPIM     ,JPRB, JPRD
+USE PARKIND1 ,ONLY : JPIM     ,JPRB, JPRD, JPIB
 USE YOMHOOK  ,ONLY : LHOOK    ,DR_HOOK, JPHOOK
 USE MPL_MODULE
 
@@ -643,9 +380,12 @@ INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVCO2S
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFCO2S 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVBIOS 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFBIOS
+INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVBVOCS 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVVEGS 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFVEGS
 
+REAL(KIND=JPRB),INTENT(IN)       :: PSSDP2(:,:)
+REAL(KIND=JPRB),INTENT(IN)       :: PSSDP3(:,:,:)
 
 REAL(KIND=JPRB) :: PGEOM1(KLON,KLEV),PAPRS(KLON,0:KLEV)
 REAL(KIND=JPRB) :: PU(KLON,KLEV), PV(KLON,KLEV), &
@@ -672,16 +412,17 @@ REAL(KIND=JPRB) :: PALBF(KLON), &
 REAL(KIND=JPRB) :: PALUVP(KLON), PALUVD(KLON), PALNIP(KLON), PALNID(KLON)
 REAL(KIND=JPRB) :: PALUVI(KLON), PALUVV(KLON), PALUVG(KLON)
 REAL(KIND=JPRB) :: PALNII(KLON), PALNIV(KLON), PALNIG(KLON)
-REAL(KIND=JPRB) :: PTVL(KLON)  ,PCO2TYP(KLON), PTVH(KLON)  ,PCVL(KLON)  ,PCVH(KLON) ,PCUR(KLON)
+REAL(KIND=JPRB) :: PTVL(KLON)  ,PCO2TYP(KLON), PISOP_EP(KLON), PTVH(KLON)  ,PCVL(KLON)  ,PCVH(KLON) ,PCUR(KLON)
 REAL(KIND=JPRB) :: PLAILC(KLON),PLAIHC(KLON)
 REAL(KIND=JPRB) :: PSOTY(KLON) ,PSDOR(KLON)
-REAL(KIND=JPRB) :: PCI(KLON)   ,PSST(KLON)
+REAL(KIND=JPRB) :: PCI(KLON)   , PCIL(KLON), PSST(KLON)
 REAL(KIND=JPRB) :: PUSTRTI(KLON,KTILES),PVSTRTI(KLON,KTILES), &
      &     PAHFSTI(KLON,KTILES),PEVAPTI(KLON,KTILES), &
      &     PTSKTI(KLON,KTILES),PSLRFLTI(KLON,KTILES),PEVAPTIU(KLON,KTILES)
 REAL(KIND=JPRB) :: PUSTOKES(KLON),PVSTOKES(KLON),PTAUOCX(KLON),PTAUOCY(KLON), &
      &     PPHIOC(KLON),PWSEMEAN(KLON),PWSFMEAN(KLON) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFWET(KLON)                                    !CTESSEL
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PAVGPAR(KLON)                                  !CTESSEL
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRSML(KLON)                                    !CTESSEL
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRSMH(KLON)                                    !CTESSEL 
 REAL(KIND=JPRB) ,INTENT(INOUT)   :: PANDAYVT(KLON,KVTYPES)                          !CTESSEL
@@ -704,6 +445,7 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   ::PRSOIL_STR(KLON)                             
 REAL(KIND=JPRB)   ,INTENT(OUT)   ::PRECO(KLON)                                      !CTESSEL
 REAL(KIND=JPRB)   ,INTENT(OUT)   ::PCO2FLUX(KLON)                                    !CTESSEL
 REAL(KIND=JPRB)   ,INTENT(OUT)   ::PCH4FLUX(KLON)                                    !CTESSEL
+REAL(KIND=JPRB)   ,INTENT(OUT)   ::PBVOCFLUX(KLON,KDHVBVOCS)                        !CTESSEL
 REAL(KIND=JPRB)   ,INTENT(OUT)   ::PLAI(KLON)                                       !CTESSEL
 
 REAL(KIND=JPRB)   ,INTENT(OUT)   ::PBIOM(KLON)                                       !CTESSEL
@@ -717,6 +459,7 @@ REAL(KIND=JPRB)   ,INTENT(INOUT) :: PBSTR2E1(KLON,KVTYPES)                      
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDHBIOS(KLON,KVTYPES,KDHVBIOS+KDHFBIOS)             !CTESSEL
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDHCO2S(KLON,KVTYPES,KDHVCO2S+KDHFCO2S)              !CTESSEL
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDHVEGS(KLON,KVTYPES,KDHVVEGS+KDHFVEGS)             !CTESSEL
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PDHBVOCS(KLON,KVTYPES,KDHVBVOCS)                  !CTESSEL
 
 
 REAL(KIND=JPRB)                  :: ZPAPSRF(KLON)                                    ! SURFACE PRESSURE
@@ -786,7 +529,7 @@ REAL(KIND=JPRB) :: POTKE(KLON,0:KLEVO)           !TKE
 !            0.2  LOCAL VARIABLES
 !                 ---------------
 
-LOGICAL LLLAND(KLON),LLSICE(KLON),LLNH(KLON)
+LOGICAL LLLAND(KLON),LLSICE(KLON),LLNH(KLON), LLLICE(KLON)
 LOGICAL LLLAKE(KLON)  !FLAKE
 LOGICAL LLOCN_KPP(KLON) !KPP 
 
@@ -798,8 +541,11 @@ REAL(KIND=JPRB) :: ZCHAR(KLON)
 REAL(KIND=JPRB) :: ZCHARHQ(KLON)
 REAL(KIND=JPRB) :: ZCVL(KLON),ZCVH(KLON),ZCUR(KLON)
 REAL(KIND=JPRB) :: ZLAIL(KLON),ZLAIH(KLON)
+REAL(KIND=JPRB) :: ZLAILP(KLON),ZLAIHP(KLON),ZAVGPAR(KLON)
+REAL(KIND=JPRB) :: ZAVGPARC(KLON) ! Should be transformed into an input parameter!
 REAL(KIND=JPRB) :: ZEVAPSNW(KLON)
 REAL(KIND=JPRB) :: ZFRTI(KLON,KTILES),zalbti(klon,ktiles),ZFRSOTI(KLON,KTILES)
+REAL(KIND=JPRB) :: ZCSN(KLON)
 REAL(KIND=JPRB) :: ZFAC
 REAL(KIND=JPRD) :: ZJUL ! needed jprd for dattim
 REAL(KIND=JPRB) :: ZCCNL(KLON),ZCCNO(KLON) ! CCN concentrations over land/ocean
@@ -821,6 +567,8 @@ LOGICAL LDEBUGPRINT
 
 REAL(KIND=JPRB)  :: PALBICEF(KLON)
 LOGICAL          :: LNEMOLIMALB
+LOGICAL          :: LNEMOICETHK
+REAL(KIND=JPRB)  :: ZTHKICE(KLON)
 
 ! Spectral emissivity
 REAL(KIND=JPRB)  :: ZSPECTRALEMISS(KLON,NLWEMISS)
@@ -852,8 +600,8 @@ IF (LHOOK) CALL DR_HOOK('CALLPAR1S',0,ZHOOK_HANDLE)
 
 !*       1.1   FIRST TIME-STEP
 IF (KSTEP.EQ.KSTART) THEN
-  PZ0M(KIDIA:KFDIA)=MAX(0.001,PZ0MCL(KIDIA:KFDIA))
-  PZ0H(KIDIA:KFDIA)=MAX(0.0001,PZ0HCL(KIDIA:KFDIA))
+  PZ0M(KIDIA:KFDIA)=MAX(0.001_JPRB,PZ0MCL(KIDIA:KFDIA))
+  PZ0H(KIDIA:KFDIA)=MAX(0.0001_JPRB,PZ0HCL(KIDIA:KFDIA))
 ENDIF
 
 !* Interpolate wind to correct height 
@@ -866,6 +614,13 @@ IF(RALT .NE. RZUV .AND. KSTEP .NE. KSTART ) THEN
     PU1(JL,1:KLEV) = ZFAC*PU1(JL,1:KLEV)
     PV1(JL,1:KLEV) = ZFAC*PV1(JL,1:KLEV)
   ENDDO
+ENDIF
+
+!* Initialize dummy AVGPAR array, fill with zero if no BVOC emissions
+IF ( LBVOC_EMIS ) THEN   
+      ZAVGPARC(KIDIA:KFDIA) = PAVGPAR(JL) ! W/m2
+ELSE
+      ZAVGPARC(KIDIA:KFDIA) = 0._JPRB
 ENDIF
 
 
@@ -881,14 +636,17 @@ IF(KTRAC .GT. 0 ) THEN
 ENDIF
 
 
+ZCSN(KIDIA:KFDIA)=0.0_JPRB
 !*      1.3a   AUXILLIARY VARIABLES FOR VDF, SRF AND RADSRF
 CALL SURFBC(YDSURF, KIDIA,KFDIA,KLON,KTILES,KLEVSN &
-     &           ,PTVL   ,PCO2TYP,PTVH   ,PSOTY  ,PSDOR,PCVL   ,PCVH  ,PCUR &
-     &           ,PLAILC ,PLAIHC, PLAILI, PLAIHI &     
-     &           ,PLSM   ,PCI    ,PCLAKE,PHLICE,PGEMU  ,PSNS, PWL,PRSN &  
-     &           ,LLLAND ,LLSICE ,LLLAKE,LLNH, LLOCN_KPP &    
+     &           ,PSSDP2, PTVL   ,PCO2TYP,PTVH   ,PSOTY  ,PSDOR,PCVL   ,PCVH  ,PCUR &
+     &           ,PLAILC ,PLAIHC, PLAILI, PLAIHI, PLAILC, PLAIHC,ZAVGPARC &     
+     &           ,PLSM   ,PCI    ,PCIL,PCLAKE,PHLICE,PGEMU  ,PSNS, PWL,PRSN &  
+     &           ,LESNICE &
+     &           ,LLLAND ,LLSICE ,LLLICE ,LLLAKE,LLNH, LLOCN_KPP &    
      &           ,ITVL   ,ICO2TYP, ITVH   ,ISOTY &
-     &           ,ZCVL   ,ZCVH   ,ZCUR  ,ZLAIL , ZLAIH,ZWLMX  ,ZFRTI)
+     &           ,ZCVL   ,ZCVH   ,ZCUR  ,ZLAIL , ZLAIH, ZLAILP, ZLAIHP, ZAVGPAR & 
+     &           ,ZWLMX  ,ZFRTI,ZCSN)
 
 
 
@@ -961,7 +719,7 @@ IF (LERADS) THEN
     IMM=NMM(IYMD) 
     IYY=NCCAA(IYMD)
     IINC=0
-    ISEC0=MOD(NSSSSS+NINT(RSTATI),NINT(RDAY))   
+    ISEC0=MOD(NSSSSS+NINT(RSTATI,KIND=JPIB),NINT(RDAY))   
     CALL UPDCAL  (IDD,IMM,IYY,IINC,IDD,IMM,IYY,IMON,-1_JPIM)  
     ZWND(KIDIA:KFDIA)=SQRT(PU(KIDIA:KFDIA,KLEV)**2+PV(KIDIA:KFDIA,KLEV)**2)
     ZWS1(KIDIA:KFDIA)=PWSA(KIDIA:KFDIA,1)
@@ -1006,10 +764,10 @@ IF (LERADS) THEN
       ZALCOEFF(KIDIA:KFDIA,4) = PALNID(KIDIA:KFDIA)
     ENDIF
 
-    CALL SURFRAD &
-     &     ( YDSURF,KDD=IDD, KMM=IMM, KMON=IMON  , KSECO=ISEC0 &
+    CALL SURFRAD ( YDSURF, KDD=IDD, KMM=IMM, KMON=IMON  , KSECO=ISEC0 &
      &     , KIDIA=KIDIA  , KFDIA=KFDIA  , KLON=KLON   , KTILES=KTILES , KSW=NSW, KLW=NLWEMISS &
-     &     , LDNH=LLNH &
+     &     , LDNH=LLNH,LDLAND=LLLAND &
+     &     , PSSDP3=PSSDP3 &
      &     , PALBF=PALBF ,PALBICEF=PALBICEF,PTVH=PTVH &
      &     , PALCOEFF=ZALCOEFF ,PCUR=PCUR, PCVH=PCVH &
      &     , PASN=PASN   , PMU0=PMU0M  , PTS=PTL    , PWND=ZWND &
@@ -1017,7 +775,8 @@ IF (LERADS) THEN
      &     , PALBD=ZALBD(:,1:NSW)  , PALBP=ZALBP(:,1:NSW)  , PALB=PALB &
      &     , PSPECTRALEMISS=ZSPECTRALEMISS , PEMIT=ZEMIS &
      &     , PALBTI=ZALBTI, PCCNL=ZCCNL, PCCNO=ZCCNO &
-     &     , LNEMOLIMALB=LNEMOLIMALB)
+     &     , LNEMOLIMALB=LNEMOLIMALB&
+     &     , LESNICE=LESNICE)
     ZEMIR(KIDIA:KFDIA) = ZSPECTRALEMISS(KIDIA:KFDIA,1)
     ZEMIW(KIDIA:KFDIA) = ZSPECTRALEMISS(KIDIA:KFDIA,2)
 
@@ -1053,7 +812,7 @@ ELSE
   ZEMIW(KIDIA:KFDIA)=REMISS
 ENDIF
 IF (LSEMISS) ZEMIS(KIDIA:KFDIA)=REMISS
-PFRSO(KIDIA:KFDIA,KLEV)=PSRSOD(KIDIA:KFDIA)*(1.-PALB(KIDIA:KFDIA))
+PFRSO(KIDIA:KFDIA,KLEV)=PSRSOD(KIDIA:KFDIA)*(1._JPRB-PALB(KIDIA:KFDIA))
 PFRTH(KIDIA:KFDIA,KLEV)=ZEMIS(KIDIA:KFDIA)* &
      &       (PSRTHD(KIDIA:KFDIA)-RSIGMA*PTL(KIDIA:KFDIA)**4)
 
@@ -1061,8 +820,8 @@ PFRTH(KIDIA:KFDIA,KLEV)=ZEMIS(KIDIA:KFDIA)* &
 
 IF ( (KSTEP==KSTART) .AND. (LEWARMSTART) )  THEN
   CALL SURFWS(YDSURF, KIDIA, KFDIA, KLON, KLEVS, KLEVSN, KTILES  &
-             ,PSDOR                                              &
-             ,PLSM, ZFRTI, PMU0M                                 &
+             ,PSDOR,LLSICE                                       &
+             ,PLSM,PCIL, ZFRTI, PMU0M                                 &
              ,PTSA, PTL,PASN                                     &
              ,PTSN, PSNS, PRSN, PWSN                           )
 ENDIF
@@ -1105,8 +864,12 @@ IF (LDEBUGPRINT) THEN
    PRINT *,'ZCVL',ZCVL
    PRINT *,'ZCVH',ZCVH
    PRINT *,'ZCUR',ZCUR
+   PRINT *,'ZCIL',PCIL
    PRINT *,'ZLAIL',ZLAIL
    PRINT *,'ZLAIH',ZLAIH
+   PRINT *,'ZLAILP',ZLAILP
+   PRINT *,'ZLAIHP',ZLAIHP
+   PRINT *,'ZAVGPAR',ZAVGPAR
    PRINT *,'PU',PU  
    PRINT *,'PV',PV  
    PRINT *,'PT',PT  
@@ -1182,9 +945,12 @@ ZEXDIAG(KIDIA:KFDIA,12)=GELAM(KIDIA:KFDIA) ! Longitude
  & KIDIA,KFDIA,KLON,KLEV,KLEVS,KSTEP,KTILES, KVTYPES,JPDIAG,&
  & KTRAC,KLEVSN ,KLEVI  ,LLLAND, KDHVTLS,KDHFTLS,KDHVTSS,KDHFTSS, &
  & KDHVTTS,KDHFTTS,KDHVTIS,KDHFTIS, &
- & KDHVCO2S,KDHFCO2S, KDHVVEGS,KDHFVEGS,  &
+ & KDHVCO2S,KDHFCO2S, KDHVBVOCS, KDHVVEGS,KDHFVEGS,  &
+ & LESNICE,&
  & PMU0M   , &
  & PTSPHY,ITVL,ICO2TYP,ITVH,ZCVL,ZCVH,PCUR,PFWET,PLAT,ZLAIL,ZLAIH,&
+ & ZLAILP, ZLAIHP, ZAVGPAR,PISOP_EP, & 
+ & PCIL, &
  & PSNS,PRSN, & 
  & PU  ,PV  ,PT  ,PQ  ,PC  ,&
  & PAPRS,PGEOM1,&
@@ -1196,6 +962,7 @@ ZEXDIAG(KIDIA:KFDIA,12)=GELAM(KIDIA:KFDIA) ! Longitude
  & ZCHAR , ZCHARHQ, ZUCURR , ZVCURR,&
  & PTL,&                         ! skin temp at latest rad timestep
  & PCFLX,&
+ & PSSDP2, PSSDP3,&
  !-OUTPUT
  & PZ0M ,PZ0H ,&
  & PVDIS , PFTLHEV,&
@@ -1212,8 +979,9 @@ ZEXDIAG(KIDIA:KFDIA,12)=GELAM(KIDIA:KFDIA) ! Longitude
  !-OUTPUT FLUXES
  & PEVAPTIU,PDIFTS,PDIFTQ,PSTRTU,PSTRTV,ZKH,&
  & PAN,PAG,PRD,PRSOIL_STR,PRECO,PCO2FLUX,PCH4FLUX,& 
+ & PBVOCFLUX, &
  ! DDH OUTPUTS
- & PDHTLS,PDHTSS,PDHTTS,PDHTIS,PDHCO2S,PDHVEGS)
+ & PDHTLS,PDHTSS,PDHTTS,PDHTIS,PDHCO2S,PDHBVOCS,PDHVEGS)
 
 
   
@@ -1319,21 +1087,21 @@ ELSE
 
 !*         3.1     NECESSARY COMPUTATIONS IF SUBROUTINE IS BY-PASSED.      
 
-  PVDIS(KIDIA:KFDIA)=0.
-  PFTLHEV(KIDIA:KFDIA)=0.
-  PFTLHSB(KIDIA:KFDIA)=0.
-  PFWSB(KIDIA:KFDIA)=0.
-  ZEVAPSNW(KIDIA:KFDIA)=0.
-  PDIFTQ(KIDIA:KFDIA,1:KLEVS)=0.
-  PDIFTS(KIDIA:KFDIA,1:KLEVS)=0.
-  PSTRTU(KIDIA:KFDIA,1:KLEVS)=0.
-  PSTRTV(KIDIA:KFDIA,1:KLEVS)=0.
+  PVDIS(KIDIA:KFDIA)=0._JPRB
+  PFTLHEV(KIDIA:KFDIA)=0._JPRB
+  PFTLHSB(KIDIA:KFDIA)=0._JPRB
+  PFWSB(KIDIA:KFDIA)=0._JPRB
+  ZEVAPSNW(KIDIA:KFDIA)=0._JPRB
+  PDIFTQ(KIDIA:KFDIA,1:KLEVS)=0._JPRB
+  PDIFTS(KIDIA:KFDIA,1:KLEVS)=0._JPRB
+  PSTRTU(KIDIA:KFDIA,1:KLEVS)=0._JPRB
+  PSTRTV(KIDIA:KFDIA,1:KLEVS)=0._JPRB
   DO JTILE=1,KTILES
     ZFRSOTI(KIDIA:KFDIA,JTILE)=PFRSO(KIDIA:KFDIA,KLEV)
-    PUSTRTI(KIDIA:KFDIA,JTILE)=0.
-    PVSTRTI(KIDIA:KFDIA,JTILE)=0.
-    PAHFSTI(KIDIA:KFDIA,JTILE)=0.
-    PEVAPTI(KIDIA:KFDIA,JTILE)=0.
+    PUSTRTI(KIDIA:KFDIA,JTILE)=0._JPRB
+    PVSTRTI(KIDIA:KFDIA,JTILE)=0._JPRB
+    PAHFSTI(KIDIA:KFDIA,JTILE)=0._JPRB
+    PEVAPTI(KIDIA:KFDIA,JTILE)=0._JPRB
     PTSKTI(KIDIA:KFDIA,JTILE)=PTL(KIDIA:KFDIA)
   ENDDO
 ENDIF
@@ -1346,8 +1114,10 @@ ZPAPSRF(KIDIA:KFDIA)=PAPRS(KIDIA:KFDIA,KLEV)
 IF ( LESURF ) THEN
 !*         4.1   CALL SURFTSTP
   ZFRTH(KIDIA:KFDIA)=PFRTH(KIDIA:KFDIA,KLEV)  
+  ZTHKICE(KIDIA:KFDIA)=1.5_JPRB
+  LNEMOICETHK=.FALSE.
 !-END OF CALL SURFTSTP
-  CALL SURFTSTP( YDSURF,KIDIA   , KFDIA , KLON  , KLEVS, KTILES,&
+  CALL SURFTSTP( YDSURF, KIDIA   , KFDIA , KLON  , KLEVS,NCWS, KTILES,&
      & KLEVSN , KLEVO , KLEVI   ,  KSTART, KSTEP,&
      & KDHVTSS , KDHFTSS,&
      & KDHVTTS , KDHFTTS,& 
@@ -1357,13 +1127,15 @@ IF ( LESURF ) THEN
      & KDHVWLS , KDHFWLS,&
      & KDHVBIOS, KDHFBIOS, KDHVVEGS, KDHFVEGS, &              !CTESSEL
      & ITVL  , ITVH, IVEG, ISOTY, &
+     & PSSDP2, PSSDP3, &
      & PTSPHY , PSDOR , ZFRTI,&
      & PSST, PUSTRTI, PVSTRTI,&
      & PAHFSTI, PEVAPTI, ZFRSOTI, PSLRFLTI,&
      & GELAT, PANFMVT, PANDAYVT, PMU0M,&                      !CTESSEL
      & ZCVT, ZLAIVT, ZLAIL, ZLAIH, &                          !CTESSEL
+     & PCIL, &
      & PLAILC,  PLAIHC, &
-     & LLLAND, LLSICE, LESICE, LLNH, LLOCN_KPP,&              !KPP
+     & LLLAND, LLSICE,LLLICE, LESICE, LLNH, LLOCN_KPP,&              !KPP
      & PSNS  ,PTSN,PASN,PRSN,PWSN,ZPAPSRF,PTL,PTSA,PTIA,&
      & PWL  ,PWSA,&
      & PTLICE,PTLMNW,PTLWML,PTLBOT,PTLSF, &                   !FLAKE
@@ -1379,6 +1151,7 @@ IF ( LESURF ) THEN
      & PSWDK_SAVE,PUSTRC  ,PVSTRC                        ,&   !KPP
      & PUSTOKES ,PVSTOKES ,PTAUOCX  ,PTAUOCY  ,PPHIOC    ,& ! Ocean TKE
      & PWSEMEAN ,PWSFMEAN ,                               & ! Ocean TKE
+     & LNEMOICETHK, ZTHKICE, &
 !-DIAGNOSTICS OUTPUT
      & PFTG12  , PFWROD , PFWRO1 ,& 
      & PFWG12  , PFWMLT , PFWEV  , ZENES,&
@@ -1404,12 +1177,12 @@ IF ( LESURF ) THEN
 ELSE
 
 !*         4.2     NECESSARY COMPUTATIONS IF SUBROUTINE IS BY-PASSED.
-  PFTG12(KIDIA:KFDIA)=0.
-  PFWROD(KIDIA:KFDIA)=0.
-  PFWRO1(KIDIA:KFDIA)=0.
-  PFWMLT(KIDIA:KFDIA)=0.
-  PFWG12(KIDIA:KFDIA)=0.
-  PFWEV(KIDIA:KFDIA)=0.
+  PFTG12(KIDIA:KFDIA)=0._JPRB
+  PFWROD(KIDIA:KFDIA)=0._JPRB
+  PFWRO1(KIDIA:KFDIA)=0._JPRB
+  PFWMLT(KIDIA:KFDIA)=0._JPRB
+  PFWG12(KIDIA:KFDIA)=0._JPRB
+  PFWEV(KIDIA:KFDIA)=0._JPRB
 ENDIF
 
 !*              5.     END OF E.C.M.W.F. PHYSICS
@@ -1419,7 +1192,6 @@ IF (LHOOK) CALL DR_HOOK('CALLPAR1S',1,ZHOOK_HANDLE)
 
 RETURN
 END SUBROUTINE CALLPAR1S
-
 
 
 

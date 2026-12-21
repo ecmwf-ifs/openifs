@@ -80,6 +80,11 @@ module spp_def_mod
     integer(kind=jpim) :: rzl_inf    = -1
     integer(kind=jpim) :: rswinhf    = -1
     integer(kind=jpim) :: rlwinhf    = -1
+    integer(kind=jpim) :: alpha      = -1
+    integer(kind=jpim) :: rznuc      = -1
+    integer(kind=jpim) :: rzmfdry    = -1
+    integer(kind=jpim) :: rzmbclosure= -1
+    integer(kind=jpim) :: slwind     = -1
 
   contains
     procedure :: set => set_spp_pert_pointer
@@ -212,6 +217,16 @@ contains
         this%rswinhf     = kptr
       case ('RLWINHF')
         this%rlwinhf     = kptr
+      case ('ALPHA')
+        this%alpha       = kptr
+      case ('RZNUC')
+        this%rznuc       = kptr
+      case ('RZMFDRY')
+        this%rzmfdry     = kptr
+      case ('RZMBCLOSURE')
+        this%rzmbclosure = kptr
+      case ('SLWIND')
+        this%slwind      = kptr
 
       case default
         call abor1("spp_pert_pointer%set: the perturbation label is unknown.")
@@ -319,10 +334,10 @@ subroutine define_spp_ifs( sm, kulout  )
   !  implement perturbations
   !
   !
-  call implement_spp_pertn( sm, 'CFM'       , [0.78_jprb,0.33_jprb] , knseed_off =[0], ldln1=.false.) ! amplitudes for [land, ocean]
-  call implement_spp_pertn( sm, 'CFM1'      , [0.65_jprb,0.26_jprb] , cd_rf_pert_label='CFM' , ldln1=.true.)
-  call implement_spp_pertn( sm, 'CFM2'      , [0.78_jprb,0.33_jprb] , cd_rf_pert_label='CFM' , ldln1=.false.)
-  call implement_spp_pertn( sm, 'CFM3'      , [0.78_jprb,0.33_jprb] , cd_rf_pert_label='CFM' , ldln1=.false.)
+  call implement_spp_pertn( sm, 'CFM'       , [0.39_jprb,0.08_jprb] , knseed_off =[0], kidistr=2) ! amplitudes for [land, ocean]
+  call implement_spp_pertn( sm, 'CFM1'      , [0.32_jprb,0.07_jprb] , cd_rf_pert_label='CFM' , kidistr=2)
+  call implement_spp_pertn( sm, 'CFM2'      , [0.39_jprb,0.08_jprb] , cd_rf_pert_label='CFM' , kidistr=2)
+  call implement_spp_pertn( sm, 'CFM3'      , [0.39_jprb,0.08_jprb] , cd_rf_pert_label='CFM' , kidistr=2)
   call implement_spp_pertn( sm, 'RKAP'      , [0.26_jprb] , knseed_off =[2**30 + 2**15], ldln1=.false.)
   call implement_spp_pertn( sm, 'RKAP1'     , [0.065_jprb], cd_rf_pert_label='RKAP', ldln1=.true.)
   call implement_spp_pertn( sm, 'RKAP2'     , [0.26_jprb] , cd_rf_pert_label='RKAP', ldln1=.false.)
@@ -357,7 +372,7 @@ subroutine define_spp_ifs( sm, kulout  )
   call implement_spp_pertn( sm, 'ZDECORR'   , [0.78_jprb] , knseed_off = [2**20] , ldln1=.true., ldradgrid=.true.)
   call implement_spp_pertn( sm, 'ZSIGQCW'   , [0.52_jprb] , knseed_off = [2**21] , ldln1=.true., ldradgrid=.true.)
   call implement_spp_pertn( sm, 'ZRADEFFL'  , [0.78_jprb] , knseed_off = [2**22] , ldln1=.true., ldradgrid=.true.) ! liquid phase
-  call implement_spp_pertn( sm, 'ZRADEFFI'  , [0.78_jprb] , ldln1=.true., ldradgrid=.true., cd_rf_pert_label='ZRADEFFL') ! ice phase
+  call implement_spp_pertn( sm, 'ZRADEFFI'  , [0.62_jprb] , ldln1=.true., ldradgrid=.true., cd_rf_pert_label='ZRADEFFL') ! ice phase
   call implement_spp_pertn( sm, 'PHR'       , [0.044_jprb,0.064_jprb, 0.064_jprb, 0.034_jprb], &
        & knseed_off = [2**28,2**29] , knrf=2, ldln1=.false.)  !four different values for LW_ST/ LW_TR/  SW_ST/ SW_TR
   call implement_spp_pertn( sm, 'ZHS_VDAERO', [1.04_jprb] , knseed_off = [2**25] , ldln1=.true., ldradgrid=.true.)
@@ -401,27 +416,40 @@ subroutine define_spp_lam( sm, kulout  )
   !
   !   allocate arrays
   !
-  call allocate_spp_model( sm, 14 )
+  call allocate_spp_model( sm, 19 )
   sm%defined_perts = cp_undefined
 
   !
   !  implement perturbations
   !
   !
-  call implement_spp_pertn( sm, 'PSIGQSAT'    , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'CLDDPTH'     , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'CLDDPTHDP'   , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'ICE_CLD_WGT' , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'ICENU'       , [0.35_jprb] ) 
-  call implement_spp_pertn( sm, 'KGN_ACON'    , [0.25_jprb] ) 
-  call implement_spp_pertn( sm, 'KGN_SBGR'    , [0.1_jprb] , xclipmin=0.0_jprb,xclipmax=2._jprb ) 
-  call implement_spp_pertn( sm, 'RADGR'       , [0.15_jprb], xclipmin=0.0_jprb,xclipmax=2._jprb ) 
-  call implement_spp_pertn( sm, 'RADSN'       , [0.15_jprb], xclipmin=0.0_jprb,xclipmax=2._jprb ) 
-  call implement_spp_pertn( sm, 'RFAC_TWOC'   , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'RZC_H'       , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'RZL_INF'     , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'RSWINHF'     , [0.1_jprb]  ) 
-  call implement_spp_pertn( sm, 'RLWINHF'     , [0.1_jprb]  ) 
+  call implement_spp_pertn( sm, 'PSIGQSAT'    , [0.6_jprb], knseed_off = [0] ) 
+  call implement_spp_pertn( sm, 'CLDDPTH'     , [0.1_jprb], knseed_off = [2**1] ) 
+  call implement_spp_pertn( sm, 'CLDDPTHDP'   , [0.6_jprb], knseed_off = [2**2] ) 
+  call implement_spp_pertn( sm, 'ICE_CLD_WGT' , [1.2_jprb], knseed_off = [2**3], &
+                          & xclipmin=0.0_jprb, xclipmax=5.0_jprb ) 
+  call implement_spp_pertn( sm, 'ICENU'       , [0.1_jprb], knseed_off = [2**4] ) 
+  call implement_spp_pertn( sm, 'KGN_ACON'    , [0.1_jprb], knseed_off = [2**5] ) 
+  call implement_spp_pertn( sm, 'KGN_SBGR'    , [0.1_jprb], knseed_off = [2**6], &
+                          & xclipmin=0.0_jprb, xclipmax=1._jprb ) 
+  call implement_spp_pertn( sm, 'RADGR'       , [0.1_jprb], knseed_off = [2**7], &
+                          & xclipmin=0.0_jprb, xclipmax=2._jprb ) 
+  call implement_spp_pertn( sm, 'RADSN'       , [0.1_jprb], knseed_off = [2**8], &
+                          & xclipmin=0.0_jprb, xclipmax=2._jprb ) 
+  call implement_spp_pertn( sm, 'RFAC_TWOC'   , [0.1_jprb], knseed_off = [2**9] ) 
+  call implement_spp_pertn( sm, 'RZC_H'       , [1.05_jprb], knseed_off = [2**10], &
+                          & kidistr=2, xuniform_offset=0.475_jprb, &
+                          & xclipmin=0.0_jprb, xclipmax=5.0_jprb ) 
+  call implement_spp_pertn( sm, 'RZL_INF'     , [0.45_jprb], knseed_off = [2**12] ) 
+  call implement_spp_pertn( sm, 'RSWINHF'     , [0.1_jprb], knseed_off = [2**13] ) 
+  call implement_spp_pertn( sm, 'RLWINHF'     , [0.1_jprb], knseed_off = [2**14] ) 
+  call implement_spp_pertn( sm, 'ALPHA'       , [0.1_jprb], knseed_off = [2**15] ) 
+  call implement_spp_pertn( sm, 'RZNUC'       , [0.1_jprb], knseed_off = [2**16] ) 
+  call implement_spp_pertn( sm, 'RZMFDRY'     , [0.1_jprb], knseed_off = [2**17] ) 
+  call implement_spp_pertn( sm, 'RZMBCLOSURE' , [0.1_jprb], knseed_off = [2**18] ) 
+  call implement_spp_pertn( sm, 'SLWIND'      , [0.05_jprb], knseed_off = [2**19], &
+                          & kidistr=2, &
+                          & xclipmin=-0.1_jprb, xclipmax=0.1_jprb ) 
 
   indef = count(sm%defined_perts /= cp_undefined )
   if (indef /= sm%ndef ) then

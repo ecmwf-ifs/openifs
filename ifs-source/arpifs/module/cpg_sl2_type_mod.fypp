@@ -1,0 +1,188 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+MODULE CPG_SL2_TYPE_MOD
+
+USE FIELD_MODULE, ONLY: FIELD_2RB, FIELD_3RB
+USE FIELD_FACTORY_MODULE, ONLY: FIELD_NEW, FIELD_DELETE
+USE FIELD_REGISTRY_MOD, ONLY: FIELD_REGISTRY
+USE PARKIND1, ONLY : JPRB, JPIM, JPIB
+
+IMPLICIT NONE
+
+PRIVATE
+
+#:set N3D = 0
+
+#:set pb2_vars = { &
+& 'DBBC1'      : [ False ],  'DPHI1'      : [ False ], &
+& 'USI'        : [ True  ],  'VSI'        : [ True  ], &
+& 'TSI'        : [ True  ],  'PDSI'       : [ True  ], &
+& 'VDSI'       : [ True  ],  'SPSI'       : [ False ], &
+& 'VVEL'       : [ True  ],  'URL'        : [ True  ], &
+& 'VRL'        : [ True  ],  'WRL'        : [ True  ], &
+& 'URL5'       : [ True  ],  'VRL5'       : [ True  ], &
+& 'WRL5'       : [ True  ],  'USI5'       : [ True  ], &
+& 'VSI5'       : [ True  ],  'U15'        : [ True  ], &
+& 'V15'        : [ True  ],  'T15'        : [ True  ], &
+& 'Q15'        : [ True  ],  'KAPPA'      : [ True  ], &
+& 'KAPPAT'     : [ True  ],  'KAPPAM'     : [ True  ], &
+& 'KAPPAH'     : [ True  ],  'KAPPA5'     : [ True  ], &
+& 'KAPPAT5'    : [ True  ],  'GWF'        : [ True  ], &
+& 'GDW'        : [ True  ],  'GWS'        : [ True  ], &
+& 'STDDISU'    : [ True  ],  'STDDISV'    : [ True  ], &
+& 'STDDISW'    : [ True  ],  'ZRL'        : [ True  ], &
+& }
+
+TYPE, PUBLIC :: CPG_SL2_TYPE
+  LOGICAL :: LOWNED = .FALSE.
+  INTEGER (KIND=JPIM) :: NLEV = -1
+  INTEGER (KIND=JPIB) :: ISIZE = 0
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ZVIEW (:,:) => NULL ()
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ZDATA (:,:,:) => NULL ()
+  CLASS (FIELD_3RB), POINTER :: F_DATA => NULL ()
+#:for var in pb2_vars
+  #:if pb2_vars[var][N3D]
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ${var}$ (:,:) => NULL ()
+  CLASS (FIELD_3RB), POINTER :: F_${var}$ => NULL ()
+  #:else
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ${var}$ (:) => NULL ()
+  CLASS (FIELD_2RB), POINTER :: F_${var}$ => NULL ()
+  #:endif
+#:endfor
+
+CONTAINS
+  PROCEDURE :: INIT => CPG_SL2_TYPE_INIT
+  PROCEDURE :: UPDATE_VIEW => CPG_SL2_TYPE_UPDATE_VIEW
+  PROCEDURE :: FINAL => CPG_SL2_TYPE_FINAL
+END TYPE CPG_SL2_TYPE
+
+REAL(KIND=JPRB),    PRIVATE, SAVE, TARGET :: ZDUM1 (1), ZDUM2 (1, 1)
+
+CONTAINS
+
+SUBROUTINE CPG_SL2_TYPE_INIT (SELF, REGISTRY, NLEV, YDTPTRSLB2 &
+                                & , PERSISTENT, PB2)
+
+USE PTRSLB2, ONLY : TPTRSLB2
+USE OML_MOD, ONLY: OML_MAX_THREADS
+
+CLASS (CPG_SL2_TYPE)                               :: SELF
+TYPE (FIELD_REGISTRY),              INTENT (IN)    :: REGISTRY
+INTEGER (KIND=JPIM),                INTENT (IN)    :: NLEV
+TYPE (TPTRSLB2),                    INTENT (IN)    :: YDTPTRSLB2
+LOGICAL, OPTIONAL,                  INTENT (IN)    :: PERSISTENT
+REAL (KIND=JPRB), OPTIONAL, TARGET, INTENT (IN)    :: PB2 (:, :, :)
+
+INTEGER (KIND=JPIM) :: JFLD
+
+LOGICAL :: LLPERSISTENT
+
+LLPERSISTENT = .FALSE.
+IF (PRESENT (PERSISTENT)) LLPERSISTENT = PERSISTENT
+
+SELF%NLEV = NLEV
+
+IF (PRESENT (PB2)) THEN
+  SELF%ZDATA => PB2
+  SELF%LOWNED = .FALSE.
+  LLPERSISTENT = .TRUE.
+ELSEIF (LLPERSISTENT) THEN
+  ALLOCATE (SELF%ZDATA (REGISTRY%GEOM%YRDIM%NPROMA, YDTPTRSLB2%NFLDSLB2, REGISTRY%GEOM%YRDIM%NGPBLKS))
+  SELF%LOWNED = .TRUE.
+ELSE
+  ALLOCATE (SELF%ZDATA (REGISTRY%GEOM%YRDIM%NPROMA, YDTPTRSLB2%NFLDSLB2, OML_MAX_THREADS ()))
+  SELF%LOWNED = .TRUE.
+ENDIF
+
+CALL FIELD_NEW (SELF%F_DATA, DATA=SELF%ZDATA, PERSISTENT=LLPERSISTENT)
+
+
+#:for var in pb2_vars
+IF (YDTPTRSLB2%MSLB2${var}$ > 0) THEN
+  JFLD = YDTPTRSLB2%MSLB2${var}$
+  #:if pb2_vars[var][N3D]
+  CALL FIELD_NEW (SELF%F_${var}$, DATA=SELF%ZDATA (:, JFLD:JFLD+NLEV-1, :), PERSISTENT=LLPERSISTENT)
+  #:else
+  CALL FIELD_NEW (SELF%F_${var}$, DATA=SELF%ZDATA (:, JFLD, :), PERSISTENT=LLPERSISTENT)
+  #:endif
+ELSE
+  SELF%F_${var}$ => NULL ()
+ENDIF
+#:endfor
+
+END SUBROUTINE CPG_SL2_TYPE_INIT
+
+SUBROUTINE CPG_SL2_TYPE_UPDATE_VIEW (SELF, BLOCK_INDEX)
+
+CLASS (CPG_SL2_TYPE)        :: SELF
+INTEGER(KIND=JPIM), INTENT (IN)   :: BLOCK_INDEX
+
+IF (ASSOCIATED (SELF%F_DATA)) THEN
+  SELF%ZVIEW => SELF%F_DATA%GET_VIEW (BLOCK_INDEX)
+#:for var in pb2_vars
+  #:if pb2_vars[var][N3D]
+  IF (ASSOCIATED (SELF%F_${var}$)) THEN
+    IF ((.NOT. SELF%F_${var}$%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (SELF%${var}$))) THEN
+      SELF%${var}$ => SELF%F_${var}$%GET_VIEW (BLOCK_INDEX)
+    ENDIF
+  ELSEIF (.NOT. ASSOCIATED (SELF%${var}$)) THEN
+    SELF%${var}$ => ZDUM2
+  ENDIF
+  #:else
+  IF (ASSOCIATED (SELF%F_${var}$)) THEN
+    IF ((.NOT. SELF%F_${var}$%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (SELF%${var}$))) THEN
+      SELF%${var}$ => SELF%F_${var}$%GET_VIEW (BLOCK_INDEX)
+    ENDIF
+  ELSEIF (.NOT. ASSOCIATED (SELF%${var}$)) THEN
+    SELF%${var}$ => ZDUM1
+  ENDIF
+  #:endif
+#:endfor
+
+ELSE
+  SELF%ZVIEW => ZDUM2
+
+#:for var in pb2_vars
+  #:if pb2_vars[var][N3D]
+  IF (.NOT. ASSOCIATED (SELF%${var}$)) SELF%${var}$ => ZDUM2
+  #:else
+  IF (.NOT. ASSOCIATED (SELF%${var}$)) SELF%${var}$ => ZDUM1
+  #:endif
+#:endfor
+
+ENDIF
+
+END SUBROUTINE CPG_SL2_TYPE_UPDATE_VIEW
+
+SUBROUTINE CPG_SL2_TYPE_FINAL (SELF)
+CLASS (CPG_SL2_TYPE)          :: SELF
+
+IF (ASSOCIATED (SELF%F_DATA)) CALL FIELD_DELETE (SELF%F_DATA)
+SELF%F_DATA => NULL ()
+
+IF (SELF%LOWNED) THEN
+  DEALLOCATE (SELF%ZDATA)
+ENDIF
+
+SELF%ZDATA => NULL ()
+SELF%ZVIEW => NULL ()
+
+#:for var in list (reversed (list (pb2_vars.keys ()))) 
+IF (ASSOCIATED (SELF%F_${var}$)) CALL FIELD_DELETE (SELF%F_${var}$)
+SELF%F_${var}$ => NULL ()
+SELF%${var}$ => NULL ()
+#:endfor
+
+END SUBROUTINE CPG_SL2_TYPE_FINAL
+
+END MODULE CPG_SL2_TYPE_MOD
+

@@ -9,7 +9,7 @@
 SUBROUTINE AER_LIDSIM &
   &( YDEAERATM,YDML_PHY_AER,YDCOMPO,YGFL,KIDIA , KFDIA, KLON , KLEV , KACTAERO, &
   &  PAERO , PAPH , PAP  , PCO2 , PCLDF   , &
-  &  PDP   , PDZ  , PNO2 , PO3  , PRHCL   , PT , &
+  &  PDP   , PDZ  , PNO2 , PO3  , PRHCL   , PQ, PT , &
   &  PLISIM, PLISIA, PLISIS, PLISIT &
   & )
 
@@ -27,7 +27,7 @@ SUBROUTINE AER_LIDSIM &
 !**   INTERFACE.
 !     ----------
 
-!          *AER_LIDSIM* IS CALLED FROM *CALLPAR*
+!          *AER_LIDSIM* IS CALLED FROM *AER_BDGTMSS*
 
 !        IMPLICIT ARGUMENTS :
 !        --------------------
@@ -72,6 +72,7 @@ SUBROUTINE AER_LIDSIM &
 !        JJMorcrette 20130705 bug-fix molecular backscatter within layer
 !                    following correction from A.Benedetti in analysis part (op_obs/hop.F90)
 !        SRemy  20160916  Add nitrates
+!        MKahnert 20250115 Revised gas absoprtion for lidar; added ceilometer wavelength 910nm
 !     ------------------------------------------------------------------
 
 USE MODEL_PHYSICS_AEROSOL_MOD , ONLY : MODEL_PHYSICS_AEROSOL_TYPE
@@ -88,10 +89,10 @@ USE YOM_YGFL , ONLY : TYPE_GFLD
 
 IMPLICIT NONE
 
-TYPE(TEAERATM)    ,INTENT(INOUT):: YDEAERATM
-TYPE(MODEL_PHYSICS_AEROSOL_TYPE),INTENT(INOUT):: YDML_PHY_AER
-TYPE(TCOMPO)      ,INTENT(INOUT):: YDCOMPO
-TYPE(TYPE_GFLD)   ,INTENT(INOUT):: YGFL
+TYPE(TEAERATM)    ,INTENT(IN) :: YDEAERATM
+TYPE(MODEL_PHYSICS_AEROSOL_TYPE),INTENT(IN):: YDML_PHY_AER
+TYPE(TCOMPO)      ,INTENT(IN) :: YDCOMPO
+TYPE(TYPE_GFLD)   ,INTENT(IN) :: YGFL
 INTEGER(KIND=JPIM),INTENT(IN) :: KLON 
 INTEGER(KIND=JPIM),INTENT(IN) :: KLEV 
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA 
@@ -107,6 +108,7 @@ REAL(KIND=JPRB)   ,INTENT(IN) :: PDP(KLON,KLEV), PDZ(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN) :: PNO2(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN) :: PO3(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN) :: PRHCL(KLON,KLEV)
+REAL(KIND=JPRB)   ,INTENT(IN) :: PQ(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN) :: PT(KLON,KLEV)
 
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PLISIM(KLON,YDML_PHY_AER%YREAERLID%NWLID,0:KLEV)
@@ -118,14 +120,15 @@ REAL(KIND=JPRB)   ,INTENT(INOUT) :: PLISIT(KLON,YDML_PHY_AER%YREAERLID%NWLID,0:K
 !*       0.1   LOCAL ARRAYS
 !              ------------
 
-INTEGER(KIND=JPIM) :: IBIN, IEFRH, IIRH, IK, ITYP, IWAVL, IWL
+INTEGER(KIND=JPIM) :: IBIN, IEFRH, IIRH, IK, ITYP, IWAVL
 INTEGER(KIND=JPIM) :: JAER, JL, JK, JTAB, JWL
 INTEGER(KIND=JPIM) :: IRH(KLON,KLEV)
 
 LOGICAL :: LLPRINT
 
 REAL(KIND=JPRB) :: ZOTRAY(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV), ZOTCO2(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV), ZOTO2(KLON, &
- & YDML_PHY_AER%YREAERLID%NWLID,KLEV)
+     & YDML_PHY_AER%YREAERLID%NWLID,KLEV)
+REAL(KIND=JPRB) :: ZOTH2O(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV)
 REAL(KIND=JPRB) :: ZOTNO2(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV), ZOTO3(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV) , ZPATHT(KLON, &
  & YDML_PHY_AER%YREAERLID%NWLID,0:KLEV)
 REAL(KIND=JPRB) :: ZPATHS(KLON,YDML_PHY_AER%YREAERLID%NWLID,0:KLEV)
@@ -137,6 +140,7 @@ REAL(KIND=JPRB) :: ZAERMSS(KLON,KLEV,YGFL%NACTAERO), ZALF(YGFL%NACTAERO), ZOMG(Y
 REAL(KIND=JPRB) :: ZAEROD(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV)    , ZBSC(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV)         , &
  &  ZEXT(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV)
 REAL(KIND=JPRB) :: ZBSCMOL(KLON,YDML_PHY_AER%YREAERLID%NWLID,KLEV)
+REAL(KIND=JPRB) :: ZH2O_COLMSS(KLON, KLEV)
 
 REAL(KIND=JPRB) :: ZA1, ZA2, ZA3, ZA4, ZAA, ZAN, ZAN2, ZDP, ZDPG, ZEPSAER, ZFAC, ZFACT, ZLIDRAT, &
   & ZMD, ZNO2MOL, ZNO2TAU, ZNO2V, ZO3MOL, ZO3TAU, ZO3V, ZREF, ZSIGMA, &
@@ -145,8 +149,7 @@ REAL(KIND=JPRB) :: ZA1, ZA2, ZA3, ZA4, ZAA, ZAN, ZAN2, ZDP, ZDPG, ZEPSAER, ZFAC,
 
 REAL(KIND=JPRB) :: ZGCO2, ZMCO2, ZPHIC, ZPSIC, ZUCO2, ZUPCO2, ZVCO2
 REAL(KIND=JPRB) :: ZO2 , ZGO2 , ZMO2 , ZPHIO, ZPSIO, ZUO2 , ZUPO2, ZBOLTZ
-
-REAL(KIND=JPRB) :: ZCAER(KLON), ZCRAY(KLON), ZCOZO(KLON), ZCOXY(KLON), ZCCO2(KLON), ZCNO2(KLON)
+REAL(KIND=JPRB) :: Z1H2O, Z2H2O, ZX1
 
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -156,22 +159,23 @@ ASSOCIATE(NACTAERO=>YGFL%NACTAERO, &
  & JWLID=>YDML_PHY_AER%YREAERLID%JWLID, NWLID=>YDML_PHY_AER%YREAERLID%NWLID, RLICLS=>YDML_PHY_AER%YREAERLID%RLICLS, &
  & RLICO2=>YDML_PHY_AER%YREAERLID%RLICO2, RLIDELT=>YDML_PHY_AER%YREAERLID%RLIDELT, &
  & RLINO2=>YDML_PHY_AER%YREAERLID%RLINO2, RLINS=>YDML_PHY_AER%YREAERLID%RLINS, RLIO2=>YDML_PHY_AER%YREAERLID%RLIO2, &
+ & RLIH2O=>YDML_PHY_AER%YREAERLID%RLIH2O, &
  & RLIO3=>YDML_PHY_AER%YREAERLID%RLIO3, RLIPREF=>YDML_PHY_AER%YREAERLID%RLIPREF, RLIT0=>YDML_PHY_AER%YREAERLID%RLIT0, &
  & RLITREF=>YDML_PHY_AER%YREAERLID%RLITREF, RWLID=>YDML_PHY_AER%YREAERLID%RWLID, &
  & RRHTAB=>YDML_PHY_AER%YREAERSNK%RRHTAB, &
  & RSS_RH80_MASSFAC=>YDEAERATM%RSS_RH80_MASSFAC, &
  & YAERO_DESC=>YDEAERATM%YAERO_DESC, &
+ & NTYPAER=>YDEAERATM%NTYPAER, &
  & NVOLOPTP=>YDML_PHY_AER%YREAERVOL%NVOLOPTP)
 
-!*         0.     SPECTRAL INFORMATION OF RELEVANCE
-!                 ---------------------------------
+!*         0.     ABSORPTION BY O2, O3, and WATER VAPOUR
+!                 --------------------------------------
 
-! Rayleigh |  355nm / 28169cm-1 |  532nm / 18797cm-1 | 1064nm / 9398.5cm-1 |
-! Index    |          2         |          8         |         16          ! 
-! CO2      |         no         |         no         |        yes          |
-! O2       |         no         |         no         |        yes          |
-! O3       |        yes         |        yes         |        yes          |
-! NO2      |        yes         |        yes         |        yes          |
+! Wavelength |  355nm / 28169cm-1 |  532nm / 18797cm-1 | 1064nm / 9398.5cm-1 | 910 nm
+! Index     |          2         |          8         |         16          |   21
+! O2        |         no         |         no         |        yes          |   no
+! O3        |         no         |        yes         |         no          |   no
+! H2O       |         no         |         no         |         no          |  yes
 
 !*    --------------------------------------------------------------------------
 
@@ -201,17 +205,35 @@ DO JK=1,KLEV
 ENDDO
 !
 
+! Define the water-vapour column mass X(jk) [units kg (water vapour) / m^2],
+! integrated from the surface to layer jk, i.e.,
+! X(p) = -1/g * \int_ps^p q(p') dp',
+! where q(p')=zqf(jk) is the specific humidity
+! [units kg (water vapour)/kg (air)], and dp' = -ZDP, g=gravitational acceleration.
+ZH2O_COLMSS(:, :) = 0.0_JPRB
+DO JL = KIDIA, KFDIA
+   ZX1 = 0.0_JPRB
+   DO JK = KLEV, 1, -1
+      ZX1 = ZX1 + PQ(JL, JK) * PDP(JL, JK)
+      ZH2O_COLMSS(JL, JK) = ZX1
+   ENDDO
+ENDDO
+ZH2O_COLMSS(:, :) = ZH2O_COLMSS(:, :) / RG
+
+
+
 ZAEROD(KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 ZBSC  (KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 ZEXT  (KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 ZBSCMOL(KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 
-!-- optical thickness Rayleigh, NO2, O3, O2, CO2 -------
+!-- optical thickness Rayleigh, NO2, O3, O2, CO2, H2O -------
 ZOTRAY(KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 ZOTNO2(KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 ZOTO3 (KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 ZOTO2 (KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 ZOTCO2(KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
+ZOTH2O(KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
 
 ZPATHT(KIDIA:KFDIA,1:NWLID,0:KLEV)=0._JPRB
 ZPATHS(KIDIA:KFDIA,1:NWLID,0:KLEV)=0._JPRB
@@ -220,6 +242,9 @@ ZPATHS(KIDIA:KFDIA,1:NWLID,0:KLEV)=0._JPRB
 
 !*         2.      RAYLEIGH AND GASEOUS OPTICAL THICKNESSES LAYER-BY-LAYER
 !                  -------------------------------------------------------
+!-- to start with (and to be replaced by more proper quantities once debugged!)
+ZMCO2= 357.E-06_JPRB*RMCO2/RMD
+ZMO2 = 0.20947_JPRB *ZO2  /RMD
 
 DO JWL=1,NWLID
 !-- RWLID in m, ZWLUM in um, ZWLCM in cm!!!!
@@ -251,7 +276,18 @@ DO JWL=1,NWLID
   ZOTRAY(KIDIA:KFDIA,JWL,1:KLEV)=0._JPRB
   ZOTNO2(KIDIA:KFDIA,JWL,1:KLEV)=0._JPRB
   ZOTO3 (KIDIA:KFDIA,JWL,1:KLEV)=0._JPRB
-
+! Only compute absorption by water vapour at 910 nm
+  IF (JWL .Eq. 4) THEN
+    DO JL=KIDIA,KFDIA
+      Z1H2O = 1._JPRB
+      DO JK = KLEV, 1, -1
+        !-- Malkmus model for H2O
+        Z2H2O = SQRT(1._JPRB + RLIH2O(2)/RLIH2O(1) * ZH2O_COLMSS(JL, JK))
+        ZOTH2O(JL, JWL, JK) = 2.0_JPRB * RLIH2O(1) * (Z2H2O - Z1H2O)
+        Z1H2O = Z2H2O
+      ENDDO
+    ENDDO
+  ENDIF
   DO JK=1,KLEV
     DO JL=KIDIA,KFDIA
       ZDP=PDP(JL,JK)
@@ -266,65 +302,41 @@ DO JWL=1,NWLID
       ZTAUR=ZSIGMA*PDP(JL,JK)*RNAVO/(ZMD*RG)/10._JPRB
       ZOTRAY(JL,JWL,JK) = ZTAUR
 
-!-- O3 
-      ZO3V=PO3(JL,JK)*RMD/RMO3                              ! volume mixing ratio in layer
-      ZO3MOL=ZO3V*ZFACT                                     ! number of O3 molecules in layer (pressure unit: kg m-1 s-2)
-      ZO3TAU=1.E-04_JPRB*RLIO3(3,JWL)*ZO3MOL/(RMO3*RG)      ! cross-section from cm2 molec-1 to m-2 molec-1
-      ZOTO3(JL,JWL,JK) = ZO3TAU
+! Only compute absorption by O3 at 532 nm
+!(Note: there was a bug prior to 49R2/50R1 by which O3 was erroneously computed at all 3 wavelengths)
+      IF (JWL .Eq. 2) THEN
+         !-- O3 
+         ZO3V=PO3(JL,JK)*RMD/RMO3                              ! volume mixing ratio in layer
+         ZO3MOL=ZO3V*ZFACT                                     ! number of O3 molecules in layer (pressure unit: kg m-1 s-2)
+         ZO3TAU=1.E-04_JPRB*RLIO3(3,JWL)*ZO3MOL/(RMO3*RG)      ! cross-section from cm2 molec-1 to m-2 molec-1
+         ZOTO3(JL,JWL,JK) = ZO3TAU
+      ENDIF 
+! Absorption by NO2 has been removed, since it is negligible at all lidar wavelengths      
+! Only compute absorption by O2 at 1064 nm
+      IF (JWL .Eq. 3) THEN
+        ZTE=PT(JL,JK)-RLIT0
+        ZTE2=ZTE*ZTE
+        ZDPG=PDP(JL,JK)/RG
 
-!-- NO2
-      ZNO2V=PNO2(JL,JK)*RMD/RMNO2                           ! volume mixing ratio in layer
-      ZNO2MOL=ZNO2V*ZFACT                                   ! number of NO2 molecules in layer (pressure unit: kg m-1 s-2)
-      ZNO2TAU=1.E-04_JPRB*RLINO2(3,JWL)*ZNO2MOL/(RMNO2*RG)  ! cross-section from cm2 molec-1 to m-2 molec-1
-      ZOTNO2(JL,JWL,JK) = ZNO2TAU
-    ENDDO
-  ENDDO
-ENDDO
-
-
-!-- to start with (and to be replaced by more proper quantities once debugged!)
-ZMCO2= 357.E-06_JPRB*RMCO2/RMD
-ZMO2 = 0.20947_JPRB *ZO2  /RMD
-   
-IWL=3
-ZOTCO2(KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
-ZOTO2 (KIDIA:KFDIA,1:NWLID,1:KLEV)=0._JPRB
-DO JK=1,KLEV
-  DO JL=KIDIA,KFDIA
-    ZTE=PT(JL,JK)-RLIT0
-    ZTE2=ZTE*ZTE
-    ZDPG=PDP(JL,JK)/RG
-
-!-- CO2 -------------------------------
-    ZPHIC=EXP(RLICO2(3)*ZTE+RLICO2(4)*ZTE2)
-    ZPSIC=EXP(RLICO2(5)*ZTE+RLICO2(6)*ZTE2)    
-    ZUCO2 =ZPHIC*ZMCO2*ZDPG
-    ZUPCO2=ZPSIC*ZMCO2*ZDPG*PAP(JL,JK)/RLIPREF
-
-!-- Goody model for CO2
-    ZGCO2=RLICO2(1)*ZUCO2/SQRT(1._JPRB+RLICO2(1)*ZUCO2*ZUCO2/(RLICO2(2)*ZUPCO2))
-!-- Malkmus model for CO2
-!    ZM1CO2=RLICO2(2)*ZUPCO2/(2._JPRB*ZUCO2)
-!    ZM2CO2=1._JPRB+4._JPRB*RLICO2(1)*ZUCO2*ZUCO2/(RLICO2(2)*ZUPCO2)
-!    ZMCO2=ZM1CO2*(SQRT(ZM2CO2)-1._JPRB)
-
-    ZOTCO2(JL,IWL,JK) = ZGCO2
+! Absorption by CO2 has been removed, since it is negligible compared to O2
 
 !-- O2 --------------------------------
-    ZPHIO=EXP(RLIO2(3) *ZTE+RLIO2(4) *ZTE2)
-    ZPSIO=EXP(RLIO2(5) *ZTE+RLIO2(6) *ZTE2)
-    ZUO2 =ZPHIO*ZMO2*ZDPG
-    ZUPO2=ZPSIO*ZMO2*ZDPG*PAP(JL,JK)/RLIPREF
+        ZPHIO=EXP(RLIO2(3) *ZTE+RLIO2(4) *ZTE2)
+        ZPSIO=EXP(RLIO2(5) *ZTE+RLIO2(6) *ZTE2)
+        ZUO2 =ZPHIO*ZMO2*ZDPG
+        ZUPO2=ZPSIO*ZMO2*ZDPG*PAP(JL,JK)/RLIPREF
 !-- Goody model for O2
-    ZGO2=RLIO2(1)*ZUO2/SQRT(1._JPRB+RLIO2(1)*ZUO2*ZUO2/(RLIO2(2)*ZUPO2))
+        ZGO2=RLIO2(1)*ZUO2/SQRT(1._JPRB+RLIO2(1)*ZUO2*ZUO2/(RLIO2(2)*ZUPO2))
 !-- Malkmus model for O2
 !    ZM1O2=RLIO2(2)*ZUPO2/(2._JPRB*ZUO2)
 !    ZM2O2=1._JPRB+4._JPRB*RLIO2(1)*ZUO2*ZUO2/(RLIO2(2)*ZUPO2)
 !    ZMO2=ZM1O2*(SQRT(ZM2O2)-1._JPRB)
-
-    ZOTO2(JL,IWL,JK) = ZGO2
+        ZOTO2(JL,JWL,JK) = ZGO2
+      ENDIF
+    ENDDO
   ENDDO
 ENDDO
+
 
 !*    --------------------------------------------------------------------------
 
@@ -416,9 +428,9 @@ DO JWL=1,NWLID
             ZOMG(JAER)= OMG_BC(IWAVL)
             ZLIR(JAER)=RALI_BC(IWAVL)
           ELSEIF (NVOLOPTP == 3) THEN
-            ZALF(JAER)= ALF_DD(1,IWAVL,3)
-            ZOMG(JAER)= OMG_DD(1,IWAVL,3)
-            ZLIR(JAER)=RALI_DD(1,IWAVL,3)
+            ZALF(JAER)= ALF_DD(1,IWAVL,NTYPAER(2))
+            ZOMG(JAER)= OMG_DD(1,IWAVL,NTYPAER(2))
+            ZLIR(JAER)=RALI_DD(1,IWAVL,NTYPAER(2))
           ENDIF
         ENDIF
 
@@ -469,22 +481,10 @@ DO JWL=1,NWLID
 !*         4.1     TOP-DOWN (SATELLITE VIEW)
 !                  -------------------------
 
-  ZCAER(:)=0._JPRB
-  ZCRAY(:)=0._JPRB
-  ZCOZO(:)=0._JPRB
-  ZCNO2(:)=0._JPRB
-  ZCOXY(:)=0._JPRB
-  ZCCO2(:)=0._JPRB
   DO JK=1,KLEV
     IK=KLEV-JK
 !DEC$ IVDEP
     DO JL=KIDIA,KFDIA
-      ZCAER(JL)=ZCAER(JL)+ZAEROD(JL,JWL,JK)
-      ZCRAY(JL)=ZCRAY(JL)+ZOTRAY(JL,JWL,JK)
-      ZCOZO(JL)=ZCOZO(JL)+ZOTO3 (JL,JWL,JK)
-      ZCNO2(JL)=ZCNO2(JL)+ZOTNO2(JL,JWL,JK)
-      ZCOXY(JL)=ZCOXY(JL)+ZOTO2 (JL,JWL,JK)
-      ZCCO2(JL)=ZCCO2(JL)+ZOTCO2(JL,JWL,JK)
 
 !-- unattenuated lidar back-scattering coefficients
 !--   Q: should RLICLS be included here or not? It's currently 1.0 anyway
@@ -493,8 +493,9 @@ DO JWL=1,NWLID
       PLISIA(JL,JWL,JK) = ZBSC(JL,JWL,JK)/PDZ(JL,JK)
 
 !-- total optical depth (aerosols + gases) from TOA to level JK
-      ZPATHT(JL,JWL,JK) = ZPATHT(JL,JWL,JK-1) + 2._JPRB * ( ZAEROD(JL,JWL,JK)&
-      & +ZOTRAY(JL,JWL,JK)+ZOTO3(JL,JWL,JK)+ZOTNO2(JL,JWL,JK)+ZOTO2(JL,JWL,JK)+ZOTCO2(JL,JWL,JK) )
+      ZPATHT(JL,JWL,JK) = ZPATHT(JL,JWL,JK-1) + 2._JPRB * ( ZAEROD(JL,JWL,JK) &
+      & +ZOTRAY(JL,JWL,JK)+ZOTO3(JL,JWL,JK)+ZOTNO2(JL,JWL,JK)+ZOTO2(JL,JWL,JK)+ZOTCO2(JL,JWL,JK) &
+      & +ZOTH2O(JL,JWL,JK) )
       ZUTOT=MIN(200._JPRB,ZPATHT(JL,JWL,JK))
 !-- attenuation seen from TOA to level JK
       ZTRTOT=EXP(-ZUTOT)
@@ -507,8 +508,9 @@ DO JWL=1,NWLID
 !                  -------------------------------
 
 !-- lidar signal seen from the surface
-      ZPATHS(JL,JWL,IK) = ZPATHS(JL,JWL,IK+1) + 2._JPRB * (ZAEROD(JL,JWL,IK+1)&
-      & +ZOTRAY(JL,JWL,IK+1)+ZOTO3(JL,JWL,IK+1)+ZOTNO2(JL,JWL,IK+1)+ZOTO2(JL,JWL,IK+1)+ZOTCO2(JL,JWL,IK+1))
+      ZPATHS(JL,JWL,IK) = ZPATHS(JL,JWL,IK+1) + 2._JPRB * (ZAEROD(JL,JWL,IK+1) &
+      & +ZOTRAY(JL,JWL,IK+1)+ZOTO3(JL,JWL,IK+1)+ZOTNO2(JL,JWL,IK+1)+ZOTO2(JL,JWL,IK+1)+ZOTCO2(JL,JWL,IK+1) &
+      & +ZOTH2O(JL,JWL,IK+1))
       ZUSOT=MIN(200._JPRB,ZPATHS(JL,JWL,IK))
 
 !-- attenuation seen from surface to level IK+1

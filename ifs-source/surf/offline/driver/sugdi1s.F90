@@ -1,49 +1,10 @@
-! (C) Copyright 1997- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUDIM1S * - Allocates space for the diagnostics
-!                  in the surface one-column model
-
-!     Purpose.
-!     --------
-!            dimensioning the diagnostics of the surface one-column model
-
-!**   Interface.
-!     ----------
-!        *CALL* *SUDIM1S*
-
-!        Explicit arguments :
-!        --------------------
-
-
-!        Implicit arguments :
-!        --------------------
-
-
-!     Method.
-!     -------
-
-!     Externals.
-!     ----------
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation of the one-column model
-
-!     Author.
-!     -------
-!        Pedro Viterbo  *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 97-03-11
-
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUGDI1S
 USE PARKIND1  ,ONLY : JPIM     ,JPRB,  JPRD
@@ -97,12 +58,12 @@ USE YOMGDI1S , ONLY : GDI1S    ,GDIAUX1S ,&
             &D1SVTAN  ,D1SVTAG  ,D1SVTRD  ,D1SVTRSOIL_STR,&
             &D1SVTRECO,D1SVTCO2FLUX,D1SVTRNOQ10,&
             &D1SAN    ,D1SAG    ,D1SRD    ,D1SRSOIL_STR,&
-            &D1SRECO  ,D1SCO2FLUX,D1SCH4FLUX,&
+            &D1SRECO  ,D1SCO2FLUX,D1SCH4FLUX,D1SBVOCFLUX,&
             &D1SWFR2  ,&
             &D1SVTAN2 ,D1SVTAG2 ,D1SVTRD2 ,D1SVTRSOIL_STR2,&
             &D1SVTRECO2,D1SVTCO2FLUX2,D1SVTRNOQ102,&    
             &D1SAN2   ,D1SAG2   ,D1SRD2   ,D1SRSOIL_STR2,&
-            &D1SRECO2 ,D1SCO2FLUX2,D1SCH4FLUX2,&
+            &D1SRECO2 ,D1SCO2FLUX2,D1SCH4FLUX2, D1SBVOCFLUX2, &
             &D1SLAI   ,D1SBIOM  ,D1SBLOSS ,D1SBGAIN ,&
             &D1SBIOMSTR,D1SBIOMSTRB ,&
             &D1SVTLAI ,D1SVTBIOM,D1SVTBLOSS,D1SVTBGAIN,&
@@ -118,7 +79,8 @@ USE YOMGDI1S , ONLY : GDI1S    ,GDIAUX1S ,&
             &D1STAIR  ,D1SQAIR  ,D1SCO2AIR, D1SUWIND ,D1SVWIND ,&
             &D1STAIR2 ,D1SQAIR2 ,D1SCO2AIR2, D1SUWIND2,D1SVWIND2,&
             &D1STIEVAPU,D1STIEVAPU2,&
-            &D1STISKC,D1STISKC2,D1SPSURF,D1SPSURF2
+            &D1STISKC,D1STISKC2,D1SPSURF,D1SPSURF2,&
+            &D1SBVOCST1,D1SBVOCST2
 
 #ifdef DOC
 
@@ -164,7 +126,7 @@ USE YOMGDI1S , ONLY : GDI1S    ,GDIAUX1S ,&
 #endif
 
 IMPLICIT NONE
-INTEGER(KIND=JPIM) :: I1D,I1DVA,I2DVA,I3DVA,I3D,I4DVA, &
+INTEGER(KIND=JPIM) :: I1D,I1DVA,I2DVA,I3DVA,I3D,I4DVA,I5DVA, &
      &  I1DAUX,I1DVAAUX,I2DVAAUX,I3DVAAUX,I4DVAAUX
 INTEGER(KIND=JPIM) :: M1STISRD,M1STISRU,M1STITRD,M1STITRU,M1STIH,&
      &  M1STILE,M1STILES,M1STIGFL,M1STII,M1STIEVAP,M1SRFLD,M1SRFLU,&
@@ -183,7 +145,7 @@ INTEGER(KIND=JPIM) :: M1STISRD,M1STISRU,M1STITRD,M1STITRU,M1STIH,&
      &  M1SWFR,&
      &  M1SVTAN,M1SVTAG,&
      &  M1SVTRD,M1SVTRSOIL_STR,M1SVTRECO,M1SVTCO2FLUX,M1SVTRNOQ10,M1SAN,M1SAG,M1SRD,&
-     &  M1SRSOIL_STR,M1SRECO,M1SCO2FLUX,M1SCH4FLUX,&
+     &  M1SRSOIL_STR,M1SRECO,M1SCO2FLUX,M1SCH4FLUX,M1SBVOCFLUX,M1SBVOCFLUXVT1,M1SBVOCFLUXVT2,&
      &  M1SLAI,M1SBIOM,M1SBLOSS,M1SBGAIN,M1SBIOMSTR,M1SBIOMSTRB,&
      &  M1SVTLAI,M1SVTBIOM,M1SVTBLOSS,M1SVTBGAIN,&
      &  M1SVTBIOMSTR,M1SVTBIOMSTRB,&
@@ -202,13 +164,14 @@ IF (LHOOK) CALL DR_HOOK('SUGDI1S',0,ZHOOK_HANDLE)
 I1D=NPOI
 I1DVA=31
 I1DVA=I1DVA+3 ! 3 new diagnostics for snow
-I1DVA=I1DVA+6+1 !CO2: 6, CH4: 1
+I1DVA=I1DVA+6+1+1 !CO2: 6, CH4: 1, BVOC: 1
 
 
 I2DVA=6
 I3DVA=10+1+1 ! instressed vegetation
 I4DVA=6+1 !CO2: 6, RNOQ10: 1
-N2DDI=I4DVA*NVHILO+I3DVA*NTILES+I2DVA*NCSS+I1DVA
+I5DVA=2 !BVOC: two diagnostics
+N2DDI=I5DVA*NVHILO+I4DVA*NVHILO+I3DVA*NTILES+I2DVA*NCSS+I1DVA
 
 I3D=2
 
@@ -232,8 +195,8 @@ N2DDIAUX=(2*2+13*NVHILO)+I3DVAAUX*NTILES+I2DVAAUX*NCSS+I1DVAAUX
 !            --------------------
 ALLOCATE (GDI1S(I1D,N2DDI,I3D))
 ALLOCATE (GDIAUX1S(I1DAUX,N2DDIAUX,I3D))
-GDI1S(:,:,:)=0.
-GDIAUX1S(:,:,:)=0.
+GDI1S(:,:,:)=0._JPRB
+GDIAUX1S(:,:,:)=0._JPRB
 
 !*       3.  POINTER STUFF.
 !            --------------
@@ -432,8 +395,11 @@ M1SRSOIL_STR=M1SRD+1
 M1SRECO=M1SRSOIL_STR+1
 M1SCO2FLUX=M1SRECO+1
 M1SCH4FLUX=M1SCO2FLUX+1
+M1SBVOCFLUX=M1SCH4FLUX+1
+M1SBVOCFLUXVT1=M1SBVOCFLUX+1
+M1SBVOCFLUXVT2=M1SBVOCFLUXVT1+NVHILO
 
-I2DDI=M1SCH4FLUX
+I2DDI=M1SBVOCFLUXVT2+NVHILO-1
 
 D1SAN => GDI1S(:,M1SAN,1)
 D1SAG => GDI1S(:,M1SAG,1)
@@ -442,6 +408,7 @@ D1SRSOIL_STR => GDI1S(:,M1SRSOIL_STR,1)
 D1SRECO => GDI1S(:,M1SRECO,1)
 D1SCO2FLUX => GDI1S(:,M1SCO2FLUX,1)
 D1SCH4FLUX => GDI1S(:,M1SCH4FLUX,1)
+D1SBVOCFLUX => GDI1S(:,M1SBVOCFLUX,1)
 D1SAN2 => GDI1S(:,M1SAN,:)
 D1SAG2 => GDI1S(:,M1SAG,:)
 D1SRD2 => GDI1S(:,M1SRD,:)
@@ -449,6 +416,12 @@ D1SRSOIL_STR2 => GDI1S(:,M1SRSOIL_STR,:)
 D1SRECO2 => GDI1S(:,M1SRECO,:)
 D1SCO2FLUX2 => GDI1S(:,M1SCO2FLUX,:)
 D1SCH4FLUX2 => GDI1S(:,M1SCH4FLUX,:)
+D1SBVOCFLUX2 => GDI1S(:,M1SBVOCFLUX,:)
+
+!BVOC flux per vegetation type
+D1SBVOCST1 => GDI1S(:,M1SBVOCFLUXVT1:M1SBVOCFLUXVT1+NVHILO-1,1)
+D1SBVOCST2 => GDI1S(:,M1SBVOCFLUXVT2:M1SBVOCFLUXVT2+NVHILO-1,1)
+
 !Aux
 !AuxTI
 M1STIFR=1

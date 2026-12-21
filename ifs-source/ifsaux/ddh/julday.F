@@ -17,4 +17,4 @@
          JULDAY=JULDAY+2-JA+INT(0.25*JA)
       ENDIF
       RETURN
-      END
+      END FUNCTION JULDAY

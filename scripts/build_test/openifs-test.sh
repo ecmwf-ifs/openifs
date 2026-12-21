@@ -37,7 +37,7 @@ usage_info()
   log_echo "-c to create/configure the sources that are required to build"
   log_echo "-b to build the source"
   log_echo "-j number of threads used in build."
-  log_echo "-l list the t21 tests available (note 4dvar, ecv etc are not available in openifs)"
+  log_echo "-l list the test labels available in the configured build (use with -t)"
   log_echo "-t to run ctest, if the code is built"
   log_echo "----------------------------------------------------------------"
   exit 1
@@ -306,13 +306,15 @@ fi
 
 if [[ ${DO_TEST} == 1 ]] ; then
     if [[ "${LIST_LABELS}" == 1 ]] ; then
-        grep LABELS ./source/ifs-test/tests/*/CMakeLists.txt \
-          | tr -s " " \
-          | cut -d" " -f5- \
-          | tr -d ")" \
-          | tr " " "\\n" \
-          | sort \
-          | uniq
+        if [[ ! -d "./build" ]] ; then
+            log_echo "[ERROR]: ./build does not exist - build OpenIFS before listing test labels"
+            exit 1
+        fi
+        cd ./build
+        if [[ -f "./env.sh" ]] ; then
+            . ./env.sh
+        fi
+        ctest --print-labels
     else
         log_echo "[INFO]: Test launcher: ${IGT_TEST_LAUNCHER}"
         cd ./build

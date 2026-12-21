@@ -411,7 +411,7 @@ subroutine preprocess(this,args)
   jgflq=1
   do while ( jgflq<=numflds .and. ycomp(jgflq)%igrbcode /= ngrbq )
     jgflq = jgflq +1 
-  end do
+  enddo
 
 !----------------------------------------------------------------------------------------
 ! Transfer ifs arrays to atlas arrays on mesh A and then interpolate to mesh B.
@@ -705,4 +705,4 @@ end subroutine
 !------------------------------------------------------------------------------
 
 #endif
-end module
+end module mgrids_mpdata_module

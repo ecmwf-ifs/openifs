@@ -1,60 +1,16 @@
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUGC1S*  - Routine to initialize geometry parameters
-
-!     Purpose.
-!     --------
-!           Initialize geometry parameters of the one-column surface model
-
-!**   Interface.
-!     ----------
-
-!     *CALL* SUGC1S(NCID)
-
-!     Explicit arguments :
-!     --------------------
-!        NCID : NETCDF INPUT FILE UNIT
-!         LOPLEFT: FLAG INDICATING WHETHER MORE POINTS NEED TO BE DONE
-
-!        Implicit arguments :
-!        --------------------
-
-!     Method.
-!     -------
-
-
-!     Externals.
-!     ----------
-
-!     Reference.
-!     ----------
-!        ECMWF Research Department documentation 
-!        of the one-column surface model
-
-!     Author.
-!     -------
-!        Jean-Francois Mahfouf and Pedro Viterbo  *ECMWF*
-
-!     Modifications.
-!     --------------
-!        Original : 95-03-22
-!        BART VD HURK (KNMI) READING COORDINATES FROM NETCDF
-!        E. DUTRA - NEW OUTPUT FILE - LAKES : 04/07/2008
-!        Y. Takaya  Ocean mixed layer output file : 07/10/2008
-!        E. Dutra: June 2014: netcdf4 inferface 
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUGC1S(NCID,LOPLEFT)
 USE PARKIND1  ,ONLY : JPIM ,JPRB, JPRD
 USE YOMHOOK   ,ONLY : LHOOK     ,DR_HOOK, JPHOOK
 USE YOMDPHY  , ONLY : NCSS,NLON ,NLAT ,NLALO,NPOI,DZLAT,DZLON, NVHILO,NTILES,&
-                      NCLIMDAT,NCSNEC,NPOIG,NPOIP,NPOIOFF
+                      NCLIMDAT,NCSNEC,NPOIG,NPOIP,NPOIALL, NPOIPALL,NPOIOFF
 USE YOMCST   , ONLY : RPI      ,ROMEGA
 USE YOMGC1S  , ONLY : RCORI    ,GEMU     ,GSQM2    ,GELAM    ,&
             &GELAT    ,GECLO    ,GESLO    ,LMASK
@@ -141,6 +97,7 @@ LOGICAL LPOS(JPNCDF)
 INTEGER(KIND=JPIM),ALLOCATABLE :: IVT(:),ITILE(:),ILEV(:),IMONTH(:),ILEVSN(:)
 INTEGER(KIND=JPIM) :: MYPROC, NPROC
 INTEGER(KIND=JPIM) :: NPOIL, IREM, IOFF
+INTEGER(KIND=JPIM) :: NPOILALL,IREMALL
 
 REAL(KIND=JPRB),ALLOCATABLE :: GELAMG(:)
 REAL(KIND=JPRB),ALLOCATABLE :: GELATG(:)
@@ -152,6 +109,8 @@ REAL(KIND=JPRB),ALLOCATABLE :: GSQM2G(:)
 REAL(KIND=JPRB),ALLOCATABLE :: GECLOG(:)
 REAL(KIND=JPRB),ALLOCATABLE :: GESLOG(:)
 LOGICAL        ,ALLOCATABLE :: LMASKG(:)
+
+INTEGER(KIND=JPIM)           :: ISTP, IENP
 
 REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
 
@@ -186,9 +145,9 @@ ELSE
   ALLOCATE (DZLAT(NPOI))
   ALLOCATE (DZLON(NPOI))
 
-  RLAT = 45.00
-  RLON = 00.00
-  RMASK= 1.
+  RLAT = 45.00_JPRB
+  RLON = 00.00_JPRB
+  RMASK= 1._JPRB
 
 !      ----------------------------------------------------------------
 
@@ -210,18 +169,18 @@ ELSE
 !*        3.  CONVERSION FROM DEGREES TO RADIANS.
 !             -----------------------------------
 
-  GELAT(1)=RLAT*RPI/180.
-  GELAM(1)=RLON*RPI/180.
+  GELAT(1)=RLAT*RPI/180._JPRB
+  GELAM(1)=RLON*RPI/180._JPRB
 
   IF (GELAM(1) < 0.) THEN
-    GELAM(1)=GELAM(1)+2.*RPI
+    GELAM(1)=GELAM(1)+2._JPRB*RPI
   ENDIF
 
 !*        4.  MASK.
 !             -----------------------------------
 
  
-  LMASK(1)=(ABS(RMASK-1.) < 0.0001)
+  LMASK(1)=(ABS(RMASK-1._JPRB) < 0.0001_JPRB)
 
 !      ----------------------------------------------------------------
 
@@ -386,41 +345,66 @@ DO ICT = 1,NPOI
   GSQM2(ICT)=COS(GELAT(ICT))
   GESLO(ICT)=SIN(GELAM(ICT))
   GECLO(ICT)=COS(GELAM(ICT))
-  RCORI(ICT)=2.*ROMEGA*GEMU(ICT)
+  RCORI(ICT)=2._JPRB*ROMEGA*GEMU(ICT)
 ENDDO
 
 
 NPOIG=NPOI
 
 IF(.NOT. ALLOCATED(NPOIP))   ALLOCATE(NPOIP(NPROC))
+IF(.NOT. ALLOCATED(NPOIPALL)) ALLOCATE(NPOIPALL(NPROC))
 IF(.NOT. ALLOCATED(NPOIOFF)) ALLOCATE(NPOIOFF(NPROC+1))
 
 NPOIL=NPOIG/NPROC
+NPOILALL=NLALO/NPROC ! total array
 
 IF( NPOIL <= 0 ) THEN
   WRITE(NULOUT,'("SUGC1S: NPROC LARGER THAN NPOI, REDUCE NPROC AND RESUBMIT")')
   CALL ABOR1("SUGC1S: NPROC LARGER THAN NPOI, REDUCE NPROC AND RESUBMIT")
 ENDIF
 
-NPOIP(:)=NPOIL
+NPOIPALL(:)=NPOILALL
 
-IREM=NPOIG-(NPOIL*NPROC)
+IREMALL=NLALO-(NPOILALL*NPROC)
 
-DO J=1,IREM
-  NPOIP(NPROC-J+1)=NPOIP(NPROC-J+1)+1
+
+DO J=1,IREMALL
+  NPOIPALL(NPROC-J+1)=NPOIPALL(NPROC-J+1)+1
 ENDDO
 
+!NPOIOFF includes all grid-points before mask is applied
 IOFF=0
 DO J=1,NPROC
   NPOIOFF(J)=IOFF
-  IOFF=IOFF+NPOIP(J)
+  !**IOFF=IOFF+NPOIP(J)
+  IOFF=IOFF+NPOIPALL(J)
 ENDDO
-NPOIOFF(NPROC+1)=NPOIG
+!**NPOIOFF(NPROC+1)=NPOIG
+NPOIOFF(NPROC+1)=NLALO
+
+CALL MPL_BARRIER()
+
+!* Recompute NPOIP based on NPOIOFF and Mask
+DO J=1,NPROC
+  ISTP = NPOIOFF(J)+1
+  IENP = NPOIOFF(J+1)
+  NPOIP(J)=COUNT(LMASK(ISTP:IENP))
+ENDDO
+CALL MPL_BARRIER()
+
+IREM=NPOIG-SUM(NPOIP)
+IF (IREM .NE. 0) THEN
+DO J=1,IREM
+  NPOIP(NPROC-J+1)=NPOIP(NPROC-J+1)+1
+ENDDO
+ENDIF
 
 IF( MYPROC==1 )THEN
-  WRITE(NULOUT,'("SUGC1S: NPOIGLOB=",I10)')NPOIG
+  WRITE(NULOUT,'("SUGC1S: NPOIGLOB,NPOIGLOBALL=",I10,I10)')NPOIG,NLALO
   DO J=1,NPROC
-    WRITE(NULOUT,'("SUGC1S: J=",I6," NPOIOFF(1)=",I10," NPOIOFF(2)=",I10," NPOIP=",I10)')J,NPOIOFF(J),NPOIOFF(J+1),NPOIP(J)
+    WRITE(NULOUT,'("SUGC1S: J=",I6," NPOIOFF(1)=",I10," NPOIOFF(2)=",I10," NPOIP=",I10, " CMASK=",I10,I10," ISTP,IEND,IREM=",I10,I10,I10)')&
+         &J,NPOIOFF(J),NPOIOFF(J+1),NPOIP(J),SIZE(LMASK),COUNT(LMASK((NPOIOFF(J)+1):NPOIOFF(J+1))),&
+         &(NPOIOFF(J)+1),NPOIOFF(J+1),IREM
   ENDDO
 ENDIF
 
@@ -436,8 +420,16 @@ ALLOCATE (GESLOG(NPOIG))
 
 GELAMG(:)=GELAM(:)
 GELATG(:)=GELAT(:)
-DZLATG(:)=DZLAT(:)
-DZLONG(:)=DZLON(:)
+! DZLATG and DZLONG has not much sense in regular lat/lon and masked
+! Those are not used anywhere else in the code expect rdcoor
+! So must be revisited if future implementation requires these fields
+IF (NDIMCDF /= 2)THEN
+  DZLATG(:)=DZLAT(:)
+  DZLONG(:)=DZLON(:)
+ELSE
+  DZLATG(:)=0._JPRB
+  DZLONG(:)=0._JPRB
+ENDIF
 RCORIG(:)=RCORI(:)
 GEMUG (:)=GEMU (:)
 GSQM2G(:)=GSQM2(:)
@@ -455,6 +447,8 @@ DEALLOCATE (GECLO)
 DEALLOCATE (GESLO)
 
 NPOI=NPOIP(MYPROC)
+NPOIALL=NPOIPALL(MYPROC)
+
 
 ALLOCATE (GELAM(NPOI))
 ALLOCATE (GELAT(NPOI))

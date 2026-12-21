@@ -1,0 +1,56 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+MODULE CPG_SL_MASK_TYPE_MOD
+
+USE PARKIND1, ONLY : JPIM
+USE FIELD_MODULE, ONLY : FIELD_1IM
+
+IMPLICIT NONE
+
+TYPE CPG_SL_MASK_TYPE
+  CLASS (FIELD_1IM), POINTER :: F_P => NULL ()
+  INTEGER (KIND=JPIM), POINTER :: P (:) => NULL ()
+CONTAINS
+  PROCEDURE :: INIT => CPG_SL_MASK_TYPE_INIT
+  PROCEDURE :: FINAL => CPG_SL_MASK_TYPE_FINAL
+END TYPE CPG_SL_MASK_TYPE
+
+CONTAINS
+
+SUBROUTINE CPG_SL_MASK_TYPE_INIT (SELF, YDSL, KMASK_SL)
+
+USE FIELD_FACTORY_MODULE
+USE EINT_MOD, ONLY : SL_STRUCT
+
+CLASS (CPG_SL_MASK_TYPE) :: SELF
+TYPE (SL_STRUCT), INTENT (IN) :: YDSL
+INTEGER (KIND=JPIM), TARGET, INTENT (IN) :: KMASK_SL (:)
+
+SELF%P => KMASK_SL
+
+CALL FIELD_NEW (SELF%F_P, DATA=SELF%P, PERSISTENT=.TRUE.)
+
+END SUBROUTINE CPG_SL_MASK_TYPE_INIT
+
+SUBROUTINE CPG_SL_MASK_TYPE_FINAL (SELF)
+
+USE FIELD_FACTORY_MODULE
+
+CLASS (CPG_SL_MASK_TYPE) :: SELF
+
+CALL FIELD_DELETE (SELF%F_P)
+NULLIFY (SELF%P)
+
+END SUBROUTINE CPG_SL_MASK_TYPE_FINAL
+
+END MODULE CPG_SL_MASK_TYPE_MOD
+

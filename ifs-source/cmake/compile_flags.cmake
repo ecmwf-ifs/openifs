@@ -15,30 +15,9 @@ if(IFS_CHECK_BOUNDS)
   # Files that fail bounds checking across multiple compilers.
   # Only files generating false positives should be added to this list.
   list(APPEND no_bounds_checking
-    arpifs/adiab/cpg5_gp.F90
-    arpifs/adiab/cpg_gp.F90
-    arpifs/adiab/cpg_gp_ad.F90
-    arpifs/adiab/cpg_gp_hyd.F90
-    arpifs/adiab/cpg_gp_tl.F90
-    arpifs/adiab/lapinea.F90
-    arpifs/adiab/lapinea5.F90
-    arpifs/adiab/lapineaad.F90
-    arpifs/adiab/lapineatl.F90
-    arpifs/adiab/larcinb.F90
-    arpifs/adiab/larmes.F90
-    arpifs/adiab/larmes5.F90
-    arpifs/adiab/larmesad.F90
-    arpifs/adiab/larmestl.F90
-    arpifs/adiab/lattex.F90
-    arpifs/adiab/postphy.F90
-    arpifs/chem/chem_bascoetm5.F90
-    arpifs/chem/chem_main.F90
-    arpifs/chem/chem_massdia.F90
-    arpifs/chem/tm5_rbud.F90
-    arpifs/phys_radi/radintg.F90
+  # No files
   )
 endif()
-
 
 if(CMAKE_Fortran_COMPILER_ID MATCHES "Cray")
   set(autopromote_flags -sreal64)
@@ -232,8 +211,9 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES "Cray")
 
   # Routines with very long compile times with crayftn 8.5.8 (cdt/17.03)
   if($ENV{CRAY_FTN_VERSION} VERSION_GREATER 8.5.7)
-    file(GLOB fa_srcs RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/ifsaux/fa/*.F90")
-    set_source_files_properties(${fa_srcs} arpifs/op_obs/bgobs.F90
+    file(GLOB fa_srcs RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/ifsaux/lfifa/src/fa/api/*.F90")
+    set_source_files_properties(${fa_srcs} ifsaux/lfifa/src/fa/util/decf10.F90
+    arpifs/op_obs/bgobs.F90
     arpifs/control/cnt0.F90 arpifs/control/cprep3.F90
     arpifs/module/field_registry_mod.fypp
     arpifs/phys_dmn/aplpar.F90 arpifs/phys_dmn/apl_arome.F90
@@ -373,16 +353,6 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
     # Only files generating false positives should be added to this list.
     set_source_files_properties(
       ${no_bounds_checking}
-      arpifs/adiab/call_sl.F90
-      arpifs/adiab/cpg_drv.F90
-      arpifs/adiab/cpg_drv_ad.F90
-      arpifs/adiab/cpg_drv_tl.F90
-      arpifs/glomap_mode/aer_dust.F90
-      arpifs/module/ecphys_perturb_type_mod.F90
-      arpifs/phys_ec/ec_phys_ad.F90
-      arpifs/phys_ec/ec_phys_drv.F90
-      arpifs/phys_ec/ec_phys_drv_tl.F90
-      arpifs/phys_ec/ec_phys_tl.F90
       PROPERTIES COMPILE_FLAGS "-fcheck=no-bounds")
   endif()
 
@@ -467,6 +437,23 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
     scmec/source/cnt1c.F90
     PROPERTIES COMPILE_FLAGS "-fno-openmp")
 
+  set_source_files_properties(arpifs/phys_ec/ec_phys_tl.F90 arpifs/phys_ec/satur.F90
+    PROPERTIES COMPILE_FLAGS "-O1")
+
+  # Avoid GNU runtime overflow in BASCOE TUV initialisation.
+  set_source_files_properties(arpifs/chem/bascoe_tuv.F90
+    PROPERTIES COMPILE_FLAGS "-O1 -fno-tree-vectorize")
+
+  set_source_files_properties( arpifs/adiab/cpg_gp.F90 arpifs/adiab/cpg_gp_hyd.F90 arpifs/adiab/gp_spv.F90 
+                               arpifs/adiab/gphpre_expl.F90 arpifs/adiab/gpgrxyb_expl.F90
+			       PROPERTIES COMPILE_FLAGS "-O1 -fno-tree-vectorize -ffloat-store" )
+
+  # deoptimise phys_dmn to accelerate build time
+  file(GLOB_RECURSE phys_dmn_srcs RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+       "${CMAKE_CURRENT_SOURCE_DIR}/arpifs/phys_dmn/*.F90" )
+  set_source_files_properties(${phys_dmn_srcs}
+    PROPERTIES COMPILE_FLAGS "-O0")
+
 elseif(CMAKE_Fortran_COMPILER_ID MATCHES "Intel|IntelLLVM")
 
   # "classic" ifort compiler, else LLVM-based ifx compiler
@@ -476,18 +463,23 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "Intel|IntelLLVM")
       "-traceback -fpic -qopenmp -qopenmp-threadprivate compat -fp-model precise "
       "-fp-speculation=safe -qopt-report=2 -qopt-report-phase=all -fast-transcendentals -ftz "
       "-finline-functions -finline-limit=1500 -Winline "
+      "-diag-disable=5462 "   # Global name too long, shortened symbol
       "-diag-disable=7713 "   # disable unused statement functions warning
       "-diag-disable=11021 "  # disable unresolved libraries in ipo warning
-      "-diag-disable=10397" ) # disable message reporting location of opt report files
+      "-diag-disable=10397 "  # disable message reporting location of opt report files
+      "-diag-disable=8291 "   # disable remark: Recommended relationship between field width 'W' and the number of fractional digits 'D' in this edit descriptor is 'W>=D+7'
+      "-diag-disable=10441" ) # disable ifort deprecation warning
   else()
     string(CONCAT IFS_Fortran_FLAGS "${IFS_Fortran_FLAGS} -fpe0 -convert big_endian -align array64byte "
       "-assume byterecl,noold_maxminloc,realloc_lhs "
       "-traceback -fpic -qopenmp -qopenmp-threadprivate compat -fp-model precise "
       "-fp-speculation=safe -qopt-report=2 -ftz "
       "-finline-functions  "
+      "-diag-disable=5462 "   # Global name too long, shortened symbol
       "-diag-disable=7713 "   # disable unused statement functions warning
       "-diag-disable=11021 "  # disable unresolved libraries in ipo warning
-      "-diag-disable=10397" ) # disable message reporting location of opt report files
+      "-diag-disable=10397 "  # disable message reporting location of opt report files
+      "-diag-disable=8291" )  # disable remark: Recommended relationship between field width 'W' and the number of fractional digits 'D' in this edit descriptor is 'W>=D+7'
   endif()
 
   if(IFS_CHECK_BOUNDS)
@@ -505,15 +497,16 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "Intel|IntelLLVM")
   endif()
 
   set(IFS_Fortran_FLAGS_BIT "-g -O2 -march=core-avx2 -no-fma ")
-  set(IFS_Fortran_FLAGS_DEBUG "-g -O0")
+  set(IFS_Fortran_FLAGS_DEBUG "-g -O0 ")
 
-  set(IFS_C_FLAGS_BIT "-g -O2 -march=core-avx2 -no-fma ")
-  set(IFS_C_FLAGS_DEBUG "-g -O0")
+  set(IFS_C_FLAGS "-diag-disable=10441 ")
+  set(IFS_C_FLAGS_BIT "-g -O2 -march=core-avx2 -no-fma -diag-disable=10441 ") # disable icc deprecation warning
+  set(IFS_C_FLAGS_DEBUG "-g -O0 -diag-disable=10441 ")
 
-  set(IFS_CXX_FLAGS_BIT "-g -O2 -march=core-avx2 -no-fma ")
-  set(IFS_CXX_FLAGS_DEBUG "-g -O0")
+  set(IFS_CXX_FLAGS_BIT "-g -O2 -march=core-avx2 -no-fma -diag-disable=10441 ") # disable icc deprecation warning
+  set(IFS_CXX_FLAGS_DEBUG "-g -O0 -diag-disable=10441 ")
 
-  set(ECBUILD_SHARED_LINKER_FLAGS "${IFS_LINK_FLAGS} -Wl,--eh-frame-hdr -Wl,--disable-new-dtags -qopenmp -O2 -L$ENV{TBBROOT}/lib/intel64/gcc4.8 -ltbbmalloc_proxy")
+  set(ECBUILD_SHARED_LINKER_FLAGS "${IFS_LINK_FLAGS} -Wl,--eh-frame-hdr -Wl,--disable-new-dtags -qopenmp -O2 -L$ENV{TBBROOT}/lib/intel64/gcc4.8 -ltbbmalloc_proxy -diag-disable=10441")
   if( $ENV{HOSTNAME} MATCHES "cc.*")
     # On Cray using the Intel compiler cmake links with the Intel ifcore run-time library without
     # multi-threaded support. This adds the version with multi-threaded support. See JIRA issue ECBUILD-464.
@@ -559,7 +552,6 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "Intel|IntelLLVM")
   set_source_files_properties(ifs/adiab/larmes_xyz.F90
     PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O3 -march=core-avx2 -no-fma ")
 
-
   # Workaround for Intel 18.0.0 bug IFS-1425
   set_source_files_properties(satrad/programs/calc_radiance_fields.F90
     PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -O1 -g ")
@@ -588,13 +580,38 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "PGI|NVHPC")
     # Only files generating false positives should be added to this list.
     set_source_files_properties(
       ${no_bounds_checking}
+      # compile failures
+      arpifs/adiab/ladine.F90
+      arpifs/adiab/ladinead.F90
+      arpifs/adiab/ladinetl.F90
+      arpifs/adiab/larcina.F90
+      arpifs/adiab/larcinaad.F90
+      arpifs/adiab/larcinatl.F90
+      arpifs/adiab/larcinha.F90
       arpifs/adiab/larmes_xyz.F90
-      arpifs/phys_radi/radintg.F90
-      arpifs/phys_ec/turbulence_layer.F90
-      arpifs/phys_ec/surftstp_layer.F90
-      arpifs/phys_ec/postphy_layer.F90
+      arpifs/cma2odb/update_obsdb.F90
       arpifs/control/scan2m.F90
-      arpifs/adiab/cpg_drv.F90
+      arpifs/module/gom_plus.F90
+      arpifs/phys_ec/aerini_layer.F90
+      arpifs/phys_ec/callpar.F90
+      arpifs/phys_ec/chemini_layer.F90
+      arpifs/phys_ec/compo_apply_emissions_layer.F90
+      arpifs/phys_ec/nemoaddflds_layer.F90
+      arpifs/phys_ec/postphy_layer.F90
+      arpifs/phys_ec/surfrad_layer.F90
+      arpifs/phys_ec/surftstp_layer.F90
+      arpifs/phys_ec/turbulence_layer.F90
+      arpifs/phys_radi/radintg.F90
+      arpifs/var/sujbwavgen.F90
+      radiation/module/radiation_ecckd_interface.F90
+      radiation/module/radiation_general_cloud_optics.F90
+      radiation/module/radiation_ifs_rrtm.F90
+      # runtime failures
+      arpifs/chem/bascoe_tuv.F90
+      arpifs/phys_ec/aer_dustemis.F90
+      arpifs/phys_ec/aer_phy2.F90
+      arpifs/phys_ec/aer_phy3.F90
+      arpifs/phys_ec/aer_src.F90
       PROPERTIES COMPILE_FLAGS "-Mnobounds")
   endif()
 
@@ -603,15 +620,15 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "PGI|NVHPC")
   set_source_files_properties(arpifs/phys_radi/surrtab.F90 PROPERTIES COMPILE_FLAGS "-Kieee -Mbyteswapio")
 
   set_source_files_properties(arpifs/module/gom_plus.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O0 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O0 ")
   set_source_files_properties(arpifs/control/cfcsens2obs.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O0 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O0 ")
 
   set_source_files_properties(arpifs/setup/sunhbmat.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros")
 
    set_source_files_properties(arpifs/setup/suvfe_basis.F90
-	   PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros")
 
 
 # next ones triggered by compo forecast
@@ -619,7 +636,7 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "PGI|NVHPC")
                                arpifs/fullpos/hpos.F90 arpifs/phys_radi/uvradi.F90
 			       arpifs/chem/tm5_wetchem.F90 arpifs/chem/chem_scav.F90
 			       arpifs/phys_ec/aerc_scav.F90 arpifs/phys_radi/radvis.F90
-	   PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1  ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1  ")
    set_source_files_properties(arpifs/phys_ec/aer_wind.F90 arpifs/phys_ec/aer_src.F90
 	                       arpifs/phys_ec/aer_rad.F90 arpifs/phys_ec/aer_phy3.F90
 			       arpifs/phys_ec/aer_scavin.F90 arpifs/phys_radi/radiation_scheme.F90
@@ -647,127 +664,162 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "PGI|NVHPC")
 			       arpifs/glomap_mode/ukca_water_content_v.F90
 			       surf/external/surfexcdriverstl.F90
 			       surf/module/surfexcdriverstl_ctl_mod.F90
-	   PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1  ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1  ")
 
 
    set_source_files_properties(arpifs/pp_obs/ppsta.F90
-	   PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros")
 
   set_source_files_properties(arpifs/pp_obs/ppt_old.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1  -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1  -Mstack_arrays ")
 
   set_source_files_properties(arpifs/phys_radi/ice_effective_radius.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(radiation/module/radiation_cloud_optics.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros  ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros  ")
 
   set_source_files_properties(radiation/module/radiation_mcica_lw.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
    set_source_files_properties(radiation/module/radiation_two_stream.F90
-	   PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(arpifs/phys_ec/vdfhghtn.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(arpifs/phys_ec/cubasen.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(arpifs/phys_ec/cudtdqn.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
 
   set_source_files_properties(arpifs/phys_ec/cududv.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mstack_arrays  ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mstack_arrays  ")
 
   set_source_files_properties(arpifs/phys_ec/cumastrn.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mstack_arrays ")
 
   set_source_files_properties(arpifs/phys_ec/cuancape2.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect ")
 
   set_source_files_properties(arpifs/phys_ec/cloud_satadj.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(arpifs/phys_ec/cloudsc.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
 
   set_source_files_properties(arpifs/phys_ec/cuddrafn.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
 
   set_source_files_properties(arpifs/phys_ec/gwsetup.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
 
   set_source_files_properties(arpifs/pp_obs/ppitpq.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(
           arpifs/pp_obs/ppgeop.F90 arpifs/pp_obs/pppmer.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(surf/external/surfexcdriver.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O2 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O2 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
 
   set_source_files_properties(surf/module/surfexcdriver_ctl_mod.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros ")
 
   set_source_files_properties(surf/module/vexcs_mod.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(surf/module/srfwdif_mod.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(surf/module/sppcfl_mod.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(surf/module/vupdz0_mod.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -Mvect=gather,idiom,tile -Mflushz -Mno-signed-zeros -Mstack_arrays ")
 
   set_source_files_properties(surf/module/srfcotwo_mod.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1  -Mstack_arrays ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1  -Mstack_arrays ")
 
   set_source_files_properties(ifsobs/src/dbase/ifsobs_dbase_mod.F90
-	  PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O0 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O0 ")
 
   set_source_files_properties(arpifs/op_obs/hop.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O0 -Wlopt,'-passes=default<O0>' -Wllc,-O0 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O0 -Wlopt,'-passes=default<O0>' -Wllc,-O0 ")
   set_source_files_properties(arpifs/op_obs/taskobtl.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O0 -Wlopt,'-passes=default<O0>' -Wllc,-O0 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O0 -Wlopt,'-passes=default<O0>' -Wllc,-O0 ")
   set_source_files_properties(arpifs/op_obs/taskobtl_thread.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O0 -Wlopt,'-passes=default<O0>' -Wllc,-O0 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O0 -Wlopt,'-passes=default<O0>' -Wllc,-O0 ")
 #
 # (24.1) FPEs
   set_source_files_properties(arpifs/phys_ec/gwsetup.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(surf/module/surfexcdriver_ctl_mod.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(surf/module/vsurf_mod.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(arpifs/phys_ec/vdfhghtn.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(surf/module/voskin_mod.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(surf/module/srft_mod.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(surf/module/vexcs_mod.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(arpifs/phys_ec/cloud_satadj.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(arpifs/phys_ec/cloudsc.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Mstack_arrays -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Mstack_arrays -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
   set_source_files_properties(arpifs/phys_ec/updecaec.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 -tp=znver1 -Wlopt,'-passes=default<O2>' -Wllc,-O1 ")
 
 # (24.1) get the adjoint test to pass
   set_source_files_properties( arpifs/phys_ec/cuascn2ad.F90
                                arpifs/phys_ec/cuascn2tl.F90
                                arpifs/phys_ec/cuascn2.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 ")
   set_source_files_properties( arpifs/phys_ec/cuaflx2ad.F90
                                arpifs/phys_ec/cuaflx2tl.F90
                                arpifs/phys_ec/cuaflx2.F90
-    PROPERTIES OVERRIDE_COMPILE_FLAGS "${IFS_Fortran_FLAGS} -g -O1 ")
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 ")
 
+# (24.1) t21 test_sv fixes:
+  set_source_files_properties(arpifs/phys_ec/cloudstad.F90
+                              arpifs/phys_ec/cloudsttl.F90
+                              arpifs/phys_ec/cubasen2.F90
+                              arpifs/phys_ec/cudtdqn2ad.F90
+                              arpifs/phys_ec/cudtdqn2tl.F90
+                              arpifs/phys_ec/cududv2.F90
+                              arpifs/phys_ec/cududv2ad.F90
+                              arpifs/phys_ec/cududv2tl.F90
+                              arpifs/phys_ec/gwsetupad.F90
+                              arpifs/phys_ec/gwsetuptl.F90
+                              arpifs/phys_ec/vdfexcusad.F90
+                              surf/module/surfexcdrivers_ctl_mod.F90
+                              surf/module/surfexcdriversad_ctl_mod.F90
+                              surf/module/vexcss_mod.F90
+                              surf/module/vsurfs_mod.F90
+                              surf/module/vupdz0s_mod.F90
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 ")
+  set_source_files_properties(arpifs/phys_ec/vdfexcus.F90
+                              arpifs/phys_ec/vdfexcustl.F90
+    PROPERTIES COMPILE_FLAGS_BIT "-Mnostack_arrays ")
+
+# (24.1) t21 compo_edge_fc fixes:
+  set_source_files_properties(arpifs/phys_ec/aer_eqsam4clim.F90
+                              arpifs/phys_ec/aer_eqsam4clim_ifs.F90
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 ")
+
+# (24.1) t21 test_surface fixes:
+  set_source_files_properties(surf/offline/driver/wrtdcdf.F90
+                              surf/offline/driver/wrtpcdf.F90
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 ")
+
+# (24.1) Prevent excessive memory use during compilation
+  set_source_files_properties(surf/offline/driver/cpg1s.F90
+    PROPERTIES OVERRIDE_COMPILE_FLAGS_BIT "${IFS_Fortran_FLAGS} -g -O1 ")
 
   set(IFS_C_FLAGS_BIT "-g -O1")
   set(IFS_C_FLAGS_DEBUG "-g -O0")

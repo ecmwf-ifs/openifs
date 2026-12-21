@@ -7,7 +7,7 @@
 ! nor does it submit to any jurisdiction
 
  SUBROUTINE CHEM_BASCOE &
- &    (YDML_GCONF, YDCHEM, KSTEP, KIDIA, KFDIA, KLON, KLEV,             &
+ &    (YDVAB, YDML_GCONF, YDCHEM, KSTEP, KIDIA, KFDIA, KLON, KLEV,             &
  &     PTSTEP ,PDELP, PRS1, PRSF1, PGEOH, PQP, PTP,  PALB, PCSZA,       &
  &     PGELAT, PGELAM,  PCEN , PTENC1, POUT)
 
@@ -45,8 +45,9 @@
 ! OUTPUTS:
 ! -------
 ! PTENC1  (KLON,KLEV,NCHEM)     : TENDENCY OF CONCENTRATION OF TRACERS BECAUSE OF CHEMISTRY (kg/kg s-1), no update
-! POUT    (KLON,0:KLEV,5)       : additional output, e.g. UBC contribution , Photolysis rates O3 , NO2, tau for output
-!                               : Extra zeroth level for additional boundary conditions in some schemes
+! POUT (KLON,0:MAX(KLEV,NBC),5) : additional output, e.g. UBC contribution , Photolysis rates O3 , NO2, tau for output
+!                                 Extra zeroth level for CH4 boundary conditions, and at least NBC "levels" due to
+!                                 pseudo-level hackery for (:,1:NBC,1)
 !
 ! INOUTPUTS:
 ! -------
@@ -80,7 +81,7 @@
 !-----------------------------------------------------------------------
 
 
-
+USE YOMVERT  , ONLY : TVAB
 USE MODEL_GENERAL_CONF_MOD , ONLY : MODEL_GENERAL_CONF_TYPE
 USE PARKIND1  ,ONLY : JPIM, JPRB, JPRD
 USE YOMHOOK   ,ONLY : LHOOK, DR_HOOK, JPHOOK
@@ -119,8 +120,9 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 
-TYPE(MODEL_GENERAL_CONF_TYPE),INTENT(INOUT):: YDML_GCONF
-TYPE(TCHEM)                  ,INTENT(INOUT):: YDCHEM
+TYPE(TVAB)        ,INTENT(IN) :: YDVAB
+TYPE(MODEL_GENERAL_CONF_TYPE),INTENT(IN):: YDML_GCONF
+TYPE(TCHEM)                  ,INTENT(IN):: YDCHEM
 INTEGER(KIND=JPIM),INTENT(IN) :: KSTEP, KIDIA , KFDIA , KLON , KLEV
 REAL(KIND=JPRB)   ,INTENT(IN) :: PTSTEP
 REAL(KIND=JPRB)   ,INTENT(IN) :: PDELP(KLON,KLEV)
@@ -135,7 +137,7 @@ REAL(KIND=JPRB)   ,INTENT(IN) :: PGELAT(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN) :: PGELAM(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN) :: PCEN(KLON,KLEV,YDML_GCONF%YGFL%NCHEM)
 REAL(KIND=JPRB)   ,INTENT(OUT):: PTENC1(KLON,KLEV,YDML_GCONF%YGFL%NCHEM)
-REAL(KIND=JPRB)   ,INTENT(OUT):: POUT(KLON,0:KLEV,5)
+REAL(KIND=JPRB)   ,INTENT(OUT):: POUT(KLON,0:MAX(KLEV,NBC),5)
 
 
 !*       0.2 Local PARAMETERS
@@ -171,10 +173,11 @@ REAL(KIND=JPRB)                                             :: ZAIRDM1
 !   ...correction factor for photo rates in function of sun-earth distance
 REAL(KIND=JPRB)                          :: ZDISTFAC
 !   ...absorbing species, lowest level to compute, solar flux
-REAL(KIND=JPRB), DIMENSION(KLEV,NABSPEC) :: ZDENSA
+REAL(KIND=JPRB), DIMENSION(KLON,KLEV,NABSPEC) :: ZDENSA
 INTEGER(KIND=JPIM)                       :: JBOTJ
 REAL(KIND=JPRB), DIMENSION(MXWVN)        :: ZFBEAMR
 INTEGER(KIND=JPIM)                       :: IDXDATE(1)
+
 
 ! * reaction rates strato
 
@@ -187,8 +190,7 @@ INTEGER(KIND=JPIM), DIMENSION(KLON)       :: JBOT_STRATO     ! bottom level stra
 REAL(KIND=JPRB), DIMENSION(KLON,KLEV,NDISS):: ZAJVAL
 REAL(KIND=JPRB), DIMENSION(NDISS)         :: ZAJVALH
 REAL(KIND=JPRB), DIMENSION(NHET)          :: ZRHET
-REAL(KIND=JPRB),PARAMETER                 :: ZSMALL_VMR=1.0E-30                        
-
+REAL(KIND=JPRB),PARAMETER                 :: ZSMALL_VMR=1.0E-30_JPRB                        
 
 !KPP related
 INTEGER(KIND=JPIM),DIMENSION(20)         :: ICNTRL, ISTATUS
@@ -228,6 +230,7 @@ INTEGER(KIND=JPIM)                        :: IRANGE_TROPOP
 #include "bascoe_hetconst.intfb.h"
 #include "bascoe_j_interp.intfb.h"
 #include "bascoe_j_calc.intfb.h"
+#include "bascoe_jvint.intfb.h"
 #include "sundistcorr.intfb.h"
 #include "bascoe_psc_param.intfb.h"
 #include "bascoe_psc_possible.intfb.h"
@@ -248,7 +251,7 @@ IF (LHOOK) CALL DR_HOOK('CHEM_BASCOE',0,ZHOOK_HANDLE )
 !-----------------------------------------------------------------------
 ! chemistry scheme name - this will later also come from external input
 ASSOCIATE(LCHEM_JOUT=>YDCHEM%LCHEM_JOUT, NCHEM=>YDML_GCONF%YGFL%NCHEM, YCHEM=>YDML_GCONF%YGFL%YCHEM, &
- & YDRIP=>YDML_GCONF%YRRIP, LCHEM_BASCOE_JON=>YDCHEM%LCHEM_BASCOE_JON)
+ & YDRIP=>YDML_GCONF%YRRIP, KCHEM_BASCOE_J=>YDCHEM%KCHEM_BASCOE_J)
 !-----------------------------------------------------------------------
 
 
@@ -335,7 +338,7 @@ IJULMAX = NINT(RJUDAT(IYEAR,12,31) - ZJUL1) + 1
 
 ! RHGMT: GMT time of model - between 0 and 86400.
 ! ZUT: Time of day in hours.
-ZUT = YDRIP%RHGMT /3600.
+ZUT = YDRIP%RHGMT /3600._JPRB
 
 ! Compute correction factor for photo rates
 CALL SUNDISTCORR(IMONTH,IDAY,ZDISTFAC)
@@ -346,8 +349,8 @@ IF ( KSTEP == 0_JPIM ) THEN
     CALL CIFS_KPP_WLAMCH(ROUNDOFF_STORE , 'E')
 ENDIF
 
-
-IF (.NOT. LCHEM_BASCOE_JON) THEN
+IF ( KCHEM_BASCOE_J==1_JPIM ) THEN
+  ! BASCOE variant to compute overhead column [DU]
   !  1.1  Compute full level O3 TC, needed for offline J-rate computation
 
   ! BASCOE variant to compute overhead column [DU]
@@ -355,7 +358,7 @@ IF (.NOT. LCHEM_BASCOE_JON) THEN
   ! Calculate overhead ozone columns *at* levels:  Zcst * SUM( vmr * delta_p )
   ! where delta_p is between levels and vmr are at mid-levels
   !-----------------------------------------------------------------------
-  ZCST  = (1.0E-4/RG)*( RNAVO / (1.0E-3* RMD) ) * 1.0E3 / 2.687E19  ! molec/cm2 -> DU
+  ZCST  = (1.0E-4_JPRB/RG)*( RNAVO / (1.0E-3_JPRB* RMD) ) * 1.0E3_JPRB / 2.687E19_JPRB  ! molec/cm2 -> DU
   DO JL=KIDIA,KFDIA
     ! convert to mixing ratio
     ZVMRO3=MAX(PCEN(JL,1,IO3) / YCHEM(IO3)%RMOLMASS *RMD ,0._JPRB) 
@@ -374,7 +377,6 @@ IF (.NOT. LCHEM_BASCOE_JON) THEN
 ENDIF
 
 
-
 ! BASCOE way to compute model altitude, first surface model level:
 ZPSURF_STD=101325._JPRB ! std p at surf (Pa)
 DO JL=KIDIA,KFDIA
@@ -384,15 +386,15 @@ DO JL=KIDIA,KFDIA
   ELSE
     ZSURF_H=0.0_JPRB
   ENDIF
-  ZTHKNESS = PTP(JL,KLEV)*287./9.806*LOG(PRS1(JL,KLEV)/PRSF1(JL,KLEV))
-  ZHGT_BASCOE(JL,KLEV) = ZSURF_H + 1.E-3*ZTHKNESS
+  ZTHKNESS = PTP(JL,KLEV)*287._JPRB/9.806_JPRB*LOG(PRS1(JL,KLEV)/PRSF1(JL,KLEV))
+  ZHGT_BASCOE(JL,KLEV) = ZSURF_H + 1.E-3_JPRB*ZTHKNESS
 ENDDO
 
 DO JLEV=KLEV-1,1,-1
   DO JL=KIDIA,KFDIA
-     ZTHKNESS=0.5*(PTP(JL,JLEV+1)+PTP(JL,JLEV))*287./9.806*&
+     ZTHKNESS=0.5_JPRB*(PTP(JL,JLEV+1)+PTP(JL,JLEV))*287._JPRB/9.806_JPRB*&
      &                 LOG(PRSF1(JL,JLEV+1)/PRSF1(JL,JLEV))
-     ZHGT_BASCOE(JL,JLEV)=ZHGT_BASCOE(JL,JLEV+1)+1E-3*ZTHKNESS
+     ZHGT_BASCOE(JL,JLEV)=ZHGT_BASCOE(JL,JLEV+1)+1E-3_JPRB*ZTHKNESS
   ENDDO
 ENDDO
 
@@ -463,8 +465,58 @@ ENDDO
 !   - for solar zenith angle < 96 degrees)
 
 ZAJVAL(KIDIA:KFDIA,1:KLEV,1:NDISS) = 0._JPRB
+SELECT CASE (KCHEM_BASCOE_J)
+  CASE(3)
+  !
+  !   ...obtain solflux for current date if daily solflux is requested...
+  !
+  IF (daily_solflux) THEN
+    ! check if date in range
+    !
+    IF ( IYYYYMMDD < fbeam_dates(1) .OR. IYYYYMMDD > fbeam_dates(SIZE(fbeam_dates)) ) THEN
+      WRITE(NULOUT,*) 'CHEM_BASCOETM5: error solflux date ',fbeam_dates(1),'-',fbeam_dates(SIZE(fbeam_dates)),&
+      &               ' outside range. current date ',IYYYYMMDD
+      CALL ABOR1(' error: date outside range of solflux dates read from file')
+    ENDIF
+    ! get closest date
+    !
+    IDXDATE = MINLOC( ABS(fbeam_dates - IYYYYMMDD ))
+    IF ( fbeam_dates(IDXDATE(1)) /= IYYYYMMDD ) THEN
+        WRITE(NULOUT,*) 'CHEM_BASCOETM5: warning solflux date ',fbeam_dates(IDXDATE(1)), &
+        &               ' differs from current date ',IYYYYMMDD
+    ENDIF
+    ZFBEAMR(:) = FBEAMR2D(IDXDATE(1),:)
+  ELSE
+    ZFBEAMR = FBEAMR
+  ENDIF
+  
+    
+  ZDENSA(:,:,:)=0._JPRB
+  DO JL=KIDIA,KFDIA
 
-IF (LCHEM_BASCOE_JON) THEN
+    ZSZA = ACOS(PCSZA(JL))*180_JPRB/RPI
+
+    IF( ZSZA < 96._JPRB ) THEN
+      JBOTJ = JBOT_STRATO(JL)       ! lowest level to compute photolysis rates
+      
+      ! compute number densities profiles for the absorbing species
+      DO JK = 1, JBOTJ
+        ZDENSA(JL,JK,AIR)   = ZDENS(JL,JK)
+        ZDENSA(JL,JK,O2ABS) = ZDENS(JL,JK) * 0.209_JPRB
+        ZAIRDM1 = ZDENS(JL,JK) * RMD
+        ZDENSA(JL,JK,O3ABS) = PCEN(JL,JK,IO3)  / YCHEM(IO3)%RMOLMASS  *ZAIRDM1
+        ZDENSA(JL,JK,NOABS) = MAX(0._JPRB,PCEN(JL,JK,INO)  / YCHEM(INO)%RMOLMASS  *ZAIRDM1)
+        ZDENSA(JL,JK,CO2ABS)= PCEN(JL,JK,ICO2) / YCHEM(ICO2)%RMOLMASS *ZAIRDM1
+        ZDENSA(JL,JK,NO2ABS)= MAX(0._JPRB,PCEN(JL,JK,INO2) / YCHEM(INO2)%RMOLMASS *ZAIRDM1)
+      ENDDO
+    ENDIF
+  ENDDO
+      
+  CALL BASCOE_JVINT(YDVAB, KIDIA,KFDIA,KLON,KLEV, JBOT_STRATO,ZDENSA, &
+     & PTP, ZFBEAMR,PCSZA, PALB, ZHGT_BASCOE, ZAJVAL)
+
+  
+  CASE(2)
   ! Use online calculations...
   !
   !   ...obtain solflux for current date if daily solflux is requested...
@@ -501,20 +553,20 @@ IF (LCHEM_BASCOE_JON) THEN
       ! compute number densities profiles for the absorbing species
   
       DO JK = 1, JBOTJ
-        ZDENSA(JK,AIR)   = ZDENS(JL,JK)
-        ZDENSA(JK,O2ABS) = ZDENS(JL,JK) * 0.209_JPRB
+        ZDENSA(JL,JK,AIR)   = ZDENS(JL,JK)
+        ZDENSA(JL,JK,O2ABS) = ZDENS(JL,JK) * 0.209_JPRB
         ZAIRDM1 = ZDENS(JL,JK) * RMD
-        ZDENSA(JK,O3ABS) = PCEN(JL,JK,IO3)  / YCHEM(IO3)%RMOLMASS  *ZAIRDM1
-        ZDENSA(JK,NOABS) = PCEN(JL,JK,INO)  / YCHEM(INO)%RMOLMASS  *ZAIRDM1
-        ZDENSA(JK,CO2ABS)= PCEN(JL,JK,ICO2) / YCHEM(ICO2)%RMOLMASS *ZAIRDM1
-        ZDENSA(JK,NO2ABS)= PCEN(JL,JK,INO2) / YCHEM(INO2)%RMOLMASS *ZAIRDM1
+        ZDENSA(JL,JK,O3ABS) = PCEN(JL,JK,IO3)  / YCHEM(IO3)%RMOLMASS  *ZAIRDM1
+        ZDENSA(JL,JK,NOABS) = PCEN(JL,JK,INO)  / YCHEM(INO)%RMOLMASS  *ZAIRDM1
+        ZDENSA(JL,JK,CO2ABS)= PCEN(JL,JK,ICO2) / YCHEM(ICO2)%RMOLMASS *ZAIRDM1
+        ZDENSA(JL,JK,NO2ABS)= PCEN(JL,JK,INO2) / YCHEM(INO2)%RMOLMASS *ZAIRDM1
       ENDDO
 
       CALL BASCOE_J_CALC( JBOTJ, ZHGT_BASCOE(JL,1:JBOTJ), ZSZA, PTP(JL,1:JBOTJ), &
-                      &   ZDENSA(1:JBOTJ,1:NABSPEC), PALB(JL), ZFBEAMR, ZAJVAL(JL,1:JBOTJ,1:NDISS) )
+                      &   ZDENSA(JL,1:JBOTJ,1:NABSPEC), PALB(JL), ZFBEAMR, ZAJVAL(JL,1:JBOTJ,1:NDISS) )
     ENDIF
   ENDDO
-ELSE
+  CASE(1)
   ! use offline (faster lookup-table) approach
   DO JL=KIDIA,KFDIA
     ZSZA = ACOS(PCSZA(JL))*180_JPRB/RPI
@@ -543,7 +595,7 @@ ELSE
       ENDDO
     ENDIF
   ENDDO
-ENDIF
+END SELECT
 
 ! adjust photolysis rate to sun earth distance variation
 ZAJVAL(KIDIA:KFDIA,1:KLEV,1:NDISS) = ZAJVAL(KIDIA:KFDIA,1:KLEV,1:NDISS) * ZDISTFAC
@@ -585,8 +637,8 @@ DO JK=1,KLEV
     IF ( JK <= JBOT_STRATO(JL) ) THEN
 
       !* Fixed concentrations
-      ZFIX(1) = 0.209*ZDENS(JL,JK)    ! O2 number density
-      ZFIX(2) = 0.781*ZDENS(JL,JK)    ! N2 number density
+      ZFIX(1) = 0.209_JPRB*ZDENS(JL,JK)    ! O2 number density
+      ZFIX(2) = 0.781_JPRB*ZDENS(JL,JK)    ! N2 number density
 
 
       ! ----------------------------------------------------------------------

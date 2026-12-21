@@ -74,4 +74,4 @@ C
 C
 C
       RETURN
-      END
+      END SUBROUTINE GETRECI

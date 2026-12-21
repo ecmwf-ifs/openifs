@@ -28,8 +28,8 @@ TYPE TJBALPHACV_CONFIG
   LOGICAL                         :: LALPHACV_TAPER_HUM
   LOGICAL                         :: LALPHACV_UNBAL
   LOGICAL                         :: LALPHACV_CVHUM
+  LOGICAL                         :: LALPHACV_STDFCE
   LOGICAL                         :: LFILTER_ALPHA
-  LOGICAL                         :: L_OZONE_IN_ALPHACV
   INTEGER(KIND=JPIM)              :: NFILTER_EXP
   INTEGER(KIND=JPIM)              :: NLOC_LAP_HUM 
   INTEGER(KIND=JPIM)              :: NLOC_LAP_LNSP
@@ -38,6 +38,8 @@ TYPE TJBALPHACV_CONFIG
   INTEGER(KIND=JPIM)              :: NMEMBERS_ALPHACV
   INTEGER(KIND=JPIM)              :: NTIMES_ALPHACV
   INTEGER(KIND=JPIM)              :: NWEIGHTE_LAYER
+  INTEGER(KIND=JPIM)              :: NHYBRIDVAR
+  INTEGER(KIND=JPIM)              :: MHYBRIDVAR(6)
   REAL(KIND=JPRB)                 :: REDNMC_ALPHACV
   REAL(KIND=JPRB)                 :: RFILTER_SCALE
   REAL(KIND=JPRB)                 :: R_STATIC_WEIGHT
@@ -47,7 +49,6 @@ TYPE :: TJBHYBINACV
   INTEGER(KIND=JPIM)              :: NINTERP_PERT = 4
   INTEGER(KIND=JPIM)              :: NPERT_ALPHACV
   INTEGER(KIND=JPIM)              :: NDIM2_ALPHACV
-  INTEGER(KIND=JPIM), ALLOCATABLE :: MHYBRIDVAR(:)
 END TYPE TJBHYBINACV
 
 

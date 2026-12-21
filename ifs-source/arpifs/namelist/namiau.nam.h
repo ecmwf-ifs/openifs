@@ -11,5 +11,5 @@
 
 ! CONTROLS IAU TERM
 !     ------------------------------------------------------------------
-NAMELIST/NAMIAU/LIAU,ALPHAIAU,TSTARTIAU, TSTOPIAU
+NAMELIST/NAMIAU/LIAU,NIAU,ALPHAIAU,TSTARTIAU,TSTOPIAU
 !     ------------------------------------------------------------------

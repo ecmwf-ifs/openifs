@@ -77,7 +77,7 @@ k_ok = 0
 IF( PX(1) > PX(2) .or. PY(1) > PY(2) ) THEN
    CALL ABOR1(  'INTERP2D_LOC error: grid vectors (x,y) MUST increase' ) 
 ENDIF
-IF( LDXLON .and. PX(1) /= 0. ) THEN
+IF( LDXLON .and. PX(1) /= 0._JPRB ) THEN
    CALL ABOR1(  'INTERP2D_LOC error:1st longitude MUST be zero degrees ' ) 
 ENDIF
 IF( LDXLON .and. PX(KX) >= 360._JPRB ) THEN
@@ -85,7 +85,7 @@ IF( LDXLON .and. PX(KX) >= 360._JPRB ) THEN
 ENDIF
 ZX_IN = PX
 ZXOUT = PXO
-IF( LDXLON .and. ZXOUT < 0. ) ZXOUT = ZXOUT + 360.
+IF( LDXLON .and. ZXOUT < 0. ) ZXOUT = ZXOUT + 360._JPRB
 IF( ZXOUT < ZX_IN(1) ) THEN
    k_ok = 1
    IF (LHOOK) CALL DR_HOOK('BASCOE_INTERP2D_LOC',1,ZHOOK_HANDLE )
@@ -124,7 +124,7 @@ IF( ixm == 0 ) THEN
      CALL ABOR1( 'INTERP2D_LOC internal error: ixm=0' )
    ENDIF
    ixm = ixp
-   PRD(1) = 0.
+   PRD(1) = 0._JPRB
 ELSE
    PRD(1) = ( ZXOUT - ZX_IN(ixm) ) / ( ZX_IN(ixp) - ZX_IN(ixm) )
 ENDIF
@@ -142,7 +142,7 @@ IF( iym == 0 ) THEN
      CALL ABOR1('TERP2D_LOC internal error: iym=0' )
    ENDIF
    iym = iyp
-   PRD(2) = 0.
+   PRD(2) = 0._JPRB
  ELSE
    PRD(2) = ( ZYOUT - PY(iym) ) / ( PY(iyp) - PY(iym) )
 ENDIF

@@ -84,7 +84,7 @@ IMPLICIT NONE
 
 !---input fields
 TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
-TYPE(MODEL)       ,INTENT(INOUT) :: YDMODEL
+TYPE(MODEL)       ,INTENT(IN)    :: YDMODEL
 INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KLON 
@@ -221,12 +221,8 @@ LOGICAL :: LLPHYLIN
 
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
-#include "aer_drydepvel.intfb.h"
-#include "aer_drydepvelzh14.intfb.h"
-#include "aer_drydepvelem20.intfb.h"
 #include "compo_diurnal.intfb.h"
 #include "satur.intfb.h"
-#include "ddr_zh_season.intfb.h"
 #include "fcttim.func.h"
 #include "abor1.intfb.h"
 

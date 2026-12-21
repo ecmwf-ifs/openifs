@@ -17,7 +17,7 @@ if [[ $# -eq 0 ]]; then
   exit 1
 fi
 
-export ecbundle_VERSION=2.0.1
+ecbundle_VERSION=2.2.0
 
 # Which script do we run?
 # Partial matches are accepted, e.g. "$0 cr"

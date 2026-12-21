@@ -94,6 +94,7 @@ KNOWN_KEYS = {
         "remove_existing_container_before_run",
         "remove_test_container",
         "prune_docker_build_cache",
+        "test_stack_kib",
         # Optional keys also read by docker_lib.modify_dockerfile
         "climate_version",
         "openifs_expt_id",

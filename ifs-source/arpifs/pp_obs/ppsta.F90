@@ -203,7 +203,6 @@ ENDIF
 
 !  LLGRZER : .true. if one or more values of ZDTDZ are zero, .false. otherwise
 LLGRZER=.FALSE.
-!CP Re-written because may crash with some compiling options
 IF (ANY(ZDTDZ(1:JPPRO) == 0.0_JPRB)) LLGRZER=.TRUE.
 
 ZIDTDZ(1:JPPRO)=0.0_JPRB

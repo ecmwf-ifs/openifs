@@ -47,8 +47,8 @@
 static int *re_start;
 static int *go_on;
 
-static void (*sigcheck)();
-static void (*sigrestart)();
+static void (*sigcheck)(int);
+static void (*sigrestart)(int);
 
 static int    mask;
 
@@ -179,5 +179,4 @@ void sigmaster_()
   i=getpid();
   fprintf(stderr,"MASTER-HOSTNAME-PID %s %d\n",v1,i);
 }
-
 

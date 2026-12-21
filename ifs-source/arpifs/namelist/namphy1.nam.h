@@ -26,8 +26,8 @@ NAMELIST/NAMPHY1/&
 &RGL      , RHOMAX   , RHOMIN   , RSMAX    , RTINER   , RZ0GLA   ,&
 &RZ0MER   , RZHZ0G   , RZHZ0M   , TMERGL   , TOEXP    , TOLIN    ,&
 &TREF4    , SODELX   , WCRIN    , WCRINC   , WCRING   , WNEW     ,&
-&WPMX     , WSMX     , XCRINR   , XCRINV   ,&
+&WPMX     , WSMX     , XCRINR   , XCRINV   , RZ0_TO_HEIGHT       ,&
 &LIMC     , LIMW     , LC1VAP   ,&
 &NTVGLA   , NTVMER   , GCGELS   , GVEGMXS  , GLAIMXS  , GNEIMXS  ,&
 &ALB1     , ALB2     , RLAIMX   , RLAI     ,NCHSP     , LALBMERCLIM,&
-&LCLS_HS  , ACLS_HS
+&LCLS_HS  , ACLS_HS  , LCLS_TOUCANS

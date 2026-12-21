@@ -1,12 +1,30 @@
-
-! (C) Copyright 1993- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
 
+MODULE SRFWEXC_MOD
+CONTAINS
+SUBROUTINE SRFWEXC(KIDIA,KFDIA,KLON,KLEVS,KTILES,&
+ & PTMST,KTVL,KTVH,PFRTI,PEVAPTI,&
+ & PWSAM1M,PTSAM1M,PCUR,&
+ & PTSFC,PTSFL,PMSN,PEMSSN,PEINTTI,PEVAPSNW,&
+ & PSSDP3,&
+ & YDSOIL,YDVEG,YDURB,&
+ & PROS,PCFW,PRHSW,&
+ & PSAWGFL,PFWEL1,PFWE234,&
+ & LDLAND,PDHWLS)  
+
+USE PARKIND1  , ONLY : JPIM, JPRB
+USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_THF   , ONLY : RHOH2O
+USE YOS_SOIL  , ONLY : TSOIL
+USE YOS_VEG   , ONLY : TVEG
+USE YOS_URB   , ONLY : TURB
+USE YOMSURF_SSDP_MOD
 
 !**** *SRFWEXC* -  COMPUTES THE FLUXES BETWEEN THE SOIL LAYERS AND
 !                  THE RIGHT-HAND SIDE OF THE SOIL WATER EQUATIONS.
@@ -108,121 +126,6 @@
 !     I. Ayan-Miguez (BSC) Sep 2023 Added PSSDP3 object for spatially distributed parameters
 !     ------------------------------------------------------------------
 
-MODULE SRFWEXC_MOD
-CONTAINS
-SUBROUTINE SRFWEXC(KIDIA,KFDIA,KLON,KLEVS,KTILES,&
- & PTMST,KTVL,KTVH,PFRTI,PEVAPTI,&
- & PWSAM1M,PTSAM1M,PCUR,&
- & PTSFC,PTSFL,PMSN,PEMSSN,PEINTTI,PEVAPSNW,&
- & YDSOIL,YDVEG,YDURB,&
- & PROS,PCFW,PRHSW,&
- & PSAWGFL,PFWEL1,PFWE234,&
- & LDLAND,PDHWLS)  
-
-USE PARKIND1  , ONLY : JPIM, JPRB
-USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_THF   , ONLY : RHOH2O
-USE YOS_SOIL  , ONLY : TSOIL
-USE YOS_VEG   , ONLY : TVEG
-USE YOS_URB   , ONLY : TURB
-
-!**** *SRFWEXC* -  COMPUTES THE FLUXES BETWEEN THE SOIL LAYERS AND
-!                  THE RIGHT-HAND SIDE OF THE SOIL WATER EQUATIONS.
-
-!     PURPOSE.
-!     --------
-!          THIS ROUTINE COMPUTES THE DIFFERENT COEFFICIENTS IN THE
-!     SOIL MOISTURE EQUATIONS (BEFORE SNOW MELTS). THE AIM IS TO COMPUTE
-!     THE MODIFIED DIFFUSIVITIES AND THE RIGHT-HAND SIDE OF THE EQUATIONS.
-!     IT SHOULD BE FOLLOWED BY A CALL TO *SRFWDIF* AND *SRFWINC*.
-
-!**   INTERFACE.
-!     ----------
-!          *SRFWEXC* IS CALLED FROM *SURFTSTP*.
-
-!     PARAMETER   DESCRIPTION                                    UNITS
-!     ---------   -----------                                    -----
-!     INPUT PARAMETERS (INTEGER):
-!    *KIDIA*      START POINT
-!    *KFDIA*      END POINT
-!    *KLON*       NUMBER OF GRID POINTS PER PACKET
-!    *KLEVS*      NUMBER OF SURFACE LAYERS
-!    *KTILES*     NUMBER OF TILES (I.E. SUBGRID AREAS WITH DIFFERENT 
-!                 OF SURFACE BOUNDARY CONDITION)
-!    *KTVL*       VEGETATION TYPE FOR LOW VEGETATION FRACTION
-!    *KTVH*       VEGETATION TYPE FOR HIGH VEGETATION FRACTION
-
-!     INPUT PARAMETERS (REAL):
-!    *PTMST*      TIME STEP                                      S
-!    *PFRTI*      TILE FRACTIONS                              (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-!            9 : LAKE                  10 : URBAN
-!    *PEVAPTI*      SURFACE MOISTURE FLUX                      KG/M**2/S
-
-!     INPUT PARAMETERS (LOGICAL):
-!    *LDLAND*     LAND/SEA MASK (TRUE/FALSE)
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-!    *PWSAM1M*    MULTI-LAYER SOIL MOISTURE                    M**3/M**3
-!    *PTSAM1M*    SOIL TEMPERATURE ALL LAYERS                    K
-!    *PCUR*       URBAN COVER                                   (0-1)
-!    *PTSFC*      CONVECTIVE THROUGHFALL                       KG/M**2/S
-!    *PTSFL*      LARGE SCALE THROUGHFALL                      KG/M**2/S
-!    *PMSN*       SNOW MELTING                                 KG/M**2/S
-!    *PEMSSN*     EVAPORATIVE MISMATCH RESULTING FROM
-!                  CLIPPING THE SNOW TO ZERO (AFTER P-E)       KG/M**2/S
-!    *PEINTTI*    TILE EVAPORATION SEEN BY THE INTERCEPTION
-!                 LAYER (INCLUDES NUMERICAL EVAPORATION
-!                 MISMATCHES, FOR TILE 3, AND DEW DEPOSITION
-!                 FOR TILES 3,4,6,7,8)                         KG/M**2/S
-!    *PEVAPSNW*   EVAPORATION FROM SNOW UNDER FOREST           KG/M**2/S
-
-!     OUTPUT PARAMETERS (REAL):
-!    *PCFW*       MODIFIED DIFFUSIVITIES                         M
-!    *PRHSW*      RIGHT-HAND SIDE OF SOIL MOISTURE EQUATIONS   m**3/m**3
-!    *PROS*       RUN-OFF FOR THE SURFACE LAYER                kg/m**2
-!    *PFWEL1*     BARE GROUND AND TOP LAYER EXTRACTION
-!                 CONTRIBUTION TO EVAPORATION FROM
-!                 THE SKIN AND TOP LAYER                       KG/M**2/S
-!    *PFWE234*    ROOT EXTRACTION FROM LAYERS 2+3+4            KG/M**2/S
-
-!     INSTANTANEOUS DIAGNOSTIC OUTPUT PARAMETERS (REAL):
-!    *PSAWGFL*    GRAVITY PART OF WATER FLUX                   KG/M**2/S
-!                   (positive downwards, at layer bottom)
-
-!     OUTPUT PARAMETERS (DIAGNOSTIC):
-!    *PDHWLS*     Diagnostic array for soil water (see module yomcdh)
-
-!     METHOD.
-!     -------
-!          STRAIGHTFORWARD ONCE THE DEFINITION OF THE CONSTANTS IS
-!     UNDERSTOOD. FOR THIS REFER TO DOCUMENTATION.
-
-!     EXTERNALS.
-!     ----------
-!          NONE.
-
-!     REFERENCE.
-!     ----------
-!          SEE SOIL PROCESSES' PART OF THE MODEL'S DOCUMENTATION FOR
-!     DETAILS ABOUT THE MATHEMATICS OF THIS ROUTINE.
-
-!     ORIGINAL :
-!     P.VITERBO      E.C.M.W.F.      9/02/93
-!     P.VITERBO      E.C.M.W.F.      26-3-99
-!        (Interface to tiling)
-!     D.SALMOND      E.C.M.W.F.      000515
-!     P.VITERBO      E.C.M.W.F.      17-05-2000
-!        (Surface DDH for TILES)
-!     J.F. Estrade *ECMWF* 03-10-01 move in surf vob
-!     P. Viterbo    24-05-2004      Change surface units
-!     E. Dutra      07-07-2008      clean number of tiles dependence
-!     J. McNorton   24/08/2022  urban tile
-!     ------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments
@@ -248,6 +151,7 @@ REAL(KIND=JPRB),    INTENT(IN)   :: PEMSSN(:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PEINTTI(:,:)
 REAL(KIND=JPRB),    INTENT(IN)   :: PEVAPSNW(:)
 LOGICAL,            INTENT(IN)   :: LDLAND(:)
+REAL(KIND=JPRB),    INTENT(IN)   :: PSSDP3(:,:,:)
 TYPE(TSOIL),        INTENT(IN)   :: YDSOIL
 TYPE(TVEG),         INTENT(IN)   :: YDVEG
 TYPE(TURB),         INTENT(IN)   :: YDURB
@@ -273,7 +177,7 @@ INTEGER(KIND=JPIM) :: ITYP(KLON), JK, JL, JTILE
 
 REAL(KIND=JPRB) :: Z_RHOH20, ZCONS, ZD, ZDSAT, ZKSAT, ZDPWP, ZKPWP, ZEPEXT,ZDAW1, &
  & ZEXTK, ZINFMAX, ZK, ZKM, ZPSFR, ZROC, ZROL, ZDSURF, ZKSURF, &
- & ZROT, ZTMST, ZW, ZWM, ZWSAT, ZWSFL,ZEVAP, ZFF, ZFFM,ZHOH2O, ZWS
+ & ZROT, ZTMST, ZW, ZWM, ZWSAT, ZWSFL,ZEVAP, ZFF, ZFFM,ZHOH2O, ZWS, ZFROOTFR
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------
@@ -286,10 +190,10 @@ ASSOCIATE(RCWPSIS=>YDSOIL%RCWPSIS, RDAW=>YDSOIL%RDAW, RPSFR=>YDSOIL%RPSFR, &
  & RSIMP=>YDSOIL%RSIMP, RTF1=>YDSOIL%RTF1, RTF2=>YDSOIL%RTF2, RTF3=>YDSOIL%RTF3, &
  & RTF4=>YDSOIL%RTF4, RWB=>YDSOIL%RWB, RWCAP=>YDSOIL%RWCAP, &
  & RWCONS=>YDSOIL%RWCONS, RWPWP=>YDSOIL%RWPWP, RWSAT=>YDSOIL%RWSAT, &
- & RVROOTSA=>YDVEG%RVROOTSA, LEURBAN=>YDURB%LEURBAN,RURBALP=>YDURB%RURBALP, &
- & RURBCON=>YDURB%RURBCON, RURBLAM=>YDURB%RURBLAM, RURBSAT=>YDURB%RURBSAT, &
- & RURBSRES=>YDURB%RURBSRES)
-
+ & RVROOTSAL3D=>PSSDP3(:,:,SSDP3D_ID%NRVROOTSAL3D), RVROOTSAH3D=>PSSDP3(:,:,SSDP3D_ID%NRVROOTSAH3D), &
+ & LEURBAN=>YDURB%LEURBAN, RURBALP=>YDURB%RURBALP, RURBCON=>YDURB%RURBCON,&
+ & RURBLAM=>YDURB%RURBLAM, RURBSAT=>YDURB%RURBSAT, RURBSRES=>YDURB%RURBSRES)
+ 
 ZEPEXT=10._JPRB*TINY(Z_RHOH20)
 
 !    COMPUTATIONAL CONSTANTS.
@@ -346,15 +250,7 @@ TILES: DO JTILE=1,KTILES
 ! no liquid evaporation contribution to soil from tile 1, 2, 5 
 ! no root extraction from tile 3 and 8
     IF ( JTILE /= 4 .AND. JTILE /= 6 .AND. JTILE /= 7 ) CYCLE TILES 
-    IF (JTILE == 4) THEN
-      DO JL=KIDIA,KFDIA
-        ITYP(JL)=KTVL(JL)
-      ENDDO
-    ELSEIF (JTILE == 6.OR. JTILE == 7) THEN
-      DO JL=KIDIA,KFDIA
-        ITYP(JL)=KTVH(JL)
-      ENDDO
-    ENDIF
+
 ! Layers 1-klevs
     LAYERS: DO JK=1,KLEVS
       DO JL=KIDIA,KFDIA
@@ -368,7 +264,14 @@ TILES: DO JTILE=1,KTILES
             ZROOTW(JL,JK,JTILE)=1.0_JPRB
           ENDIF
         ELSE
-          ZROOTW(JL,JK,JTILE)=RVROOTSA(JK,ITYP(JL))*(ZLIQ(JL,JK)-RWPWP)
+          IF (JTILE == 4_JPIM) THEN
+             ZFROOTFR = RVROOTSAL3D(JL,JK)
+          ELSEIF (JTILE == 6_JPIM .OR. JTILE == 7_JPIM ) THEN
+             ZFROOTFR = RVROOTSAH3D(JL,JK)
+          ELSE
+             ZFROOTFR = 0_JPRB
+          ENDIF
+          ZROOTW(JL,JK,JTILE)=ZFROOTFR*(ZLIQ(JL,JK)-RWPWP)
         ENDIF
         ZEXT(JL,JTILE)=ZEXT(JL,JTILE)+ZROOTW(JL,JK,JTILE)
       ENDDO

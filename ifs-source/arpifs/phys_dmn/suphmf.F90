@@ -50,13 +50,15 @@ SUBROUTINE SUPHMF(YDGEOMETRY,YDMODEL,KULOUT)
 !      M.Hamrud      01-Oct-2003 CY28 Cleaning
 !      Modified 04-11-16 Y. Seity : call suphmnh for AROME physics
 !      R. Zaaboul 28-Feb-2006: call suparar, suphmpa and suphmse (ex suphmnh)
-!      Y. Seity 06-07-10: nfpsurfex in call suphmse (prepsurfex)  
+!      Y. Seity 06-07-10: nfpsurfex in call suphmse (prepsurfex)
 !      E . Bazile 06-09-01 : call to suphmpa if LCVPPKF for ARPEGE/ALADIN.
 !      R. El Khatib 04-Aug-2014 Pruning of the conf. 927/928
 !      R. Brozkova 09-2018: Modified call to SUCAPE.
 !      R. El Khatib 02-Dec-2019 Setup of grandients computation manager
+!      D. Martin-Perez 06-2021: Call SUNRTAER for near real time aerosols
 !      R. El Khatib 07-Jul-2021 move SETUP_CLMICST from su0yoma to here
 !      O. Jaron 12-Jul-2021 Setup of constants of microphysics scheme ICE3
+!      R Honnert 9-juin-2023 Add Setups for gradients in physical param.
 !     ------------------------------------------------------------------
 
 !*       1.    Call routines for specific physics' commons setup.
@@ -65,14 +67,15 @@ SUBROUTINE SUPHMF(YDGEOMETRY,YDMODEL,KULOUT)
 USE TYPE_MODEL   , ONLY : MODEL
 USE GEOMETRY_MOD , ONLY : GEOMETRY
 USE PARKIND1     , ONLY : JPIM     ,JPRB
-USE YOMHOOK      ,ONLY : LHOOK,   DR_HOOK, JPHOOK
+USE YOMHOOK      , ONLY : LHOOK,   DR_HOOK, JPHOOK
 USE YOMCLMICST   , ONLY : SETUP_CLMICST
+USE YOMDGRADIENT
 
 IMPLICIT NONE
 
 TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
 TYPE(MODEL)       ,INTENT(INOUT) :: YDMODEL
-INTEGER(KIND=JPIM),INTENT(IN)    :: KULOUT 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KULOUT
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 #include "sucape.intfb.h"
@@ -84,16 +87,21 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 #include "sunorgwd.intfb.h"
 #include "val923.intfb.h"
 #include "suparar.intfb.h"
-#include "suphmpa.intfb.h"
-#include "suphmse.intfb.h"
+
+#include "abor1.intfb.h"
+
+
+
+
 #include "suphygr.intfb.h"
+#include "sunrtaer.intfb.h"
 
 IF (LHOOK) CALL DR_HOOK('SUPHMF',0,ZHOOK_HANDLE)
-ASSOCIATE(YDDIMV=>YDGEOMETRY%YRDIMV,   YDSTA=>YDGEOMETRY%YRSTA, YDVAB=>YDGEOMETRY%YRVAB,   YDPHY=>YDMODEL%YRML_PHY_MF%YRPHY,    &
+ASSOCIATE(YDDIMV=>YDGEOMETRY%YRDIMV,   YDSTA=>YDGEOMETRY%YRSTA, YDVAB=>YDGEOMETRY%YRVERT_GEOM%YRVAB,   YDPHY=>YDMODEL%YRML_PHY_MF%YRPHY,    &
 & YDARPHY=>YDMODEL%YRML_PHY_MF%YRARPHY)
 
 ASSOCIATE(LMSE=>YDARPHY%LMSE, LMPA=>YDARPHY%LMPA,   LSOLV=>YDPHY%LSOLV, LEDKF=>YDPHY%LEDKF, LCVPPKF=>YDPHY%LCVPPKF,  &
-& LGRADHPHY=>YDARPHY%LGRADHPHY,NFLDCORE=>YDARPHY%NFLDCORE,NGRADIENTS=>YDARPHY%NGRADIENTS)
+& LLEONARD=>YDARPHY%LLEONARD,LGOGER=>YDARPHY%LGOGER)
 
 CALL SUPHY0(YDGEOMETRY,YDMODEL%YRML_PHY_MF,KULOUT)
 CALL SUPHY1(YDMODEL%YRML_PHY_MF%YRPHY1,YDMODEL%YRML_PHY_MF%YRVDOZ,KULOUT)
@@ -110,24 +118,30 @@ CALL SUCAPE(YDPHY,YDVAB,YDDIMV,KULOUT)
 
 ! setup for AROME physics and SURFEX
 CALL SUPARAR(YDGEOMETRY,YDMODEL%YRML_GCONF%YGFL,YDMODEL%YRML_PHY_MF,KULOUT)
-IF (LMPA.OR.LCVPPKF.OR.LEDKF) CALL SUPHMPA(YDGEOMETRY,YDMODEL%YRML_DIAG%YRLDDH,YDMODEL%YRML_GCONF, &
- & YDMODEL%YRML_DYN%YRDYNA,YDMODEL%YRML_PHY_MF,KULOUT)
-IF (LMSE) CALL SUPHMSE(YDGEOMETRY,YDMODEL,KULOUT)
+
+IF (LMPA.OR.LCVPPKF.OR.LEDKF) CALL ABOR1('SUPHMF: LMPA, LCVPPKF and LEDKF are not supported in OpenIFS')
+IF (LMSE) CALL ABOR1('SUPHMF: LMSE is not supported in OpenIFS')
+
+
+
+
 
 ! Initialise constants of microphysics scheme ICE3
 CALL SETUP_CLMICST
 
-IF (LGRADHPHY) THEN
-  ! Setup number of fields for computation
-  NFLDCORE=6
-  NGRADIENTS=8
-  ! Setup of gradients computation manager
+IF (LLEONARD .OR. LGOGER) THEN
+  ! Setup of gradients computation
+  CALL SUPTGRAD(LLEONARD,LGOGER,YDMODEL%YRML_PHY_MF%YGRAD%YPTR)
+  ! Setup of gradients computation halo manager
   CALL SUPHYGR(YDGEOMETRY,YDMODEL%YRML_PHY_MF%YRGR)
 ENDIF
+
+! setup for Near Real Time aerososl
+CALL SUNRTAER(YDMODEL%YRML_PHY_MF,KULOUT)
+
 !     ------------------------------------------------------------------
 
 END ASSOCIATE
 END ASSOCIATE
 IF (LHOOK) CALL DR_HOOK('SUPHMF',1,ZHOOK_HANDLE)
 END SUBROUTINE SUPHMF
-

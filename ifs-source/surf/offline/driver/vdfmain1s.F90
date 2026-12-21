@@ -1,11 +1,48 @@
-
-! (C) Copyright 1982- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+!OPTIONS XOPT(HSFUN)
+SUBROUTINE VDFMAIN1S  ( CDCONF, &
+ & KIDIA  , KFDIA  , KLON   , KLEV   , KLEVS  , KSTEP  , KTILES , KVTYPES, KDIAG, &
+ & KTRAC  , KLEVSN , KLEVI  , LDLAND , KDHVTLS, KDHFTLS, KDHVTSS, KDHFTSS, &
+ & KDHVTTS, KDHFTTS, KDHVTIS, KDHFTIS, &
+ & KDHVCO2S,KDHFCO2S,KDHVBVOCS,KDHVVEGS,KDHFVEGS,  &
+ & LESNICE, &
+ & PMU0   , &
+ & PTSPHY , KTVL   , KCO2TYP, KTVH   , PCVL   , PCVH   , PCUR, PFWET  , PLAT  , PLAIL  , PLAIH  , &
+ & PLAILP , PLAIHP , PAVGPAR, PISOP_EP,PCIL   , PSNM1M , PRSNM1M , &
+ & PUM1   , PVM1   , PTM1   , PQM1   , PCM1   , &
+ & PAPHM1 , PGEOM1 , PTSKM1M, PTSAM1M, PWSAM1M, &
+ & PSSRFL , PSLRFL , PEMIS  , &
+ & PTSN , PTICE  , &
+ & PHLICE , PTLICE , PTLWML , &
+ & PSST   , KSOTY  , PFRTI  , PALBTI , PWLMX  , &
+ & PCHAR  , PCHARHQ, PUCURR , PVCURR , PTSKRAD, PCFLX  , &
+ & PSSDP2 , PSSDP3, &
+ ! OUTPUT
+ & PZ0M   , PZ0H   , &
+ & PVDIS  , PAHFLEV, PAHFLSB, PFWSB  , &
+ & PU10M  , PV10M  , PT2M   , PD2M   , PQ2M   , PZINV  , &
+ & PSSRFLTI,PEVAPSNW,PEXDIAG,PGUST  , PZIDLWV, &
+ ! OUTPUT TENDENCIES
+ & PTE    , PQE    , PVOM   , PVOL   , &
+ & PTENC  , PTSKE1 , &
+ ! UPDATED FIELDS FOR TILES
+ & PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI , PSLRFLTI,&
+  !-UPDATED FIELDS FOR VEGETATION TYPES
+ & PANDAYVT,PANFMVT,&
+ ! OUTPUT FLUXES
+ & PEVAPTIU,PDIFTS , PDIFTQ , PSTRTU , PSTRTV , PKH, &
+  & PAN,PAG,PRD,PRSOIL_STR,PRECO,PCO2FLUX,PCH4FLUX,& 
+  & PBVOCFLUX, &
+ ! DDH OUTPUTS
+ & PDHTLS , PDHTSS , PDHTTS , PDHTIS, PDHCO2S,PDHBVOCS,PDHVEGS )
+
 !***
 
 !**   *VDFMAIN1S* - DOES THE VERTICAL EXCHANGE OF U,V,SLG,QT BY TURBULENCE.
@@ -301,331 +338,6 @@
 
 !     ------------------------------------------------------------------
 
-!OPTIONS XOPT(HSFUN)
-SUBROUTINE VDFMAIN1S  ( CDCONF, &
- & KIDIA  , KFDIA  , KLON   , KLEV   , KLEVS  , KSTEP  , KTILES , KVTYPES, KDIAG, &
- & KTRAC  , KLEVSN , KLEVI  , LDLAND , KDHVTLS, KDHFTLS, KDHVTSS, KDHFTSS, &
- & KDHVTTS, KDHFTTS, KDHVTIS, KDHFTIS, &
- & KDHVCO2S,KDHFCO2S, KDHVVEGS,KDHFVEGS,  &
- & PMU0   , &
- & PTSPHY , KTVL   , KCO2TYP, KTVH   , PCVL   , PCVH   , PCUR, PFWET  , PLAT  , PLAIL  , PLAIH  , &
- & PSNM1M , PRSNM1M , &
- & PUM1   , PVM1   , PTM1   , PQM1   , PCM1   , &
- & PAPHM1 , PGEOM1 , PTSKM1M, PTSAM1M, PWSAM1M, &
- & PSSRFL , PSLRFL , PEMIS  , &
- & PTSN , PTICE  , &
- & PHLICE , PTLICE , PTLWML , &
- & PSST   , KSOTY  , PFRTI  , PALBTI , PWLMX  , &
- & PCHAR  , PCHARHQ, PUCURR , PVCURR , PTSKRAD, PCFLX  , &
- ! OUTPUT
- & PZ0M   , PZ0H   , &
- & PVDIS  , PAHFLEV, PAHFLSB, PFWSB  , &
- & PU10M  , PV10M  , PT2M   , PD2M   , PQ2M   , PZINV  , &
- & PSSRFLTI,PEVAPSNW,PEXDIAG,PGUST  , PZIDLWV, &
- ! OUTPUT TENDENCIES
- & PTE    , PQE    , PVOM   , PVOL   , &
- & PTENC  , PTSKE1 , &
- ! UPDATED FIELDS FOR TILES
- & PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI , PSLRFLTI,&
-  !-UPDATED FIELDS FOR VEGETATION TYPES
- & PANDAYVT,PANFMVT,&
- ! OUTPUT FLUXES
- & PEVAPTIU,PDIFTS , PDIFTQ , PSTRTU , PSTRTV , PKH, &
-  & PAN,PAG,PRD,PRSOIL_STR,PRECO,PCO2FLUX,PCH4FLUX,& 
- ! DDH OUTPUTS
- & PDHTLS , PDHTSS , PDHTTS , PDHTIS, PDHCO2S,PDHVEGS )
-
-!***
-
-!**   *VDFMAIN1S* - DOES THE VERTICAL EXCHANGE OF U,V,SLG,QT BY TURBULENCE.
-
-!     J.F.GELEYN       20/04/82   Original  
-!     C.A.BLONDIN      18/12/86
-!     A.C.M. BELJAARS  20/10/89   IFS-VERSION (TECHNICAL REVISION OF CY34)
-!     A.C.M. BELJAARS  26/03/90   OBUKHOV-L UPDATE 
-!     A.C.M. BELJAARS  30/09/98   SURFACE TILES 
-!     P. Viterbo       17/05/2000 Surface DDH for TILES
-!     D. Salmond       15/10/2001 FULLIMP mods
-!     S. Abdalla       27/11/2001 Passing Zi/L to waves
-!     A. Beljaars       2/05/2003 New tile coupling     
-!     P.Viterbo        24/05/2004 Change surface units
-!     M. Ko"hler        3/12/2004 Moist Advection-Diffusion
-!     P. Viterbo       17/06/2005 surf external library
-!     G. Balsamo       03/07/2006 add soil type
-!     G. Balsamo       25/08/2009 add lai clim
-!     S. Boussetta/G.Balsamo May 2010 Add CTESSEL
-!     E. Dutra         10/10/2014  net longwave tiled 
-!     A. Agusti-Panareda 09/04/2021 atmospheric CO2 passed to land surface
-
-!     PURPOSE.
-!     --------
-
-!          THIS ROUTINE COMPUTES THE PHYSICAL TENDENCIES OF THE FOUR
-!     PROGNOSTIC VARIABLES U,V,T AND Q DUE TO THE VERTICAL EXCHANGE BY
-!     TURBULENT (= NON-MOIST CONVECTIVE) PROCESSES. THESE TENDENCIES ARE
-!     OBTAINED AS THE DIFFERENCE BETWEEN THE RESULT OF AN IMPLICIT
-!     TIME-STEP STARTING FROM VALUES AT T-1 AND THESE T-1 VALUES. ALL
-!     THE DIAGNOSTIC COMPUTATIONS (EXCHANGE COEFFICIENTS, ...) ARE DONE
-!      FROM THE T-1 VALUES. AS A BY-PRODUCT THE ROUGHNESS LENGTH OVER SEA
-!     IS UPDATED ACCORDINGLY TO THE *CHARNOCK FORMULA. HEAT AND MOISTURE
-!     SURFACE FLUXES AND THEIR DERIVATIVES AGAINST TS, WS AND WL
-!     (THE LATTER WILL BE LATER WEIGHTED WITH THE SNOW FACTOR IN
-!     *VDIFF*), LATER TO BE USED FOR SOIL PROCESSES TREATMENT, ARE ALSO
-!     COMPUTED AS WELL AS A STABILITY VALUE TO BE USED AS A DIAGNOSTIC
-!     OF THE DEPTH OF THE WELL MIXED LAYER IN CONVECTIVE COMPUTATIONS.
-
-!     INTERFACE.
-!     ----------
-!          *VDIFF* TAKES THE MODEL VARIABLES AT T-1 AND RETURNS THE VALUES
-!     FOR THE PROGNOSTIC TIME T+1 DUE TO VERTICAL DIFFUSION.
-!     THE MODEL VARIABLES, THE MODEL DIMENSIONS AND THE DIAGNOSTICS DATA
-!     ARE PASSED AS SUBROUTINE ARGUMENTS. CONSTANTS THAT DO NOT CHANGE
-!     DURING A MODEL RUN (E.G. PHYSICAL CONSTANTS, SWITCHES ETC.) ARE
-!     STORED IN A SINGLE COMMON BLOCK *YOMVDF*, WHICH IS INITIALIZED
-!     BY SET-UP ROUTINE *SUVDF*.
-
-!     PARAMETER     DESCRIPTION                                   UNITS
-!     ---------     -----------                                   -----
-!     INPUT PARAMETERS (INTEGER):
-
-!    *KIDIA*        START POINT
-!    *KFDIA*        END POINT
-!    *KLEV*         NUMBER OF LEVELS
-!    *KLON*         NUMBER OF GRID POINTS PER PACKET
-!    *KLEVS*        NUMBER OF SOIL LAYERS
-!    *KSTEP*        CURRENT TIME STEP INDEX
-!    *KTILES*       NUMBER OF TILES (I.E. SUBGRID AREAS WITH DIFFERENT 
-!                   OF SURFACE BOUNDARY CONDITION)
-!    *KVTYPES*      NUMBER OF biomes for land carbon
-!    *KDIAG*        NUMBER of diagnostic parameters
-!    *KTRAC*        Number of tracers
-!    *KLEVSN*       Number of snow layers (diagnostics) 
-!    *KLEVI*        Number of sea ice layers (diagnostics)
-!    *KDHVTLS*      Number of variables for individual tiles
-!    *KDHFTLS*      Number of fluxes for individual tiles
-!    *KDHVTSS*      Number of variables for snow energy budget
-!    *KDHFTSS*      Number of fluxes for snow energy budget
-!    *KDHVTTS*      Number of variables for soil energy budget
-!    *KDHFTTS*      Number of fluxes for soil energy budget
-!    *KDHVTIS*      Number of variables for sea ice energy budget
-!    *KDHFTIS*      Number of fluxes for sea ice energy budget
-
-!    *KTVL*         VEGETATION TYPE FOR LOW VEGETATION FRACTION
-!    *KCO2TYP*       TYPE OF PHOTOSYNTHESIS PATHWAY FOR LOW VEGETATION (C3/C4)
-!    *KTVH*         VEGETATION TYPE FOR HIGH VEGETATION FRACTION
-!    *KSOTY*        SOIL TYPE                                     (1-6)
-
-!    *KCNT*         Index of vdf sub steps.
-
-!     INPUT PARAMETERS (LOGICAL)
-!    *LDLAND*       LAND SEA MASK INDICATOR                       -
-
-!     INPUT PARAMETERS (REAL)
-
-!    *PTSPHY*       TIME STEP FOR THE PHYSICS
-
-!     INPUT PARAMETERS AT T-1 OR CONSTANT IN TIME (REAL):
-
-!    *PCVL*         LOW VEGETATION COVER                          -  
-!    *PCVH*         HIGH VEGETATION COVER                         -  
-!    *PCUR*         URBAN COVER (PASSIVE)                        (0-1)
-!    *PLAIL*        LOW VEGETATION LAI                           m2/m2
-!    *PLAIH*        HIGH VEGETATION LAI                          m2/m2
-
-!     *PSNM1M*       SNOW MASS (per unit area)                      kg/m**2
-!     *PRSNM1M*      SNOW DENSITY                                   kg/m**3
-
-
-!    *PUM1*         X-VELOCITY COMPONENT                          M/S
-!    *PVM1*         Y-VELOCITY COMPONENT                          M/S
-!    *PTM1*         TEMPERATURE                                   K
-!    *PQM1*         SPECIFIC HUMIDITY                             KG/KG
-!    *PLM1*         SPECIFIC CLOUD LIQUID WATER                   KG/KG
-!    *PIM1*         SPECIFIC CLOUD ICE                            KG/KG
-!    *PAM1*         CLOUD FRACTION                                1
-!    *PCM1*         TRACER CONCENTRATION                          KG/KG
-!    *PAPM1*        PRESSURE ON FULL LEVELS                       PA
-!    *PAPHM1*       PRESSURE ON HALF LEVELS                       PA
-!    *PGEOM1*       GEOPOTENTIAL                                  M2/S2
-!    *PGEOH*        GEOPOTENTIAL AT HALF LEVELS                   M2/S2
-!    *PTSKM1M*      SKIN TEMPERATURE                              K
-!    *PTSAM1M*      SURFACE TEMPERATURE                           K
-!    *PWSAM1M*      SOIL MOISTURE ALL LAYERS                      M**3/M**3
-!    *PSSRFL*       NET SHORTWAVE RADIATION FLUX AT SURFACE       W/M2
-!    *PSLRFL*       NET LONGWAVE RADIATION FLUX AT SURFACE        W/M2
-!    *PEMIS*        MODEL SURFACE LONGWAVE EMISSIVITY
-!    *PHRLW*        LONGWAVE HEATING RATE                         K/s
-!    *PHRSW*        SHORTWAVE HEATING RATE                        K/s
-!    *PTSN*         SNOW TEMPERATURE                              K
-!    *PTICE*        ICE TEMPERATURE (TOP SLAB)                    K
-!    *PHLICE*       LAKE ICE THICKNESS                            m
-!    *PTLICE*       LAKE ICE TEMPERATURE                          K
-!    *PTLWML*       LAKE MEAN WATER TEMPERATURE                   K
-!    *PSST*         (OPEN) SEA SURFACE TEMPERATURE                K
-!    *PFRTI*        TILE FRACTIONS                                (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-!    *PALBTI*       BROADBAND ALBEDO FOR TILE FRACTIONS
-!    *PWLMX*        MAXIMUM SKIN RESERVOIR CAPACITY               kg/m**2
-!    *PCHAR*        CHARNOCK PARAMETER                            -
-!    *PCHARHQ       CHARNOCK PARAMETER FOR HEAT AND MOISTURE      -
-!    *PUCURR*       OCEAN CURRENT X_COMPONENT
-!    *PVCURR*       OCEAN CURRENT Y_COMPONENT
-!    *PUSTOKES*     SURFACE STOKES VELOCITY X_COMPONENT
-!    *PVSTOKES*     SURFACE STOKES VELOCITY Y_COMPONENT
-!    *PTSKRAD*      SKIN TEMPERATURE OF LATEST FULL RADIATION
-!                      TIMESTEP                                   K
-!    *PCFLX*        TRACER SURFACE FLUX                           kg/(m2 s)
-
-!    *PMU0*         LOCAL COSINE OF INSTANTANEOUS MEAN SOLAR ZENITH ANGLE
-
-
-!     INPUT PARAMETERS (LOGICAL):
-
-!     CONTRIBUTIONS TO BUDGETS (OUTPUT,REAL):
-
-!    *PVDIS*        DISSIPATION                                   W/M2
-!    *PAHFLEV*      LATENT HEAT FLUX  (SNOW/ICE FREE PART)        W/M2
-!    *PAHFLSB*      LATENT HEAT FLUX  (SNOW/ICE COVERED PART)     W/M2
-
-!     UPDATED PARAMETERS (REAL):
-
-!    *PTE*          TEMPERATURE TENDENCY                          K/S
-!    *PQE*          MOISTURE TENDENCY                             KG/(KG S)
-!    *PLE*          LIQUID WATER TENDENCY                         KG/(KG S)
-!    *PIE*          ICE WATER TENDENCY                            KG/(KG S)
-!    *PAE*          CLOUD FRACTION TENDENCY                       1/S)
-!    *PVOM*         MERIODINAL VELOCITY TENDENCY (DU/DT)          M/S2
-!    *PVOL*         LATITUDE TENDENCY            (DV/DT)          M/S2
-!    *PTENC*        TRACER TENDENCY                               KG/(KG S)
-!    *PTSKE1*       SKIN TEMPERATURE TENDENCY                     K/S
-!    *PZ0M*         AERODYNAMIC ROUGHNESS LENGTH                  M
-!    *PZ0H*         ROUGHNESS LENGTH FOR HEAT                     M
-
-!     UPDATED PARAMETERS FOR TILES (REAL): 
-
-!    *PUSTRTI*      SURFACE U-STRESS                              N/M2 
-!    *PVSTRTI*      SURFACE V-STRESS                              N/M2
-!    *PAHFSTI*      SURFACE SENSIBLE HEAT FLUX                    W/M2
-!    *PEVAPTI*      SURFACE MOISTURE FLUX                         KG/M2/S
-!    *PTSKTI*       SKIN TEMPERATURE                              K
-!    *PSLRFLTI*     Net longwave radiation                        W/m2 (only output here)
-
-!    UPDATED PARAMETERS FOR VEGETATION TYPES (REAL): 
-
-!    *PANDAYVT*     DAILY NET CO2 ASSIMILATION OVER CANOPY    KG_CO2/M2
-!    *PANFMVT*      MAXIMUM LEAF ASSIMILATION                KG_CO2/KG_AIR M/S  
-
-!     OUTPUT PARAMETERS (REAL):
-
-!    *PEVAPTIU*      SURFACE MOISTURE FLUX (unstressed low veg)    KG/M2/S
-!    *PFWSB*        EVAPORATION OF SNOW                           KG/(M**2*S)
-!    *PU10M*        U-COMPONENT WIND AT 10 M                      M/S
-!    *PV10M*        V-COMPONENT WIND AT 10 M                      M/S
-!    *P10NU*        U-COMPONENT NEUTRAL WIND AT 10 M              M/S
-!    *P10NV*        V-COMPONENT NEUTRAL WIND AT 10 M              M/S
-!    *PUST*         FRICTION VELOCITY                             M/S
-!    *PT2M*         TEMPERATURE AT 2M                             K
-!    *PD2M*         DEW POINT TEMPERATURE AT 2M                   K
-!    *PQ2M*         SPECIFIC HUMIDITY AT 2M                       KG/KG
-!    *PEXDIAG*      Extra diagnostic fields
-!    *PGUST*        GUST AT 10 M                                  M/S
-!    *PZIDLWV*      Zi/L used for gustiness in wave model         M/M
-!                   (NOTE: Positive values of Zi/L are set to ZERO)
-!    *PBLH*         PBL HEIGHT (dry diagnostic based on Ri#)      M
-!    *PZINV*        PBL HEIGHT (moist parcel, not for stable PBL) M
-!    *PSSRFLTI*     NET SHORTWAVE RADIATION FLUX AT SURFACE, FOR
-!                      EACH TILE                                  W/M2
-!    *PEVAPSNW*     EVAPORATION FROM SNOW UNDER FOREST            KG/(M2*S)
-!    *PSTRTU*       TURBULENT FLUX OF U-MOMEMTUM            KG*(M/S)/(M2*S)
-!    *PSTRTV*       TURBULENT FLUX OF V-MOMEMTUM            KG*(M/S)/(M2*S)
-!    *PDIFTS*       TURBULENT FLUX OF HEAT                         J/(M2*S)
-!    *PDIFTQ*       TURBULENT FLUX OF SPECIFIC HUMIDITY           KG/(M2*S)
-!    *PDIFTL*       TURBULENT FLUX OF LIQUID WATER                KG/(M2*S)
-!    *PDIFTI*       TURBULENT FLUX OF ICE WATER                   KG/(M2*S)
-
-!    *PKH*          TURB. DIFF. COEFF. FOR HEAT ABOVE SURF. LAY.  (M2/S)
-!                   IN SURFACE LAYER: CH*U                        (M/S)
-!    *PDHTLS*       Diagnostic array for tiles (see module yomcdh)
-!                      (Wm-2 for energy fluxes, kg/(m2s) for water fluxes)
-!    *PDHTSS*       Diagnostic array for snow T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!    *PDHTTS*       Diagnostic array for soil T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-!    *PDHTIS*       Diagnostic array for ice T (see module yomcdh)
-!                      (Wm-2 for fluxes)
-
-
-!    *PAN*          NET CO2 ASSIMILATION OVER CANOPY          KG_CO2/M2/S
-!    *PAG*          GROSS CO2 ASSIMILATION OVER CANOPY        KG_CO2/M2/S
-!    *PRD*          DARK RESPIRATION                          KG_CO2/M2/S
-!    *PRSOIL_STR*   RESPIRATION FROM SOIL AND STRUCTURAL BIOMASS KG_CO2/M2/S
-!    *PRECO*        ECOSYSTEM RESPIRATION                     KG_CO2/M2/S
-!    *PCO2FLUX*     CO2 FLUX                                  KG_CO2/M2/S
-!    *PCH4FLUX*     CH4 FLUX                                  KG_CO2/M2/S
-
-!     *PSNM1M*       SNOW MASS (per unit area)                      kg/m**2
-!     *PRSNM1M*      SNOW DENSITY                                   kg/m**3
-!     Additional parameters for flux boundary condtion (in 1D model):
-
-!    *LLSFCFLX*     If .TRUE. flux boundary condtion is used 
-!    *ZFSH1D*       Specified sensible heat flux (W/m2)
-!    *ZFLH1D*       Specified latent heat flux (W/m2)
-
-!     METHOD.
-!     -------
-
-!          FIRST AN AUXIALIARY VARIABLE CP(Q)T+GZ IS CREATED ON WHICH
-!     THE VERTICAL DIFFUSION PROCESS WILL WORK LIKE ON U,V AND Q. THEN
-!     ALONG THE VERTICAL AND AT THE SURFACE, EXCHANGE COEFFICIENTS (WITH
-!     THE DIMENSION OF A PRESSURE THICKNESS) ARE COMPUTED FOR MOMENTUM
-!     AND FOR HEAT (SENSIBLE PLUS LATENT). THE LETTERS M AND H ARE USED
-!     TO DISTINGUISH THEM AND THE COMPUTATION IS THE RESULT OF A
-!     CONDITIONAL MERGE BETWEEN THE STABLE AND THE UNSTABLE CASE
-!     (DEPENDING ON THE SIGN OF THE *RICHARDSON BULK NUMBER).
-!          IN THE SECOND PART OF THE ROUTINE THE IMPLICIT LINEAR
-!     SYSTEMS FOR U,V FIRST AND T,Q SECOND ARE SOLVED BY A *GAUSSIAN
-!     ELIMINATION BACK-SUBSTITUTION METHOD. FOR T AND Q THE LOWER
-!     BOUNDARY CONDITION DEPENDS ON THE SURFACE STATE.
-!     OVER LAND, TWO DIFFERENT REGIMES OF EVAPORATION PREVAIL:
-!     A STOMATAL RESISTANCE DEPENDENT ONE OVER THE VEGETATED PART
-!     AND A SOIL RELATIVE HUMIDITY DEPENDENT ONE OVER THE
-!     BARE SOIL PART OF THE GRID MESH.
-!     POTENTIAL EVAPORATION TAKES PLACE OVER THE SEA, THE SNOW
-!     COVERED PART AND THE LIQUID WATER COVERED PART OF THE
-!     GRID MESH AS WELL AS IN CASE OF DEW DEPOSITION.
-!          FINALLY ONE RETURNS TO THE VARIABLE TEMPERATURE TO COMPUTE
-!     ITS TENDENCY AND THE LATER IS MODIFIED BY THE DISSIPATION'S EFFECT
-!     (ONE ASSUMES NO STORAGE IN THE TURBULENT KINETIC ENERGY RANGE) AND
-!     THE EFFECT OF MOISTURE DIFFUSION ON CP. Z0 IS UPDATED AND THE
-!     SURFACE FLUXES OF T AND Q AND THEIR DERIVATIVES ARE PREPARED AND
-!     STORED LIKE THE DIFFERENCE BETWEEN THE IMPLICITELY OBTAINED
-!     CP(Q)T+GZ AND CP(Q)T AT THE SURFACE.
-
-!     EXTERNALS.
-!     ----------
-
-!     *VDFMAIN1S* CALLS SUCESSIVELY:
-!         *SURFEXCDRIVER*
-!         *VDFEXCU*
-!         *VDFDIFM*
-!         *VDFDIFH*
-!         *VDFDIFC*
-!         *VDFINCR*
-!         *VDFSDRV*
-!         *VDFPPCFL*
-!         *VDFUPDZ0*
-
-!     REFERENCE.
-!     ----------
-
-!          SEE VERTICAL DIFFUSION'S PART OF THE MODEL'S DOCUMENTATION
-!     FOR DETAILS ABOUT THE MATHEMATICS OF THIS ROUTINE.
-
-!     ------------------------------------------------------------------
-
 USE PARKIND1  ,ONLY : JPIM     ,JPRB       ,JPRD
 USE YOMHOOK   ,ONLY : LHOOK    ,DR_HOOK, JPHOOK
 
@@ -639,7 +351,6 @@ USE YOETHF   , ONLY : R2ES     ,R3LES    ,R3IES    ,R4LES    ,&
 USE YOMJFH   , ONLY : N_VMASS
 USE YOEPHY   , ONLY : LVDFTRAC, LBLEND 
 USE YOMGF1S  , ONLY : RALT
-
 USE YOERDI   , ONLY : RCARDI ! C-TESSEL
 USE YOMDPHY  , ONLY : YDSURF
 USE YOMCST   , ONLY : RSIGMA
@@ -679,6 +390,7 @@ INTEGER(KIND=JPIM),INTENT(IN)    :: KTVH(KLON)
 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVCO2S 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFCO2S
+INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVBVOCS 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHVVEGS 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KDHFVEGS
 
@@ -689,8 +401,14 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PCVH(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCUR(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIL(KLON) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIH(KLON)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAILP(KLON) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIHP(KLON)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PAVGPAR(KLON)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PISOP_EP(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFWET(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAT(KLON)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PCIL(KLON)
+LOGICAL           ,INTENT(IN)    :: LESNICE
 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PMU0(KLON)
 
@@ -702,10 +420,10 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PUM1(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PVM1(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTM1(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PQM1(KLON,KLEV)
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PCM1(KLON,KLEV,KTRAC) 
 !1s REAL(KIND=JPRB)   ,INTENT(IN)    :: PLM1(KLON,KLEV)
 !1s REAL(KIND=JPRB)   ,INTENT(IN)    :: PIM1(KLON,KLEV)
 !1s REAL(KIND=JPRB)   ,INTENT(IN)    :: PAM1(KLON,KLEV)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PCM1(KLON,KLEV,KTRAC) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PAPHM1(KLON,0:KLEV)
 !1s REAL(KIND=JPRB)   ,INTENT(IN)    :: PAPM1(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PGEOM1(KLON,KLEV)
@@ -733,6 +451,8 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PUCURR(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PVCURR(KLON)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSKRAD(KLON) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCFLX(KLON,KTRAC)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP2(:,:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP3(:,:,:)
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PZ0M(KLON) 
 REAL(KIND=JPRB)   ,INTENT(INOUT) :: PZ0H(KLON) 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PVDIS(KLON) 
@@ -797,9 +517,11 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   :: PRSOIL_STR(KLON)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PRECO(KLON)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PCO2FLUX(KLON)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PCH4FLUX(KLON)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PBVOCFLUX(KLON,KDHVBVOCS)
 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHVEGS(KLON,KVTYPES,KDHVVEGS+KDHFVEGS) 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHCO2S(KLON,KVTYPES,KDHVCO2S+KDHFCO2S)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PDHBVOCS(KLON,KVTYPES,KDHVBVOCS)
 
 !*         0.2    LOCAL VARIABLES
 
@@ -873,8 +595,15 @@ REAL(KIND=JPHOOK) ::    ZHOOK_HANDLE
 REAL(KIND=JPRB) ::    ZTHKICE(KLON),ZSNTICE(KLON),PRPLRG
 REAL(KIND=JPRB) ::    ZATMCO2(KLON)
 
+REAL(KIND=JPRB) ::    ZPPFD_TOA
+INTEGER(KIND=JPIM)                  :: IMONTH0, IDAY0, IYEAR0, ILMONTHS(12)
+INTEGER(KIND=JPIM)                  :: IMONTH, IDAY, IYEAR
+REAL(KIND=JPRB)                     :: ZDOY
+
+
 !LOGICAL         ::    LNEMOLIMTHK
 LOGICAL         ::    LSICOUP
+LOGICAL         ::    LDSICE(KLON)
 
 REAL(KIND=JPRB) ::  ZPGP2DSPP(KLON)
 
@@ -917,6 +646,7 @@ PANDAYVT(KIDIA:KFDIA,:)=0.0_JPRB
 PANFMVT(KIDIA:KFDIA,:)=0.0_JPRB
 PDHVEGS(KIDIA:KFDIA,:,:)=0.0_JPRB
 PDHCO2S(KIDIA:KFDIA,:,:)=0.0_JPRB
+PDHBVOCS(KIDIA:KFDIA,:,:)=0.0_JPRB
 
 PAN(KIDIA:KFDIA)=0.0_JPRB
 PAG(KIDIA:KFDIA)=0.0_JPRB
@@ -925,17 +655,18 @@ PRSOIL_STR(KIDIA:KFDIA)=0.0_JPRB
 PRECO(KIDIA:KFDIA)=0.0_JPRB
 PCO2FLUX(KIDIA:KFDIA)=0.0_JPRB
 PCH4FLUX(KIDIA:KFDIA)=0.0_JPRB
+PBVOCFLUX(KIDIA:KFDIA,:)=0.0_JPRB
 
 !*         1.0  Fixed fluxes for flux boundary condition ([W/m^2] downward)
 
 LLSFCFLX = .FALSE.
-ZEXTSHF  = 0.0   ! SPECIFY SURFACE FLUX SENSIBLE
-ZEXTLHF  = 0.0   ! SPECIFY SURFACE FLUX LATENT
-Z10NU(KIDIA:KFDIA)=0. 
-Z10NV(KIDIA:KFDIA)=0.
-ZUST(KIDIA:KFDIA)=0.
-ZUSTOKES(KIDIA:KFDIA)=0.
-ZVSTOKES(KIDIA:KFDIA)=0.
+ZEXTSHF  = 0.0_JPRB   ! SPECIFY SURFACE FLUX SENSIBLE
+ZEXTLHF  = 0.0_JPRB   ! SPECIFY SURFACE FLUX LATENT
+Z10NU(KIDIA:KFDIA)=0._JPRB 
+Z10NV(KIDIA:KFDIA)=0._JPRB
+ZUST(KIDIA:KFDIA)=0._JPRB
+ZUSTOKES(KIDIA:KFDIA)=0._JPRB
+ZVSTOKES(KIDIA:KFDIA)=0._JPRB
 
 IF (LLSFCFLX) THEN
   ZFSH1D(KIDIA:KFDIA) = ZEXTSHF
@@ -982,11 +713,21 @@ DO JK=1,KLEV
   ENDDO
 ENDDO
 
+!*         1.4 EMIS_BVOC related input parameters
+! simply specify default value (not used)
+ZPPFD_TOA=3000._JPRB
+
+
 !*         2.  Compute all surface related quantities
 !          ------------------------------------------
 
 !! OFFLINE only
 LSICOUP=.FALSE.
+IF (LESNICE)THEN
+  LDSICE(:)=.TRUE.
+ELSE
+  LDSICE(:)=.FALSE.
+ENDIF
 !LNEMOLIMTHK=.FALSE.
 ZSNTICE(:) = 0.0_JPRB
 ZTHKICE(:) = 273._JPRB
@@ -1001,11 +742,17 @@ CALL SURFEXCDRIVER(YDSURF,CDCONF=CDCONF, &
  & KSTEP=KSTEP, KLEVSN=KLEVSN, KLEVI=KLEVI, LDLAND=LDLAND, KDHVTLS=KDHVTLS, KDHFTLS=KDHFTLS, &
  & KDHVTSS=KDHVTSS, KDHFTSS=KDHFTSS, KDHVTTS=KDHVTTS, KDHFTTS=KDHFTTS, &
  & KDHVTIS=KDHVTIS, KDHFTIS=KDHFTIS, K_VMASS=N_VMASS, &
- & KDHVCO2S=KDHVCO2S, KDHFCO2S=KDHFCO2S,KDHVVEGS=KDHVVEGS,KDHFVEGS=KDHFVEGS, &
+ & KDHVCO2S=KDHVCO2S, KDHFCO2S=KDHFCO2S,KDHVBVOCS=KDHVBVOCS,KDHVVEGS=KDHVVEGS,KDHFVEGS=KDHFVEGS, &
  & PTSTEP=PTSPHY,PTSTEPF=PTSPHY, &
+ & PPPFD_TOA=ZPPFD_TOA,&
 ! input data, non-tiled
  & KTVL=KTVL, KCO2TYP=KCO2TYP, KTVH=KTVH, PCVL=PCVL, PCVH=PCVH, PCUR=PCUR, &
- & PLAIL=PLAIL, PLAIH=PLAIH, PFWET=PFWET, PLAT=PLAT,&
+ & PLAIL=PLAIL, PLAIH=PLAIH, & 
+ & PLAILP=PLAILP, &
+ & PLAIHP=PLAIHP, &
+ & PAVGPAR=PAVGPAR, &
+ & PISOP_EP=PISOP_EP, &
+ & PFWET=PFWET, PLAT=PLAT,&
  & PSNM=PSNM1M, PRSN=PRSNM1M, &
  & PMU0=PMU0 ,PCARDI=RCARDI, &
  & PUMLEV=PUM1(:,KLEV), PVMLEV=PVM1(:,KLEV), PTMLEV=PTM1(:,KLEV), &
@@ -1015,6 +762,7 @@ CALL SURFEXCDRIVER(YDSURF,CDCONF=CDCONF, &
  & PHLICE=PHLICE,PTLICE=PTLICE,PTLWML=PTLWML, &
  & PTHKICE=ZTHKICE, PSNTICE=ZSNTICE, &
  & PWLMX=PWLMX, PUCURR=PUCURR, PVCURR=PVCURR,PI10FGCV=PI10FGCV, &
+ & PSSDP2=PSSDP2, PSSDP3=PSSDP3, &
 ! input data, soil
  & PTSAM1M=PTSAM1M, PWSAM1M=PWSAM1M, KSOTY=KSOTY,&
 ! input data, tiled
@@ -1038,13 +786,15 @@ CALL SURFEXCDRIVER(YDSURF,CDCONF=CDCONF, &
  & PZDLPP=ZZZDL, &
 ! output data, non-tiled CO2
  & PAN=PAN,PAG=PAG,PRD=PRD,PRSOIL_STR=PRSOIL_STR,PRECO=PRECO,PCO2FLUX=PCO2FLUX,PCH4FLUX=PCH4FLUX,&
+! output data: Biogenic VOC (BVOC) emissions
+ & PBVOCFLUX=PBVOCFLUX, &
  & PWETB=ZWETB, PWETL=ZWETL, PWETLU=ZWETLU, PWETH=ZWETH, PWETHS=ZWETHS, & 
 ! output data, diagnostics
  & PDHTLS=PDHTLS, PDHTSS=PDHTSS, PDHTTS=PDHTTS, PDHTIS=PDHTIS, &
- & PDHVEGS=PDHVEGS,PEXDIAG=PEXDIAG,PDHCO2S=PDHCO2S, &
+ & PDHVEGS=PDHVEGS,PEXDIAG=PEXDIAG,PDHCO2S=PDHCO2S,PDHBVOCS=PDHBVOCS, &
  & PRPLRG=PRPLRG, &
 ! LIM switch
- & LSICOUP=LSICOUP, LBLEND=LBLEND &
+ & LSICOUP=LSICOUP,LDSICE=LDSICE , LBLEND=LBLEND &
 ! & LNEMOLIMTHK=LNEMOLIMTHK &
  & )
 
@@ -1131,7 +881,7 @@ DO JK=1,KLEV
     ZFACW=R5LES/((ZTUPD(JL,JK)-R4LES)**2)
     ZFACI=R5IES/((ZTUPD(JL,JK)-R4IES)**2)
     ZFAC=ZALFAW(JL,JK)*ZFACW+(1.0_JPRB-ZALFAW(JL,JK))*ZFACI
-    ZESDP=0. ! Emanuel Dutra ZESDP must be defined to calculate next ZCOR 
+    ZESDP=0._JPRB ! Emanuel Dutra ZESDP must be defined to calculate next ZCOR 
     ZCOR=1.0_JPRB/(1.0_JPRB-RETV*ZESDP)
 !     ZDQSDTEMP(JL,JK)=ZFAC*ZCOR*ZQSVAR(JL,JK)  !dqsat/dT
 !     ZCORQS(JL,JK)=MAX(1.0_JPRB,1.0_JPRB+FOELDCPM(ZTUPD(JL,JK))*ZDQSDTEMP(JL,JK))
@@ -1318,8 +1068,8 @@ PRINT *,'ZAHFLTI', ZAHFLTI
 PRINT *,'ZG0', ZG0
 ENDIF
 CALL VDFDIFH1S (KIDIA  , KFDIA  , KLON   , KLEV   , ITOP   , KTILES, KTVL, KTVH, KLEVSN, &
-            & ZTMST  , ZFSH1D , ZFLH1D , LLSFCFLX, &
-            & PFRTI  , PSSRFLTI,PSLRFL , PEMIS  , PEVAPSNW, &
+            & PSSDP2 , ZTMST  , ZFSH1D , ZFLH1D , LLSFCFLX, &
+            & PFRTI  , PCIL,  PSSRFLTI,PSLRFL , PEMIS  , PEVAPSNW, &
             & PHLICE , PTLICE , PTLWML , &
             & ZSLGM1 , PTM1   , PQM1   , ZQTM1  , PAPHM1 , &
             & ZCFH   , ZCFHTI , ZCFQTI , ZMFLX  , ZSLGUH , ZQTUH  , &

@@ -1,11 +1,57 @@
-
-! (C) Copyright 2005- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+MODULE SURFEXCDRIVERS_CTL_MOD
+CONTAINS
+SUBROUTINE SURFEXCDRIVERS_CTL( &
+ &   KIDIA, KFDIA, KLON, KLEVS, KTILES, KSTEP &
+ & , PTSTEP, PRVDIFTS &
+ & , LDSURF2 &
+! input data, non-tiled
+ & , KTVL, KTVH, PCVL, PCVH, PCUR &
+ & , PLAIL, PLAIH &
+ & , PSNM , PRSN &
+ & , PUMLEV, PVMLEV, PTMLEV, PQMLEV, PAPHMS, PGEOMLEV, PCPTGZLEV &
+ & , PSST, PTSKM1M, PCHAR, PSSRFL, PTICE, PTSNOW &
+ & , PWLMX &
+ & , PUCURR, PVCURR &
+! input data, soil
+ & , PTSAM1M, PWSAM1M, KSOTY &
+! input data, tiled
+ & , PFRTI, PALBTI &
+!
+ & , PSSDP2, PSSDP3 &
+ & , YDCST, YDEXC, YDVEG, YDSOIL, YDFLAKE, YDURB & 
+! updated data, tiled
+ & , PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI &
+! updated data, non-tiled
+ & , PZ0M, PZ0H &
+! output data, tiled
+ & , PSSRFLTI, PQSTI, PDQSTI, PCPTSTI, PCFHTI, PCFQTI, PCSATTI, PCAIRTI &
+ & , PZ0MTIW, PZ0HTIW, PZ0QTIW, PQSAPPTI, PCPTSPPTI, PBUOMTI &
+! output data, non-tiled
+ & , PCFMLEV, PKMFL, PKHFL, PKQFL, PEVAPSNW &
+ & , PZ0MW, PZ0HW, PZ0QW, PCPTSPP, PQSAPP, PBUOMPP &
+ & )
+
+USE PARKIND1 , ONLY : JPIM, JPRB
+USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOS_THF  , ONLY : R4LES, R5LES, R2ES, R4IES, R3LES, R3IES, R5IES
+USE YOS_CST  , ONLY : TCST
+USE YOS_EXC  , ONLY : TEXC
+USE YOS_VEG  , ONLY : TVEG
+USE YOS_SOIL , ONLY : TSOIL
+USE YOS_FLAKE, ONLY : TFLAKE
+USE YOS_URB  , ONLY : TURB
+USE VUPDZ0S_MOD
+USE VSURFS_MOD
+USE VEXCSS_MOD
+USE VEVAPS_MOD
 
 !------------------------------------------------------------------------
 
@@ -144,185 +190,6 @@
 
 !------------------------------------------------------------------------
 
-MODULE SURFEXCDRIVERS_CTL_MOD
-CONTAINS
-SUBROUTINE SURFEXCDRIVERS_CTL( &
- &   KIDIA, KFDIA, KLON, KLEVS, KTILES, KSTEP &
- & , PTSTEP, PRVDIFTS &
- & , LDSURF2 &
-! input data, non-tiled
- & , KTVL, KTVH, PCVL, PCVH, PCUR &
- & , PLAIL, PLAIH &
- & , PSNM , PRSN &
- & , PUMLEV, PVMLEV, PTMLEV, PQMLEV, PAPHMS, PGEOMLEV, PCPTGZLEV &
- & , PSST, PTSKM1M, PCHAR, PSSRFL, PTICE, PTSNOW &
- & , PWLMX &
-! input data, soil
- & , PTSAM1M, PWSAM1M, KSOTY &
-! input data, tiled
- & , PFRTI, PALBTI &
-!
- & , YDCST, YDEXC, YDVEG, YDSOIL, YDFLAKE, YDURB & 
-! updated data, tiled
- & , PUSTRTI, PVSTRTI, PAHFSTI, PEVAPTI, PTSKTI &
-! updated data, non-tiled
- & , PZ0M, PZ0H &
-! output data, tiled
- & , PSSRFLTI, PQSTI, PDQSTI, PCPTSTI, PCFHTI, PCFQTI, PCSATTI, PCAIRTI &
- & , PZ0MTIW, PZ0HTIW, PZ0QTIW, PQSAPPTI, PCPTSPPTI, PBUOMTI &
-! output data, non-tiled
- & , PCFMLEV, PKMFL, PKHFL, PKQFL, PEVAPSNW &
- & , PZ0MW, PZ0HW, PZ0QW, PCPTSPP, PQSAPP, PBUOMPP &
- & )
-
-USE PARKIND1 , ONLY : JPIM, JPRB
-USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
-USE YOS_THF  , ONLY : R4LES, R5LES, R2ES, R4IES, R3LES, R3IES, R5IES
-USE YOS_CST  , ONLY : TCST
-USE YOS_EXC  , ONLY : TEXC
-USE YOS_VEG  , ONLY : TVEG
-USE YOS_SOIL , ONLY : TSOIL
-USE YOS_FLAKE, ONLY : TFLAKE
-USE YOS_URB  , ONLY : TURB
-USE VUPDZ0S_MOD
-USE VSURFS_MOD
-USE VEXCSS_MOD
-USE VEVAPS_MOD
-
-!------------------------------------------------------------------------
-
-!  PURPOSE:
-!    Routine SURFEXCDRIVERS controls the ensemble of routines that prepare
-!    the surface exchange coefficients and associated surface quantities
-!    needed for the solution of the vertical diffusion equations. 
-
-!  SURFEXCDRIVERS is called by VDFMAINS
-
-!  METHOD:
-!    This routine is only a shell needed by the surface library
-!    externalisation.
-
-!  AUTHOR:
-!    P. Viterbo       ECMWF May 2005   
-
-!  REVISION HISTORY:
-!    M. Janiskova     27/06/2005 removed option for MASS vector functions
-!                                not use in correcsponding TL/AD
-!    A.Beljaars       10/12/2005 TOFD
-!    M. Janiskova     10/03/2006 call for simplified routines (suffix s)
-!                                instead of full NL routines
-!    G. Balsamo       03/07/2006 Add soil type
-!    M. Janiskova     21/05/2007 clean-up of roughness length initialization
-!    S. Boussetta/G.Balsamo May 2009 Add lai
-!    M. Janiskova     July 2011->2013  modified computation of snow evaporation
-!    M. Janiskova     Jan 2015   use previous time step fluxes for heat&momentum
-!    J. McNorton      24/08/2022 urban tile
-
-!  INTERFACE: 
-
-!    Integers (In):
-!      KIDIA    :    Begin point in arrays
-!      KFDIA    :    End point in arrays
-!      KLON     :    Length of arrays
-!      KLEVS    :    Number of soil layers
-!      KTILES   :    Number of tiles
-!      KSTEP    :    Time step index
-!      KTVL     :    Dominant low vegetation type
-!      KTVH     :    Dominant high vegetation type
-!      KSOTY    :    SOIL TYPE                                        (1-7)
-
-!    Reals (In):
-!      PTSTEP   :    Timestep
-!      PRVDIFTS :    Semi-implicit factor for vertical diffusion discretization
-
-!    Reals with tile index (In): 
-!      PFRTI    :    TILE FRACTIONS                                   (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-!      PALBTI   :    Tile albedo                                      (0-1)
-
-!    Reals independent of tiles (In):
-!      PCVL     :    LOW VEGETATION COVER                             -  
-!      PCVH     :    HIGH VEGETATION COVER                            -  
-!      PCUR     :    URBAN COVER                                      - 
-!      PLAIL    :    LOW VEGETATION LAI
-!      PLAIH    :    HIGH VEGETATION LAI
-
-!  Logical:
-!      LDSURF2  :    TRUE when simplified surface scheme called
-
-!      PUMLEV   :    X-VELOCITY COMPONENT, lowest atmospheric level   m/s
-!      PVMLEV   :    Y-VELOCITY COMPONENT, lowest atmospheric level   m/s
-!      PTMLEV   :    TEMPERATURE,   lowest atmospheric level          K
-!      PQMLEV   :    SPECIFIC HUMIDITY                                kg/kg
-!      PAPHMS   :    Surface pressure                                 Pa
-!      PGEOMLEV :    Geopotential, lowest atmospehric level           m2/s2
-!      PCPTGZLEV:    Geopotential, lowest atmospehric level           J/kg
-!      PSST     :    (OPEN) SEA SURFACE TEMPERATURE                   K
-!      PTSKM1M  :    SKIN TEMPERATURE                                 K
-!      PCHAR    :    "EQUIVALENT" CHARNOCK PARAMETER                  -
-!      PSSRFL   :    NET SHORTWAVE RADIATION FLUX AT SURFACE          W/m2
-!      PTSAM1M  :    SURFACE TEMPERATURE                              K
-!      PWSAM1M  :    SOIL MOISTURE ALL LAYERS                         m**3/m**3
-!      PTICE    :    Ice temperature, top slab                        K
-!      PTSNOW   :    Snow temperature                                 K
-!      PWLMX    :    Maximum interception layer capacity              kg/m**2
-
-!    Reals with tile index (In/Out):
-!      PUSTRTI  :    SURFACE U-STRESS                                 N/m2 
-!      PVSTRTI  :    SURFACE V-STRESS                                 N/m2
-!      PAHFSTI  :    SURFACE SENSIBLE HEAT FLUX                       W/m2
-!      PEVAPTI  :    SURFACE MOISTURE FLUX                            KG/m2/s
-!      PTSKTI   :    SKIN TEMPERATURE                                 K
-
-!    Reals independent of tiles (In/Out):
-!      PZ0M     :    AERODYNAMIC ROUGHNESS LENGTH                     m
-!      PZ0H     :    ROUGHNESS LENGTH FOR HEAT                        m
-
-!    Reals with tile index (Out):
-!      PSSRFLTI :    Tiled NET SHORTWAVE RADIATION FLUX AT SURFACE    W/m2
-!      PQSTI    :    Tiled SATURATION Q AT SURFACE                    kg/kg
-!      PDQSTI   :    Tiled DERIVATIVE OF SATURATION Q-CURVE           kg/kg/K
-!      PCPTSTI  :    Tiled DRY STATIC ENERGY AT SURFACE               J/kg
-!      PCFHTI   :    Tiled EXCHANGE COEFFICIENT AT THE SURFACE        ????
-!      PCFQTI   :    Tiled EXCHANGE COEFFICIENT AT THE SURFACE        ????
-!      PCSATTI  :    MULTIPLICATION FACTOR FOR QS AT SURFACE          -
-!                      FOR SURFACE FLUX COMPUTATION
-!      PCAIRTI  :    MULTIPLICATION FACTOR FOR Q AT  LOWEST MODEL     - 
-!                      LEVEL FOR SURFACE FLUX COMPUTATION
-
-!    Reals independent of tiles (Out):
-!      PCFMLEV  :    PROP. TO EXCH. COEFF. FOR MOMENTUM               ????
-!                     (C-STAR IN DOC.) (SURFACE LAYER ONLY)
-!      PKMFL    :    Kinematic momentum flux                          ????
-!      PKHFL    :    Kinematic heat flux                              ????
-!      PKQFL    :    Kinematic moisture flux                          ????
-!      PEVAPSNW :    Evaporation from snow under forest               kgm-2s-1
-!      PZ0MW    :    Roughness length for momentum, WMO station       m
-!      PZ0HW    :    Roughness length for heat, WMO station           m
-!      PZ0QW    :    Roughness length for moisture, WMO station       m
-!      PCPTSPP  :    Cp*Ts for post-processing of weather parameters  J/kg
-!      PQSAPP   :    Apparent surface humidity for post-processing    kg/kg
-!                     of weather parameters
-!      PBUOMPP  :    Buoyancy flux, for post-processing of gustiness  ???? 
-
-
-!     EXTERNALS.
-!     ----------
-
-!     ** SURFEXCDRIVERS_CTL CALLS SUCCESSIVELY:
-!         *VUPDZ0S*
-!         *VSURFS*
-!         *VEXCSS*
-!         *VEVAPS*
-
-!  DOCUMENTATION:
-!    See Physics Volume of IFS documentation
-
-!------------------------------------------------------------------------
-
 IMPLICIT NONE
 
 ! Declaration of arguments
@@ -361,10 +228,14 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSRFL(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTICE(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSNOW(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PWLMX(:) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PUCURR(:) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PVCURR(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSAM1M(:,:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PWSAM1M(:,:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFRTI(:,:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PALBTI(:,:) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP2(:,:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP3(:,:,:)
 TYPE(TCST)        ,INTENT(IN)    :: YDCST
 TYPE(TEXC)        ,INTENT(IN)    :: YDEXC
 TYPE(TVEG)        ,INTENT(IN)    :: YDVEG
@@ -444,7 +315,7 @@ ASSOCIATE(RCPD=>YDCST%RCPD, RD=>YDCST%RD, RETV=>YDCST%RETV, RG=>YDCST%RG, &
  & RSIGMA=>YDCST%RSIGMA, RTT=>YDCST%RTT, &
  & REPDU2=>YDEXC%REPDU2, RKAP=>YDEXC%RKAP, RZ0ICE=>YDEXC%RZ0ICE, &
  & RALFMAXSN=>YDSOIL%RALFMAXSN, &
- & RVTRSR=>YDVEG%RVTRSR, RVZ0M=>YDVEG%RVZ0M,LEURBAN=>YDURB%LEURBAN)
+ & RVTRSR=>YDVEG%RVTRSR,LEURBAN=>YDURB%LEURBAN)
 
 ZCONS1=1./(RG*PTSTEP)
 
@@ -472,8 +343,9 @@ CALL VUPDZ0S(KIDIA,KFDIA,KLON,KTILES,KSTEP,&
      & PTMLEV,PQMLEV,PAPHMS,PGEOMLEV,ZDSN,&
      & PUSTRTI,PVSTRTI,PAHFSTI,PEVAPTI,&
      & PTSKTI,PCHAR,PFRTI, &
-     & YDCST,YDEXC,YDVEG,YDFLAKE,YDURB, &
-     & ZZ0MTI,ZZ0HTI,ZZ0QTI,ZBUOMTI,ZZDLTI,ZRAQTI)
+     & PSSDP2,YDCST,YDEXC,YDVEG,YDFLAKE,YDURB, &
+     & ZZ0MTI,ZZ0HTI,ZZ0QTI,ZBUOMTI,ZZDLTI,ZRAQTI, &
+     & PUCURR,PVCURR)
 
 !*         1.3  FIND DOMINANT SURFACE TYPE parameters for postprocessing
 
@@ -599,7 +471,7 @@ DO JTILE=1,KTILES
    & PTMLEV,PQMLEV,PAPHMS,&
    & PTSKTI(:,JTILE),PWSAM1M,PTSAM1M,KSOTY,&
    & ZSRFD,ZRAQTI(:,JTILE),&
-   & YDCST,YDVEG,YDSOIL,&
+   & PSSDP2,PSSDP3,YDCST,YDVEG,YDSOIL,&
    & ZQSATI(:,JTILE),PQSTI(:,JTILE),PDQSTI(:,JTILE),&
    & ZWETB,PCPTSTI(:,JTILE),ZWETL,ZWETH,ZWETHS)
 ENDDO
@@ -615,6 +487,7 @@ DO JTILE=1,KTILES
    & PCPTSTI(:,JTILE),ZQSATI(:,JTILE),&
    & ZZ0MTI(:,JTILE),ZZ0HTI(:,JTILE),&
    & ZZ0QTI(:,JTILE),ZBUOMTI(:,JTILE),&
+   & PUCURR,PVCURR,&
    & YDCST,YDEXC,&
    & ZCFMTI(:,JTILE),PCFHTI(:,JTILE),&
    & PCFQTI(:,JTILE))

@@ -74,6 +74,7 @@ SUBROUTINE CNT0(LDCOUPACTIVE,KCOMM)
 !      P. Lopez     12-Oct-2018   Passed YDFPOS to CTL1
 !       2019-04-26, Adrien Napoly and J.M. Piriou: 933 configuration operates both "old" 931 & 932.
 !      R. El Khatib  22-Jun-2022 pruning of conf. 901
+!      R. El Khatib  11-Aug-2023 final pruning of conf. 901
 !     ------------------------------------------------------------------
 
 USE PARKIND1        , ONLY : JPRD, JPIM, JPRB, JPIB
@@ -143,13 +144,13 @@ TYPE(TFPOS) :: YLFPOS
 #include "cprep3.intfb.h"
 #include "cprep4.intfb.h"
 #include "cseaice.intfb.h"
-#include "hseaice.intfb.h"
 #include "ctl1.intfb.h"
 #include "cun1.intfb.h"
 #include "cva1.intfb.h"
 #include "gstats_output_ifs.intfb.h"
 #include "incli0.intfb.h"
 #include "csstbld.intfb.h"
+#include "cocean.intfb.h"
 #include "su0yoma.intfb.h"
 #include "su0yomb.intfb.h"
 #include "final_stats.intfb.h"
@@ -298,9 +299,9 @@ ELSEIF (NCONF == 931) THEN
 ELSEIF (NCONF == 932) THEN
   CALL CSEAICE(YRGEOMETRY,YRMODEL%YRML_PHY_MF%YRPHY1)
 ELSEIF (NCONF == 933) THEN
-  CALL CSEAICE(YRGEOMETRY,YRMODEL%YRML_PHY_MF%YRPHY1)
-  IF(MYPROC==1) CALL HSEAICE(YRGEOMETRY)
+  IF(MYPROC==1) CALL COCEAN(YRGEOMETRY)
   IF(MYPROC==1) CALL CSSTBLD(YRGEOMETRY)
+  CALL CSEAICE(YRGEOMETRY,YRMODEL%YRML_PHY_MF%YRPHY1)
 ELSEIF (NCONF /= 903 .AND. NCONF /= 904) THEN
   WRITE(UNIT=NULOUT,FMT='('' ERROR CNT0  JOB'',2I6)')ICONFI,NCONF
   CALL ABOR1('CALLED IN CNT0')
@@ -336,7 +337,7 @@ IF(.NOT.LMPOFF) THEN
 
   IF (NCONF /= 903 .AND. NCONF /= 904) THEN
     CALL MTRAJ_DELETE(YRMTRAJ)
-    IF (NCONF /= 901) CALL FIELDS_DELETE(YRFIELDS)
+    CALL FIELDS_DELETE(YRFIELDS)
     CALL GEOMETRY_DELETE(YRGEOMETRY)
     CALL MODEL_DELETE(YRMODEL)
 !!  IF(ALLOCATED(YLODB)) CALL YLODB%DESTROY() -- blows up with Cray CCE 8.6.2 in RAPS17 -- harmless to comment out ?

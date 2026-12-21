@@ -26,7 +26,7 @@ SUBROUTINE INCFPF(KNFG,KNFD,KFLDOFF,KBFA,KFPROMA,KFIELDS,KBLOCKS,KLAST,KGPG,KGPD
 !        KLAST  : last rank of each block (in output array)
 !        KGPG   : global number of gridpoints (in output array)
 !        KGPD   : number of gridpoints for each MPI task (in output arrays)
-!        KGPIND : KGPIND(i,j)=k means : i-th gridpoint on j-th processor is k-th global gp
+!        KGPIND : global address of each local gridpoint for each task
 !        PREALG : field-distributed gridpoints (input)
 !        PGP    : sliced and gridpoint-distributed fields (output)
 
@@ -51,6 +51,7 @@ SUBROUTINE INCFPF(KNFG,KNFD,KFLDOFF,KBFA,KFPROMA,KFIELDS,KBLOCKS,KLAST,KGPG,KGPD
 
 !     Modifications.
 !     --------------
+!      R. El Khatib 26-Aug-2022 Memory saving
 !     -------------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -72,7 +73,7 @@ INTEGER(KIND=JPIM), INTENT(IN)  :: KBLOCKS
 INTEGER(KIND=JPIM), INTENT(IN)  :: KLAST(KBLOCKS)
 INTEGER(KIND=JPIM), INTENT(IN)  :: KGPG 
 INTEGER(KIND=JPIM), INTENT(IN)  :: KGPD(NPROC) 
-INTEGER(KIND=JPIM), INTENT(IN)  :: KGPIND(MAXVAL(KGPD),NPROC) 
+INTEGER(KIND=JPIM), INTENT(IN)  :: KGPIND(KGPG) 
 REAL(KIND=JPRB),    INTENT(IN)  :: PREALG(KGPG,KNFD(MYPROC))
 REAL(KIND=JPRB),    INTENT(INOUT) :: PGP(KFPROMA,KFIELDS,KBLOCKS) 
 
@@ -80,7 +81,7 @@ REAL(KIND=JPRB),    INTENT(INOUT) :: PGP(KFPROMA,KFIELDS,KBLOCKS)
 
 INTEGER(KIND=JPIM) :: JROC, IRSND, IOFFPROC, JI, JFLD, JFP, JBL
 INTEGER(KIND=JPIM) :: IREQRCV(NPROC), IREQSND(NPROC) ! maximum possible number of recv/send requests
-INTEGER(KIND=JPIM) :: IREQINDX(NPROC), JNR, INR, IRRCV
+INTEGER(KIND=JPIM) :: IREQINDX(NPROC), JNR, INR, IRRCV, IOFF(NPROC)
 
 REAL(KIND=JPRB) :: ZSENDBUF(KGPG*KNFD(MYPROC)) ! Send buffer
 REAL(KIND=JPRB) :: ZRECVBUF(KGPD(MYPROC),KNFG) ! Recv buffer
@@ -111,6 +112,11 @@ ENDDO
 
 !      1.2 pack and send chunks of fields
 
+IOFF(1)=0
+DO JROC=2,NPROC
+  IOFF(JROC)=IOFF(JROC-1)+KGPD(JROC-1)
+ENDDO
+
 IRSND=0
 IOFFPROC=0
 DO JROC = 1, NPROC
@@ -119,7 +125,7 @@ DO JROC = 1, NPROC
 !$OMP PARALLEL DO PRIVATE(JFLD,JI)
     DO JFLD=1,KNFD(MYPROC)
       DO JI=1,KGPD(JROC)
-        ZSENDBUF(JI+(JFLD-1)*KGPD(JROC)+IOFFPROC)=PREALG(KGPIND(JI,JROC),JFLD)
+        ZSENDBUF(JI+(JFLD-1)*KGPD(JROC)+IOFFPROC)=PREALG(KGPIND(JI+IOFF(JROC)),JFLD)
       ENDDO
     ENDDO
 !$OMP END PARALLEL DO
@@ -136,7 +142,7 @@ ENDDO
 DO JFLD=1,KNFD(MYPROC)
   DO JBL=1,KBLOCKS
     DO JFP=1,KLAST(JBL)
-      PGP(JFP,KBFA-1+KFLDOFF(MYPROC)+JFLD,JBL)=PREALG(KGPIND(JFP+KFPROMA*(JBL-1),MYPROC),JFLD)
+      PGP(JFP,KBFA-1+KFLDOFF(MYPROC)+JFLD,JBL)=PREALG(KGPIND(JFP+KFPROMA*(JBL-1)+IOFF(MYPROC)),JFLD)
     ENDDO
   ENDDO
 ENDDO

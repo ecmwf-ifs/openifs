@@ -79,7 +79,7 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------
 
-#include "gprcp.intfb.h"
+#include "gprcp_pgfl.intfb.h"
 
 !     ------------------------------------------------------------------
 
@@ -96,7 +96,7 @@ ASSOCIATE(NDIM=>YGFL%NDIM, &
 IST =KSTART
 IEND=KPROF
 
-CALL GPRCP(NPROMA,IST,IEND,NFLEVG,PR=ZR,PGFL=PGFL)
+CALL GPRCP_PGFL(NPROMA,IST,IEND,NFLEVG,PR=ZR,PGFL=PGFL)
 
 DO JLEV = 1, NFLEVG
   DO JROF = IST, IEND

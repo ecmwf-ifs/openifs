@@ -44,6 +44,7 @@ SUBROUTINE SUDIMF2(YDML_GCONF,YDDYNA)
 ! Modifications
 ! -------------
 !      K. Yessad (July 2014): Move some variables.
+!      R. El Khatib  22-Jun-2022 pruning of conf. 901
 !     ------------------------------------------------------------------
 
 USE MODEL_GENERAL_CONF_MOD , ONLY : MODEL_GENERAL_CONF_TYPE
@@ -82,7 +83,7 @@ IF (ANY(SPREAD(NCONF,1,4) == (/923,931,932,933/))) THEN
   IWIND =0
 ENDIF
 
-IF(LR3D .OR. ANY(SPREAD(NCONF,1,2) == (/701,901/))) THEN  
+IF(LR3D .OR. NCONF==701) THEN  
   IFD2DD=1
   IF(LRUBC) THEN
     IFD2DU=1

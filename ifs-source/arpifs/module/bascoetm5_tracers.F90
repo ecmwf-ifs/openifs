@@ -12,7 +12,6 @@
 MODULE BASCOETM5_TRACERS
 
 USE PARKIND1, ONLY : JPIM, JPRB
-USE TM5_CHEM_MODULE, ONLY : NTEMP
 
 IMPLICIT NONE
 
@@ -152,22 +151,17 @@ SAVE
   ! Volcanic SO2 tracer, initialize to -999
   INTEGER(KIND=JPIM) :: IVSO2 = -999
 
-  ! Dummy index to track jo2 budget (but it doesn't work). Keep io2 < NCHEM+3
-  INTEGER(KIND=JPIM), PARAMETER :: IO2 = NTRACE + 2
-  INTEGER(KIND=JPIM)            :: IACID, IAIR
-
-  REAL(KIND=JPRB),dimension(NTRACE,NTEMP) :: HENRY   ! heterogeneous removal rates
 
   ! Boundary conditions at surface for stratospheric species in IFS(CB05BASCOE)
   ! which currently don't feature emissions (!)
   ! The corresponding list for IFS(BASCOE)-only experiments is given in 'bascoe_module'.
-  INTEGER(KIND=JPIM), PARAMETER  :: NBC = 19
+  INTEGER(KIND=JPIM), PARAMETER  :: NBC = 20
 
   INTEGER(KIND=JPIM),DIMENSION(NBC), PARAMETER ::BASCOE_BC=(/ &
   & IN2O   , ICFC11 , ICFC12 , ICFC113, ICFC114, &
   & ICFC115, ICH2BR2, ICCL4 , ICH3CCL3, IHCFC22, &
   & IHA1301, IHA1211, ICH3Br, ICHBR3  , ICH3CL , &
-  & ICO2   , IBRO   , IHBR,   IOCS    /)
+  & ICO2   , IBRO   , IHBR,   IOCS    , IH2      /)
   CHARACTER (LEN = 12), PARAMETER, DIMENSION(NBC) :: BASCOE_BCNAME = &
      &      (/"n2o         " , &
      &        "cfc11       " , &
@@ -187,7 +181,8 @@ SAVE
      &        "co2         " , &
      &        "bro         " , &
      &        "hbr         " , &
-     &        "ocs         " /)
+     &        "ocs         " , &
+     &        "h2          " /)
 
   ! Just a simple parameter, taken from BASCOE field for 2008
   ! Units in [mole/mole]
@@ -195,20 +190,20 @@ SAVE
   &  3.27E-7 , 2.33E-10, 5.20E-10, 7.27E-11, 1.63E-11, &
   &  8.43E-12, 1.17E-12, 83.2E-12, 3.70E-12, 2.29E-10, &
   &  3.30E-12, 3.75E-12, 6.65E-12, 1.17E-12, 5.34E-10, &
-  &  400.E-6 , 0.10E-12, 0.10E-12, 266.E-12 /)
+  &  400.E-6 , 0.10E-12, 0.10E-12, 266.E-12 ,5.5E-7  /)
   
   !adopt Meinshausen mean surface data (mole fraction) for 1750 / 1850
   REAL(KIND=JPRB) , DIMENSION(NBC), PARAMETER ::BASCOE_BCVAL_1750=(/ &
   &  2.74E-7 , 0.00E-10, 0.00E-10, 0.00E-11, 0.00E-12, &
   &  0.00E-12, 1.20E-12, 2.94E-14, 0.00E-11, 0.00E-10, &
   &  0.00E-12, 0.00E-12, 5.30E-12, 1.20E-12, 4.57E-10, &
-  &  277.E-6 , 0.00E-12, 0.00E-12, 266.E-12 /)
+  &  277.E-6 , 0.00E-12, 0.00E-12, 266.E-12, 4.0E-7    /)
 
   REAL(KIND=JPRB) , DIMENSION(NBC), PARAMETER ::BASCOE_BCVAL_1850=(/ &
   &  2.73E-7 , 0.00E-10, 0.00E-10, 0.00E-11, 0.00E-12, &
   &  0.00E-10, 1.20E-12, 2.94E-14, 0.00E-11, 0.00E-10, &
   &  0.00E-12, 0.00E-12, 5.30E-12, 1.20E-12, 4.57E-10, &
-  &  284.E-6 , 0.00E-12, 0.00E-12, 266.E-12 /)
+  &  284.E-6 , 0.00E-12, 0.00E-12, 266.E-12, 4.5E-7   /)
  
 
 END MODULE BASCOETM5_TRACERS

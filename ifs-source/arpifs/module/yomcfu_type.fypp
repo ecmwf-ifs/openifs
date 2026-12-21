@@ -1,0 +1,176 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+MODULE YOMCFU_TYPE
+
+USE PARKIND1  ,ONLY : JPIM, JPRB
+USE YOMHOOK   ,ONLY : LHOOK, JPHOOK, DR_HOOK
+
+USE TYPE_FLUXES, ONLY : FLUXES_DESCRIPTOR
+USE PTRGFU, ONLY : TCFUPTR
+USE FIELD_MODULE, ONLY: FIELD_2RB, FIELD_3RB
+USE FIELD_FACTORY_MODULE, ONLY: FIELD_NEW, FIELD_DELETE
+
+IMPLICIT NONE
+
+PRIVATE
+
+SAVE
+
+#:include "ptrgfu_list.hypp"
+
+!     ------------------------------------------------------------
+
+!*    Contains variables to control activation of cumulated fluxes.
+
+INTEGER(KIND=JPIM), PARAMETER, PUBLIC :: JPFUST=40    ! maximum number of timesteps where CFU can be activated
+
+TYPE, PUBLIC :: TCFU_KEYS
+
+LOGICAL :: LCUMFU  = .FALSE.                  ! controls switch on/off all CFU
+LOGICAL :: LSTRD   = .FALSE.                  ! activates gravity wave drag momentum CFU if .T.
+LOGICAL :: LSTRC   = .FALSE.                  ! activates contribution of convection to U, V, q and (cp T) CFU if .T.
+LOGICAL :: LSTRT   = .FALSE.                  ! activates contribution of turbulence to U, V, q and (cp T) CFU if .T.
+LOGICAL :: LFPLC   = .FALSE.                  ! activates convective precipitation CFU if .T.
+LOGICAL :: LFPLCG  = .FALSE.                  ! activates convective graupels CFU if .T.
+LOGICAL :: LFPLCH  = .FALSE.                  ! activates convective hail CFU if .T.
+LOGICAL :: LFPLS   = .FALSE.                  ! activates stratiform precipitation CFU if .T.
+LOGICAL :: LFPLSG  = .FALSE.                  ! activates stratiform graupels CFU if .T.
+LOGICAL :: LFPLSH  = .FALSE.                  ! activates stratiform hail CFU if .T.
+LOGICAL :: LFR     = .FALSE.                  ! activates radiation CFU if .T.
+LOGICAL :: LAMIP   = .FALSE.                  ! activates AMIP output if .T.
+LOGICAL :: LRAYS   = .FALSE.                  ! activates more radiative CFU if .T.
+LOGICAL :: LRAYD   = .FALSE.                  ! activates downwards surface radiative CFU if .T.
+LOGICAL :: LNEBTT  = .FALSE.                  ! activates total cloudiness CFU if .T.
+LOGICAL :: LFSF    = .FALSE.                  ! activates surface CFU if .T.
+LOGICAL :: LFSOIL  = .FALSE.                  ! activates soil CFU if .T.
+LOGICAL :: LNEBPAR = .FALSE.                  ! activates partial cloudiness CFU if .T.
+LOGICAL :: LTSTRD  = .FALSE.                  ! activates gravity wave drag momentum CFU at all levels if .T.
+LOGICAL :: LTSTRC  = .FALSE.                  ! activates contribution of convection to U, V, q and (cp T) CFU at all levels if .T.
+LOGICAL :: LTSTRT  = .FALSE.                  ! activates contribution of turbulence to U, V, q and (cp T) CFU at all levels if .T.
+LOGICAL :: LTFPLC  = .FALSE.                  ! activates convective precipitation CFU at all levels if .T.
+LOGICAL :: LTFPLS  = .FALSE.                  ! activates stratiform precipitation CFU at all levels if .T.
+LOGICAL :: LTFR    = .FALSE.                  ! activates radiation CFU at all levels if .T.
+LOGICAL :: LTNEB   = .FALSE.                  ! activates cloudiness CFU at all levels if .T.
+LOGICAL :: LFDUTP  = .FALSE.                  ! activates filtered duration of total precipitations CFU if .T.
+LOGICAL :: LMOON   = .FALSE.                  ! activates moon radiation CFU if .T.
+LOGICAL :: LFRRC   = .FALSE.                  ! activates clear sky radiation calculation if .T.
+LOGICAL :: LFLASH  = .FALSE.                  ! activates diagnostics of lightning
+LOGICAL :: LWSNOW  = .FALSE.                  ! activates wet snow calculation if .T.
+
+END TYPE TCFU_KEYS
+
+TYPE, EXTENDS(TCFU_KEYS), PUBLIC :: TCFU
+
+INTEGER(KIND=JPIM) :: NCFUTS(0:JPFUST)        ! array containing flux accumulation write-up steps
+INTEGER(KIND=JPIM) :: NFRRC                   ! frequency for clear sky radiation calculation
+INTEGER(KIND=JPIM) :: NFRCFU                  ! frequency of write up of flux diagnostics
+INTEGER(KIND=JPIM) :: NFDCFU                  ! total number of fields in buffer
+INTEGER(KIND=JPIM) :: NTYPCFU                 ! number of fluxes types in buffer
+INTEGER(KIND=JPIM) :: NMTFLASH                ! method used to compute lightening density
+REAL(KIND=JPRB) :: CALFLASH1,CALFLASH2        ! calibration factor for lightening density
+REAL(KIND=JPRB) :: RBASEMAX                   ! altitude of cloud base used in
+                                              ! lightning diag
+
+
+LOGICAL :: LREACFU = .FALSE.                  ! read first input on historic file if .T.
+
+TYPE(FLUXES_DESCRIPTOR), ALLOCATABLE :: TYPE_CFU(:)  ! contains the fluxes descriptor for the CFU
+
+TYPE(TCFUPTR) :: YCFUPT
+
+REAL (KIND=JPRB), POINTER :: CFUBUF_B (:,:,:)   => NULL () ! Buffer for cumulative diagnostics
+
+#:for var in cfu_list 
+! ${var[COMM]}$
+REAL (KIND=JPRB), POINTER :: ${var[NAME]}$ (${','.join ([':'] * var[DIMS])}$) => NULL ()
+CLASS (FIELD_${var[DIMS]+1}$RB), POINTER :: F_${var[NAME]}$ => NULL ()
+TYPE (FLUXES_DESCRIPTOR) :: Y${var[NAME]}$
+
+#:endfor
+
+CONTAINS
+  PROCEDURE :: INIT => TCFU_TYPE_INIT
+  PROCEDURE :: UPDATE_VIEW => TCFU_TYPE_UPDATE_VIEW
+  PROCEDURE :: FINAL => TCFU_TYPE_FINAL
+END TYPE TCFU
+
+CONTAINS
+
+SUBROUTINE TCFU_TYPE_INIT (SELF)
+
+CLASS (TCFU), INTENT (INOUT) :: SELF
+
+INTEGER (KIND=JPIM) :: ILEV, IOFF
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('TCFU_TYPE_INIT', 0, ZHOOK_HANDLE)
+
+#:for var in cfu_list 
+IOFF = SELF%YCFUPT%M${var[NAME]}$
+IF (IOFF > 0) THEN
+#:if var[DIMS] == 1
+  CALL FIELD_NEW (SELF%F_${var[NAME]}$, DATA=SELF%CFUBUF_B (:, IOFF, :), PERSISTENT=.TRUE.)
+#:else
+  ILEV = SELF%Y${var[NAME]}$%ILEV
+  CALL FIELD_NEW (SELF%F_${var[NAME]}$, DATA=SELF%CFUBUF_B (:, IOFF:IOFF+ILEV-1, :), PERSISTENT=.TRUE.)
+#:endif
+ENDIF
+
+#:endfor
+
+IF (LHOOK) CALL DR_HOOK('TCFU_TYPE_INIT', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE TCFU_TYPE_INIT
+
+SUBROUTINE TCFU_TYPE_UPDATE_VIEW (SELF, BLOCK_INDEX)
+
+CLASS (TCFU), INTENT (INOUT) :: SELF
+INTEGER (KIND=JPIM), INTENT (IN) :: BLOCK_INDEX
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('TCFU_TYPE_UPDATE_VIEW', 0, ZHOOK_HANDLE)
+
+#:for var in cfu_list 
+IF (ASSOCIATED (SELF%F_${var[NAME]}$)) THEN
+  SELF%${var[NAME]}$ => SELF%F_${var[NAME]}$%GET_VIEW (BLOCK_INDEX)
+ENDIF
+
+#:endfor
+
+IF (LHOOK) CALL DR_HOOK('TCFU_TYPE_UPDATE_VIEW', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE TCFU_TYPE_UPDATE_VIEW
+
+SUBROUTINE TCFU_TYPE_FINAL (SELF)
+
+CLASS (TCFU), INTENT (INOUT) :: SELF
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('TCFU_TYPE_FINAL', 0, ZHOOK_HANDLE)
+
+#:for var in cfu_list 
+IF (ASSOCIATED (SELF%F_${var[NAME]}$)) THEN
+  CALL FIELD_DELETE (SELF%F_${var[NAME]}$)
+  SELF%F_${var[NAME]}$ => NULL () 
+  SELF%${var[NAME]}$ => NULL ()
+ENDIF
+
+#:endfor
+
+IF (LHOOK) CALL DR_HOOK('TCFU_TYPE_FINAL', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE TCFU_TYPE_FINAL
+
+END MODULE YOMCFU_TYPE

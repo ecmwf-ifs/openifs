@@ -11,7 +11,7 @@
 #   oifs-config.edit_me.sh
 #
 #
-#   This script sets the environment for OpenIFS 49r1
+#   This script sets the environment for OpenIFS 50r1
 #
 #
 #   Read this script using the command:
@@ -26,8 +26,8 @@ export OIFS_PLATFORM="local"
 
 #--- set principal OIFS variables ------------------------------
 
-export OIFS_CYCLE=49r1
-export OIFS_CLIMATE="climate.v021"
+export OIFS_CYCLE=50r1
+export OIFS_CLIMATE="climate.v022"
 
 #---Base code assumes openifs and openifs-expt are installed
 #---in $HOME. Either these can be changed by the user------------

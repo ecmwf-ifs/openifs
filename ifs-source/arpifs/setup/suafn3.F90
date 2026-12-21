@@ -120,14 +120,18 @@ SUBROUTINE SUAFN3(YDAFN)
 !      V. Guidard   13-May-2019 Add new satellites-sensors for ISP
 !      R. El Khatib 12-May-2021 Specific fullpos descriptors (and FA names) for clim fields of Ts, Tp and snow depth
 !      A.Agusti-Panareda : 23-06-2021 Add CO2 photosynthesis type (C3/C4)
-!      R. Forbes       May-2022  Added precip-type most-frequent and most-severe
+!      R. Forbes    May-2022  Added precip-type most-frequent and most-severe
+!      T. Becker    08-Mar-2022 Add vert.-int. vars for energy diag, VITHE, VIPIE, VIPILE, VIKE
+!      F. Vana      17-Oct-2022 Added 13 vars with divergence of vert. integrals
+!      P. Berrisford 23-Dec-2022 Added 25 parameters for vert.-int. mass, ozone, energy budgets
+!      R. El Khatib 11-Aug-2023 Correct comments concerning surface boundary layer
 !     ------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
 USE YOMHOOK  , ONLY : LHOOK, DR_HOOK, JPHOOK
 USE PARFPOS  , ONLY : JPOSSCVA, JPOSVX2, JPOSFSU, JPOSAERO, JPOSGHG, JPOSCHEM, &
  & JPOSCHEMFLX, JPOSEZDIAG, JPOSAERODIAG, JPOSAERO_WVL_DIAG, JPOSAERO_WVL_DIAG_TYPES, &
- & JPOSEMIS2D, JPOSEMIS2DAUX, JPOSEMIS3D
+ & JPOSCAT2D, JPOSCAT3D, JPOSEMIS2D, JPOSEMIS2DAUX, JPOSEMIS3D
 USE YOMLUN   , ONLY : NULOUT
 USE YOMMP0   , ONLY : NPRINTLEV
 USE YOMCT0   , ONLY : LARPEGEF
@@ -245,13 +249,26 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_TFP('Convective Rain...........','TFP_RCONV',TFP%RCONV )
   CALL PRINT_TFP('Convective Snow...........','TFP_SCONV',TFP%SCONV )
   CALL PRINT_TFP('Eddy diffusivity rate.....','TFP_EDR  ',TFP%EDR)
-  CALL PRINT_TFP('Ellrod1 CAT Indice........','TFP_CATTI1',TFP%CATTI1)
-  CALL PRINT_TFP('Ellrod1 max over high lev.','TFP_CATTI1H',TFP%CATTI1H)
-  CALL PRINT_TFP('Ellrod1 max over med. lev.','TFP_CATTI1M',TFP%CATTI1M)
-  CALL PRINT_TFP('CAT Turb. Indice for Aviat','TFP_EDRDC',TFP%EDRDC)
-  CALL PRINT_TFP('EDRDC max ov. High Levels.','TFP_EDRDCH',TFP%EDRDCH)
-  CALL PRINT_TFP('EDRDC max ov. Med. Levels.','TFP_EDRDCM',TFP%EDRDCM)
-  CALL PRINT_TFP('EDRDC max ov. Low. Levels.','TFP_EDRDCL',TFP%EDRDCL)
+  DO JVAR=1,JPOSCAT3D
+    WRITE(CLTEXT,FMT='(A18,I2.2,A5)') 'CAT3D nr ',JVAR,'.....'
+    WRITE(CLVARN,FMT='(A8,I2.2,A2)') 'TFP_CAT3D(',JVAR,') '
+    CALL PRINT_TFP(CLTEXT,CLVARN,TFP%CAT3D(JVAR))
+    IF (JVAR == ILIMIT) THEN
+      WRITE(UNIT=NULOUT, &
+       & FMT='(29X,''(truncated list - '',I3,'' variables)'')') JPOSCAT3D
+      EXIT
+    ENDIF
+  ENDDO
+  DO JVAR=1,JPOSCAT2D
+    WRITE(CLTEXT,FMT='(A18,I2.2,A5)') 'CAT2D nr ',JVAR,'.....'
+    WRITE(CLVARN,FMT='(A8,I2.2,A2)') 'TFP_CAT2D(',JVAR,') '
+    CALL PRINT_TFP(CLTEXT,CLVARN,TFP%CAT2D(JVAR))
+    IF (JVAR == ILIMIT) THEN
+      WRITE(UNIT=NULOUT, &
+       & FMT='(29X,''(truncated list - '',I3,'' variables)'')') JPOSCAT2D
+      EXIT
+    ENDIF
+  ENDDO
   CALL PRINT_TFP('Icing index for Aviation..','TFP_ICING',TFP%ICING)
   CALL PRINT_TFP('Max of Icing index .......','TFP_ICINGX',TFP%ICINGX)
   DO JVAR=1,JPOSEMIS3D
@@ -362,6 +379,8 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_TFP('Maxi. simu. reflect(mm/h)','TFP_SREX',TFP%SREX)
   CALL PRINT_TFP('Maxi. simu. reflect (dBZ)','TFP_SREDBX',TFP%SREDBX)
   CALL PRINT_TFP('Pressure of echotop......','TFP_TOPR',TFP%TOPR)
+  CALL PRINT_TFP('Pressure of top of convec','TFP_TOPC',TFP%TOPC)
+  CALL PRINT_TFP('Pressure of base of conve','TFP_TOPB',TFP%TOPB)
   CALL PRINT_TFP('Pressure of ceiling cloud','TFP_PCLDCEIL',TFP%PCLDCEIL)
   CALL PRINT_TFP('Height of ceiling clouds.','TFP_HCLDBASE',TFP%HCLDBASE)
   CALL PRINT_TFP('Pressure of base cloud...','TFP_PCLDBASE',TFP%PCLDBASE)
@@ -375,7 +394,7 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_TFP('Storm relative helicity..','TFP_SRH',TFP%SRH)
   CALL PRINT_TFP('Updraft helicity.........','TFP_UH',TFP%UH)
   CALL PRINT_TFP('Storm motion, u component','TFP_STRMMU',TFP%STRMMU)
-  CALL PRINT_TFP('Storm motion, v component','TFP_STRMMU',TFP%STRMMU)
+  CALL PRINT_TFP('Storm motion, v component','TFP_STRMMV',TFP%STRMMV)
   CALL PRINT_TFP('MOCON....................','TFP_MOCO',TFP%MOCO)
   CALL PRINT_TFP('Total water vapour.......','TFP_TWV ',TFP%TWV )
   CALL PRINT_TFP('U gusts..................','TFP_UGST',TFP%UGST)
@@ -618,6 +637,8 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('Dust emission potential...........','GFP_AERDEP',GFP%AERDEP)
   CALL PRINT_GFP('Lifting Threshold Speed...........','GFP_AERLTS',GFP%AERLTS)
   CALL PRINT_GFP('Soil Clay Content.................','GFP_AERSCC',GFP%AERSCC)
+  CALL PRINT_GFP('HDD Climatology...................','GFP_AERHDD',GFP%AERHDD)
+  CALL PRINT_GFP('World Region type.................','GFP_WORLDREGION',GFP%WORLDREGION)
   CALL PRINT_GFP('Dust Source Function..............','GFP_DSF   ',GFP%DSF)
   CALL PRINT_GFP('Dust size distrib. modulation.....','GFP_DSZ   ',GFP%DSZ)
 
@@ -662,6 +683,10 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('WETLAND FRACTION..................','GFP_FWET ',GFP%FWET )
   CALL PRINT_GFP('LOW VEG. LAI    ..................','GFP_LAIL ',GFP%LAIL ) 
   CALL PRINT_GFP('HIGH VEG. LAI   ..................','GFP_LAIH ',GFP%LAIH ) 
+  CALL PRINT_GFP('LOW VEG. LAI PREV TSTEP...........','GFP_LAILP',GFP%LAILP) 
+  CALL PRINT_GFP('HIGH VEG. LAI PREV TSTEP..........','GFP_LAIHP',GFP%LAIHP) 
+  CALL PRINT_GFP('CLIMATOLOGICAL AVERAGE PAR........','GFP_AVGPAR',GFP%AVGPAR) 
+  CALL PRINT_GFP('ISOPRENE EMISSION POTENTIAL.......','GFP_ISOP_EP',GFP%ISOP_EP) 
   CALL PRINT_GFP('EVAPORATION     ..................','GFP_E    ',GFP%E    )
   CALL PRINT_GFP('EVA. SNOW       ..................','GFP_ES   ',GFP%ES   )
   CALL PRINT_GFP('U-STRESS        ..................','GFP_EWSS ',GFP%EWSS )
@@ -729,6 +754,7 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('SEA SURF. TEMP. ..................','GFP_SST  ',GFP%SST  )
   CALL PRINT_GFP('OCEAN U-CURRENT ..................','GFP_UCUR ',GFP%UCUR )
   CALL PRINT_GFP('OCEAN V-CURRENT ..................','GFP_VCUR ',GFP%VCUR )
+  CALL PRINT_GFP('SOILTEMPERATURE ..................','GFP_STL  ',GFP%STL )
   CALL PRINT_GFP('LEV1TEMPERATURE ..................','GFP_STL1 ',GFP%STL1 )
   CALL PRINT_GFP('LEV2TEMPERATURE ..................','GFP_STL2 ',GFP%STL2 )
   CALL PRINT_GFP('LEV3TEMPERATURE ..................','GFP_STL3 ',GFP%STL3 )
@@ -743,6 +769,7 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('LEV3RESERV.EAU  ..................','GFP_SWL3 ',GFP%SWL3 )
   CALL PRINT_GFP('LEV4RESERV.EAU  ..................','GFP_SWL4 ',GFP%SWL4 )
   CALL PRINT_GFP('TOTAL.CC        ..................','GFP_TCC  ',GFP%TCC  )
+  CALL PRINT_GFP('SNOW COVER FR   ..................','GFP_SCF  ',GFP%SCF  )
   CALL PRINT_GFP('TOT.COL.OZON    ..................','GFP_TCO3 ',GFP%TCO3 )
   CALL PRINT_GFP('NET ECOSYSTEM EXCHANGE OF CO2.....','GFP_NEE  ',GFP%NEE  )
   CALL PRINT_GFP('GROSS PRIMARY PRODUCTION OF CO2...','GFP_GPP  ',GFP%GPP  )
@@ -769,6 +796,15 @@ IF (NPRINTLEV >=1) THEN
        & FMT='(29X,''(truncated list - '',I3,'' variables)'')') JPOSCHEM
       EXIT
     ENDIF    
+  ENDDO
+  DO JVAR=1,JPOSCHEM
+    WRITE(CLTEXU,FMT='(A24,I2.2,A8)') 'Tropospheric column CHEM var nr ',JVAR,'........'
+    CALL PRINT_GFP(CLTEXU,'GFP_TRCCHEM',GFP%TRCCHEM(JVAR) )
+    IF (JVAR > ILIMIT) THEN
+      WRITE(UNIT=NULOUT, &
+       & FMT='(29X,''(truncated list - '',I3,'' variables)'')') JPOSCHEM
+      EXIT
+    ENDIF
   ENDDO
   DO JVAR=1,JPOSCHEMFLX
     WRITE(CLTEXU,FMT='(A24,I2.2,A8)') 'Total flux CHEM var nr ',JVAR,'........'
@@ -876,6 +912,48 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('MAX CAPE LAST 6H .................','GFP_CAPE6',GFP%MXCAP6)
   CALL PRINT_GFP('MAX CAPE-SHEAR LAST 6H ...........','GFP_CAPS6',GFP%MXCAPS6)
   CALL PRINT_GFP('PRESSURE THERMAL TROPOPAUSE ......','GFP_TROPT',GFP%TROPOTP)
+  CALL PRINT_GFP('VERT.-INT. THERMAL ENERGY ........','GFP_VITHE',GFP%VITHE)
+  CALL PRINT_GFP('VERT.-INT. POT. INT. ENERGY.......','GFP_VIPIE',GFP%VIPIE)
+  CALL PRINT_GFP('VERT.-INT. POT. INT. LAT. ENERGY..','GFP_VIPIL',GFP%VIPILE)  
+  CALL PRINT_GFP('VERT.-INT. KINETIC ENERGY ........','GFP_VIKE ',GFP%VIKE)  
+  CALL PRINT_GFP('VERT.-INT. TOTAL ENERGY ..........','GFP_VITOE',GFP%VITOE)  
+  CALL PRINT_GFP('VERT.-INT. WATER ENTHALPY ........','GFP_VIWEN',GFP%VIWEN)  
+  CALL PRINT_GFP('VERT.-INT. EAST MASS FLUX.........','GFP_VIEM ',GFP%TIVIEM)
+  CALL PRINT_GFP('VERT.-INT. NORTH MASS FLUX........','GFP_VINM ',GFP%TIVINM)
+  CALL PRINT_GFP('VERT.-INT. EAST WV FLUX...........','GFP_VIEWV',GFP%TIVIEWV)
+  CALL PRINT_GFP('VERT.-INT. NORTH WV FLUX..........','GFP_VINWV',GFP%TIVINWV)
+  CALL PRINT_GFP('VERT.-INT. EAST LW FLUX...........','GFP_VIELW',GFP%TIVIELW)
+  CALL PRINT_GFP('VERT.-INT. NORTH LW FLUX..........','GFP_VINLW',GFP%TIVINLW)
+  CALL PRINT_GFP('VERT.-INT. EAST IW FLUX...........','GFP_VIEIW',GFP%TIVIEIW)
+  CALL PRINT_GFP('VERT.-INT. NORTH IW FLUX..........','GFP_VINIW',GFP%TIVINIW)
+  CALL PRINT_GFP('VERT.-INT. EAST RAIN FLUX.........','GFP_VIER ',GFP%TIVIER)
+  CALL PRINT_GFP('VERT.-INT. NORTH RAIN FLUX........','GFP_VINR ',GFP%TIVINR)
+  CALL PRINT_GFP('VERT.-INT. EAST SNOW FLUX.........','GFP_VIES ',GFP%TIVIES)
+  CALL PRINT_GFP('VERT.-INT. NORTH SNOW FLUX........','GFP_VINS ',GFP%TIVINS)
+  CALL PRINT_GFP('VERT.-INT. EAST OZONE FLUX........','GFP_VIEOZ',GFP%TIVIEOZ)
+  CALL PRINT_GFP('VERT.-INT. NORTH OZONE FLUX.......','GFP_VINOZ',GFP%TIVINOZ)
+  CALL PRINT_GFP('VERT.-INT. NET SOURCE OZONE.......','GFP_VISOZ',GFP%TIVISOZ)
+  CALL PRINT_GFP('VERT.-INT. EAST ENTHALPY FLUX.....','GFP_VIEEN',GFP%TIVIEEN)
+  CALL PRINT_GFP('VERT.-INT. NORTH ENTHALPY FLUX....','GFP_VINEN',GFP%TIVINEN)
+  CALL PRINT_GFP('VERT.-INT. EAST GEOP FLUX.........','GFP_VIEG ',GFP%TIVIEG)
+  CALL PRINT_GFP('VERT.-INT. NORTH GEOP FLUX........','GFP_VING ',GFP%TIVING)
+  CALL PRINT_GFP('VERT.-INT. EAST KE FLUX...........','GFP_VIEKE',GFP%TIVIEKE)
+  CALL PRINT_GFP('VERT.-INT. NORTH KE FLUX..........','GFP_VINKE',GFP%TIVINKE)
+  CALL PRINT_GFP('VERT.-INT. EAST TOTAL ENERGY FLX..','GFP_VIETE',GFP%TIVIETE)
+  CALL PRINT_GFP('VERT.-INT. NORTH TOTAL ENERGY FLX.','GFP_VINTE',GFP%TIVINTE)
+  CALL PRINT_GFP('DIV OF VERT.-INT. MASS FLUX.......','GFP_DIM  ',GFP%TIDVIM)
+  CALL PRINT_GFP('DIV OF VERT.-INT. WATER VAPOUR FL.','GFP_DIWV ',GFP%TIDVIWV)
+  CALL PRINT_GFP('DIV OF VERT.-INT. CLOUD WATER FLUX','GFP_DILW ',GFP%TIDVILW)
+  CALL PRINT_GFP('DIV OF VERT.-INT. CLOUD ICE FLUX..','GFP_DIIW ',GFP%TIDVIIW)
+  CALL PRINT_GFP('DIV OF VERT.-INT. RAIN FLUX.......','GFP_DIR  ',GFP%TIDVIR)
+  CALL PRINT_GFP('DIV OF VERT.-INT. SNOW FLUX.......','GFP_DIS  ',GFP%TIDVIS)
+  CALL PRINT_GFP('DIV OF VERT.-INT. OZONE FLUX......','GFP_DIOZ ',GFP%TIDVIOZ)
+  CALL PRINT_GFP('DIV OF VERT.-INT. ENTHALPY FLUX...','GFP_DIEN ',GFP%TIDVIEN)
+  CALL PRINT_GFP('DIV OF VERT.-INT. GEOPOTENTIAL FL.','GFP_DIG  ',GFP%TIDVIG)
+  CALL PRINT_GFP('DIV OF VERT.-INT. KIN. ENERGY FL..','GFP_DIKE ',GFP%TIDVIKE)
+  CALL PRINT_GFP('DIV OF VERT.-INT. TOTAL ENERGY FL.','GFP_DITE ',GFP%TIDVITE)
+  CALL PRINT_GFP('DIV OF VERT.-INT. WATER ENTHA FLUX','GFP_DIWEN',GFP%TIDVIWEN)
+  CALL PRINT_GFP('DIV OF VERT.-INT. WATER GEOPL FLUX','GFP_DIWG ',GFP%TIDVIWG)
   CALL PRINT_GFP('ZERO DEG.LEVEL WETBULB-T..........','GFP_ZTWB0',GFP%ZTWETB0)
   CALL PRINT_GFP('ONE DEG.LEVEL WETBULB-T. .........','GFP_ZTWB1',GFP%ZTWETB1)
 
@@ -954,24 +1032,29 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('Surf.total sky direct SW radiation','GFP_SFDIR',GFP%SFDIR)
   CALL PRINT_GFP('Surf.clear-sky direct SW radiation','GFP_SCDIR',GFP%SCDIR)
   CALL PRINT_GFP('Cumulative lightning density......','GFP_CFLASH',GFP%CFLASH)
+  CALL PRINT_GFP('Accreted wet snow mass............','GFP_CWLS ',GFP%CWLS )
+  CALL PRINT_GFP('Accreted freezing rain mass.......','GFP_CWLI ',GFP%CWLI )
+  CALL PRINT_GFP('Accreted wet snow diameter........','GFP_CWDS ',GFP%CWDS )
+  CALL PRINT_GFP('Accreted wet snow precipitation...','GFP_CWPS ',GFP%CWPS )
+  CALL PRINT_GFP('Accreted FZRA precipitation.......','GFP_CWPI ',GFP%CWPI )
 
   WRITE(UNIT=NULOUT,FMT='(/,'' INSTANTANEOUS DIAGNOSTICS :'')')
 
   CALL PRINT_GFP('Total Cloud cover.................','GFP_XTCC ',GFP%XTCC )
-  CALL PRINT_GFP('U-component of wind at PBL height.','GFP_X10U ',GFP%X10U )
-  CALL PRINT_GFP('V-component of wind at PBL height.','GFP_X10V ',GFP%X10V )
-  CALL PRINT_GFP('U-neutral wind at PBL height......','GFP_X10NU',GFP%X10NU)
-  CALL PRINT_GFP('V-neutral wind at PBL height......','GFP_X10NV',GFP%X10NV)
-  CALL PRINT_GFP('Temperature at PBL height.........','GFP_X2T  ',GFP%X2T  )
+  CALL PRINT_GFP('U-component of wind at 10m height.','GFP_X10U ',GFP%X10U )
+  CALL PRINT_GFP('V-component of wind at 10m height.','GFP_X10V ',GFP%X10V )
+  CALL PRINT_GFP('U-neutral wind at 10m height......','GFP_X10NU',GFP%X10NU)
+  CALL PRINT_GFP('V-neutral wind at 10m height......','GFP_X10NV',GFP%X10NV)
+  CALL PRINT_GFP('Temperature at 2m height..........','GFP_X2T  ',GFP%X2T  )
   CALL PRINT_GFP('Wet bulb temperature at 2meters...','GFP_X2TPW',GFP%X2TPW)
-  CALL PRINT_GFP('Specific Humidity at PBL height...','GFP_X2SH ',GFP%X2SH )
-  CALL PRINT_GFP('Relative Humidity at PBL height...','GFP_X2RH ',GFP%X2RH )
+  CALL PRINT_GFP('Specific Humidity at 2m height....','GFP_X2SH ',GFP%X2SH )
+  CALL PRINT_GFP('Relative Humidity at 2m height....','GFP_X2RH ',GFP%X2RH )
   CALL PRINT_GFP('Convective Cloud Cover............','GFP_XCCC ',GFP%XCCC )
   CALL PRINT_GFP('High Cloud Cover..................','GFP_XHCC ',GFP%XHCC )
   CALL PRINT_GFP('Medium Cloud Cover................','GFP_XMCC ',GFP%XMCC )
   CALL PRINT_GFP('Low Cloud Cover...................','GFP_XLCC ',GFP%XLCC )
-  CALL PRINT_GFP('Maximum temperature at PBL height.','GFP_XX2T ',GFP%XX2T )
-  CALL PRINT_GFP('Minimum temperature at PBL height.','GFP_XN2T ',GFP%XN2T )
+  CALL PRINT_GFP('Maximum temperature at 2m height..','GFP_XX2T ',GFP%XX2T )
+  CALL PRINT_GFP('Minimum temperature at 2m height..','GFP_XN2T ',GFP%XN2T )
   CALL PRINT_GFP('Contribution of Convection to U...','GFP_XCVU ',GFP%XCVU )
   CALL PRINT_GFP('Contribution of Convection to V...','GFP_XCVV ',GFP%XCVV )
   CALL PRINT_GFP('Contribution of Convection to Q...','GFP_XCVQ ',GFP%XCVQ )
@@ -994,17 +1077,19 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('Surface Thermal radiation.........','GFP_XSTR ',GFP%XSTR )
   CALL PRINT_GFP('Top Solar radiation...............','GFP_XTSR ',GFP%XTSR )
   CALL PRINT_GFP('Top Thermal radiation.............','GFP_XTTR ',GFP%XTTR )
-  CALL PRINT_GFP('wind intensity at PBL height......','GFP_X10FF',GFP%X10FF)
+  CALL PRINT_GFP('wind intensity at 10m height......','GFP_X10FF',GFP%X10FF)
   CALL PRINT_GFP('CAPE from the model...............','GFP_XCAPE',GFP%XCAPE)
   CALL PRINT_GFP('Pressure of top of convection.....','GFP_XCTOP',GFP%XCTOP)
   CALL PRINT_GFP('MOCON from the model..............','GFP_XMOCO',GFP%XMOCO)
   CALL PRINT_GFP('Height of the PBL.................','GFP_XCLPH',GFP%XCLPH)
+  CALL PRINT_GFP('Height of the PBL from buoyancy...','GFP_XCLPHMF',GFP%XCLPHMF)
+  CALL PRINT_GFP('Maximum of thermical vert velocity','GFP_XVMAXTH',GFP%XVMAXTH)
   CALL PRINT_GFP('Ventilation Index.................','GFP_XVEIN',GFP%XVEIN)
   CALL PRINT_GFP('Gusts from of the model...........','GFP_XGUST',GFP%XGUST)
   CALL PRINT_GFP('U-momentum of gusts from the model','GFP_XUGST',GFP%XUGST)
   CALL PRINT_GFP('V-momentum of gusts from the model','GFP_XVGST',GFP%XVGST)
-  CALL PRINT_GFP('Max. rel. moisture at PBL height..','GFP_XX2HU',GFP%XX2HU)
-  CALL PRINT_GFP('Min. rel. moisture at PBL height..','GFP_XN2HU',GFP%XN2HU)
+  CALL PRINT_GFP('Max. rel. moisture at 2m height..','GFP_XX2HU',GFP%XX2HU)
+  CALL PRINT_GFP('Min. rel. moisture at 2m height..','GFP_XN2HU',GFP%XN2HU)
   CALL PRINT_GFP('U-momentum of gusts2 from model...','GFP_XUGST2',GFP%XUGST2)
   CALL PRINT_GFP('V-momentum of gusts2 from model...','GFP_XVGST2',GFP%XVGST2)
   CALL PRINT_GFP('Increment to mini temperature.....','GFP_INCTN',GFP%INCTN)
@@ -1049,6 +1134,7 @@ IF (NPRINTLEV >=1) THEN
   CALL PRINT_GFP('Severe Precipitation Type.........','GFP_XPTYPESEV',GFP%XPTYPESEV)
   CALL PRINT_GFP('Precipitation Type................','GFP_XPTYPE2',GFP%XPTYPE2)
   CALL PRINT_GFP('Severe Precipitation Type.........','GFP_XPTYPESEV2',GFP%XPTYPESEV2)
+  CALL PRINT_GFP('Snow depth (diag).................','GFP_XSNWDE',GFP%XSNWDE)
 
   WRITE(UNIT=NULOUT,FMT='(/,'' OCEAN MODEL DIAGNOSTICS :'')')
 

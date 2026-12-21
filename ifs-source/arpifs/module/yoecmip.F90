@@ -43,7 +43,6 @@ IMPLICIT NONE
 !     NCMIPFIXYR  INT    Positive values used to fix CMIP forcings at specified year.
 !                        Specified in NAERAD.
 !     GHGDATADIR  CHAR   Directory containing CMIP ghg data file. Specified in NAERAD.     
-!     CSOLARDATA  CHAR   File containing TSI data used with NHINCSOL=4. Specified in NAERAD. 
 !     CO3DATADIR  CHAR   Directory containing CMIP ozone data file. Specified in NAERAD.    
 !     CO3DATAFIL  CHAR   Name of CMIP ozone data file.
 !     NLON1_CMIP5 INT    Number of longitudes in CMIP5 ozone data 
@@ -54,6 +53,8 @@ IMPLICIT NONE
 !     NLV1_CMIP6  INT    Number of levels in CMIP6 ozone data      
 !     NMONTH1     INT    Number of months in each ozone data file
 !     NCURRYR     INT    Year of the ozone data currently stored in ZOZCL
+
+!     CSOLARDATA        Replaced by CSOLARIRRADIANCEFILE, set in suecrad.F90
 
 !     ----------------------------------------------------------------
 
@@ -77,7 +78,6 @@ INTEGER(KIND=JPIM) :: NCMIPFIXYR
 INTEGER(KIND=JPIM) :: NCURRYR=-1
 
 CHARACTER (LEN = 260) ::  GHGDATADIR
-CHARACTER (LEN = 260) ::  CSOLARDATA 
 CHARACTER (LEN = 260) ::  CO3DATADIR
 CHARACTER (LEN =  80) ::  CO3DATAFIL
 !!END TYPE TECMIP_CONF

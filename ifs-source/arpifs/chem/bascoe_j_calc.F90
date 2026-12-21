@@ -81,8 +81,8 @@ IMPLICIT NONE
 !*      0.2 Local Parameters
 !-----------------------------------------------------------------------
   INTEGER(KIND=JPIM), PARAMETER :: INJLEV   = 5     ! selection of level above top
-  REAL(KIND=JPRB), PARAMETER    :: ZR0            = 6371.0E0    ! Effective earth radius (km)
-  REAL(KIND=JPRB), PARAMETER    :: ZRgas         = 8.3144621   ! Perfect gas constant (J/K/mol)
+  REAL(KIND=JPRB), PARAMETER    :: ZR0            = 6371.0E0_JPRB    ! Effective earth radius (km)
+  REAL(KIND=JPRB), PARAMETER    :: ZRgas         = 8.3144621_JPRB   ! Perfect gas constant (J/K/mol)
 
 !-----------------------------------------------------------------------
 !*      0.3 Local variables
@@ -171,7 +171,7 @@ IMPLICIT NONE
     ZS(JLEV)    = PZKM(JLEV-IABOVE)
     ZTP(JLEV)   = PTP(JLEV-IABOVE)
     ZDENS(JLEV,:) = PDENSA(JLEV-IABOVE,:)
-    ZG = 1.e2_JPRB * RG * ( ZR0 / (ZR0+zs(JLEV)) )**2.         ! cm/s2
+    ZG = 1.e2_JPRB * RG * ( ZR0 / (ZR0+zs(JLEV)) )**2._JPRB         ! cm/s2
     ZH = 1.e7_JPRB * ZRgas * ZTP(JLEV) / ZG                !
     ZHDENS(JLEV,O2abs)  = ZH / abs_molmass(O2abs)
     ZHDENS(JLEV,O3abs)  = ZH / abs_molmass(O3abs)

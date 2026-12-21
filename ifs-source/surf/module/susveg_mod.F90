@@ -1,60 +1,16 @@
-
 ! (C) Copyright 1989- ECMWF.
-!
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**   *SUSVEG* IS THE SET-UP ROUTINE FOR COMMON BLOCK *YOS_VEG*
-
-!     PURPOSE
-!     -------
-!          THIS ROUTINE INITIALIZES THE CONSTANTS IN COMMON BLOCK
-!     *YOS_VEG*
-
-!     INTERFACE.
-!     ----------
-!     CALLLED FRPM *SUSURF*
-
-!     METHOD.
-!     -------
-
-!     EXTERNALS.
-!     ----------
-
-!     REFERENCE.
-!     ----------
-
-!     A.C.M. BELJAARS         E.C.M.W.F.       2/11/89
-
-!     MODIFICATIONS
-!     -------------
-!     J.-J. MORCRETTE  ECMWF      91/07/14
-!     A. BELJAARS      ECMWF      99/01/05    SURFACE TILES
-!     M. HAMRUD        ECMWF      10/11/00    FIX FOR POT. OVERWRITE
-!     M.Hamrud                    01/10/2003  CY28 Cleaning
-!     P.Viterbo                   24/10/2004  surf library
-!     P. Viterbo       ECMWF      09/06/2005  move in surf vob
-!     A. BELJAARS      ECMWF      03/12/05    roughness length tables for TOFD
-!     E. Dutra/G.Balsamo          01/05/08    add lake tile
-!     S. Boussetta/G.Balsamo May 2009 Add lai
-!     S. Boussetta/G.Balsamo May 2010 Add CTESSEL for CO2
-!     I. Sandu                    May 2010   modify momentum and heat roughness length tables 
-!     S. Boussetta/G.Balsamo June 2011 Add LEAGS for modularity of CO2&Evap
-!     I. Sandu                    March 2013   strength of coupling in unstable cond for high veg 
-!     I. Sandu    24-02-2014  Lambda skin values by vegetation type instead of tile
-!     G. Balsamo/I. Sandu    February 2016    reduced coupling over forests
-!     A. Agusti-Panareda Nov 2020 Add LEAIRCO2COUP for use of variable atm CO2 in photosynthesis
-!     A. Agusti-Panareda Jul 2021 Add LEFARQUHAR for use of Farquhar photosynthesis model
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SUSVEG_MOD
 CONTAINS
 SUBROUTINE SUSVEG(LD_LELAIV,LD_LECTESSEL,LD_LEAGS,LD_LEFARQUHAR,&
                & LD_LEAIRCO2COUP,PRLAIINT, &
-               & YDDIM,YDCST,YDSOIL,YDVEG)
+               & KCWS,YDDIM,YDCST,YDSOIL,YDVEG)
 
 USE PARKIND1  , ONLY : JPIM, JPRB
 USE YOMHOOK   , ONLY : LHOOK, DR_HOOK, JPHOOK
@@ -117,12 +73,15 @@ LOGICAL,         INTENT(IN)    :: LD_LEAGS
 LOGICAL,         INTENT(IN)    :: LD_LEFARQUHAR
 LOGICAL,         INTENT(IN)    :: LD_LEAIRCO2COUP
 REAL(KIND=JPRB), INTENT(IN)    :: PRLAIINT
+INTEGER(KIND=JPIM),INTENT(IN)  :: KCWS
 TYPE(TDIM),      INTENT(IN)    :: YDDIM
 TYPE(TCST),      INTENT(IN)    :: YDCST
 TYPE(TSOIL),     INTENT(IN)    :: YDSOIL
 TYPE(TVEG),      INTENT(INOUT) :: YDVEG
 
 INTEGER(KIND=JPIM) ::  ITILES, IVTYPES, JS
+INTEGER(KIND=JPIM) ::  KLEVS_WB
+REAL(KIND=JPRB),ALLOCATABLE :: ZRDAW(:)
 REAL(KIND=JPRB)    :: ZLARGE, ZSNOW, ZCONV
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
@@ -130,13 +89,14 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 IF (LHOOK) CALL DR_HOOK('SUSVEG_MOD:SUSVEG',0,ZHOOK_HANDLE)
 ASSOCIATE(RETV=>YDCST%RETV, &
- & NCSS=>YDDIM%NCSS, NTILES=>YDDIM%NTILES, &
- & RDAW=>YDSOIL%RDAW, &
- & LEAGS=>YDVEG%LEAGS,LEAIRCO2COUP=>YDVEG%LEAIRCO2COUP,LECTESSEL=>YDVEG%LECTESSEL, LEFARQUHAR=>YDVEG%LEFARQUHAR, LELAIV=>YDVEG%LELAIV, &
- & NVTILES=>YDVEG%NVTILES, NVTYPES=>YDVEG%NVTYPES, RCEPSW=>YDVEG%RCEPSW, &
+ & NCSS=>YDDIM%NCSS, NTILES=>YDDIM%NTILES, RDAW=>YDSOIL%RDAW, &
+ & LEAGS=>YDVEG%LEAGS,LEAIRCO2COUP=>YDVEG%LEAIRCO2COUP,LECTESSEL=>YDVEG%LECTESSEL, &
+ & LEFARQUHAR=>YDVEG%LEFARQUHAR, LELAIV=>YDVEG%LELAIV, &
+ & NVTILES=>YDVEG%NVTILES, NVTYPES=>YDVEG%NVTYPES, &
  & RCVC=>YDVEG%RCVC, REPEVAP=>YDVEG%REPEVAP, REPSR=>YDVEG%REPSR, &
- & RLAIINT=>YDVEG%RLAIINT, RLHAERO=>YDVEG%RLHAERO, RLHAEROS=>YDVEG%RLHAEROS, &
- & RVINTER=>YDVEG%RVINTER, RVLT=>YDVEG%RVLT, RVRAD=>YDVEG%RVRAD)
+ & RLAIINT=>YDVEG%RLAIINT, RVLT=>YDVEG%RVLT, RVRAD=>YDVEG%RVRAD)
+
+
 
 ! Number of vegetation types
 NVTYPES=20
@@ -148,10 +108,9 @@ IVTYPES = MAX(NVTYPES,20)
 
 ! Other constants
 REPEVAP=1.E-10_JPRB
-RVINTER=0.5_JPRB
 
 ! Vegetation cover
- 
+
 ! 0 value acts as default for vegetation type, simplifying code ...
 !IF(.NOT.ALLOCATED(YDVEG%RVCOV)) ALLOCATE(YDVEG%RVCOV(0:IVTYPES))
 !YDVEG%RVCOV(1)=0.9_JPRB     ! Crops, Mixed Farming
@@ -236,9 +195,6 @@ RLAIINT=PRLAIINT
 ! Skin layer conductivity
 
 ZLARGE=1.E10_JPRB
-!attention these values are still used in vevap for tile 7
-RLHAERO=15._JPRB
-RLHAEROS=10._JPRB
 
 ! Unstable skin layer conductivity
 IF(.NOT.ALLOCATED(YDVEG%RVLAMSK)) ALLOCATE(YDVEG%RVLAMSK(0:IVTYPES))
@@ -316,15 +272,23 @@ YDVEG%RVTRSR(0)=YDVEG%RVTRSR(8)
 
 ! Root fraction
 
+IF (KCWS .gt. 0_JPIM) THEN
+  KLEVS_WB=NCSS-KCWS
+ELSE
+  KLEVS_WB=NCSS
+ENDIF
+
+IF(.NOT.ALLOCATED(ZRDAW)) ALLOCATE(ZRDAW(1:KLEVS_WB))
+
+ZRDAW(1:KLEVS_WB)=RDAW(1:KLEVS_WB)
+
 IF(.NOT.ALLOCATED(YDVEG%RVROOTSA)) ALLOCATE(YDVEG%RVROOTSA(NCSS,0:NVTYPES))
-IF (NCSS >= 1) CALL SRFROOTFR(NCSS,NVTYPES,RDAW,YDVEG%RVROOTSA(:,1:NVTYPES))
+IF (NCSS >= 1) CALL SRFROOTFR(KLEVS_WB,NVTYPES,ZRDAW(1:KLEVS_WB),YDVEG%RVROOTSA(:,1:NVTYPES))
 DO JS=1,NCSS
   YDVEG%RVROOTSA(JS,0)=YDVEG%RVROOTSA(JS,8)
 ENDDO
 
-! Set other constants
 
-RCEPSW  =1.E-3_JPRB
 
 ! Minimum stomatal resitance for each vegetation type (s/m)
 
@@ -414,7 +378,7 @@ YDVEG%RVHSTR(18)=0.03_JPRB ! Mixed Forest/woodland
 YDVEG%RVHSTR(19)=0.03_JPRB ! Interrupted Forest
 YDVEG%RVHSTR(20)=0.0_JPRB    ! Water and Land Mixtures
 YDVEG%RVHSTR(0)=YDVEG%RVHSTR(8)
-YDVEG%RVHSTR(:)=ZCONV*YDVEG%RVHSTR(:)
+!YDVEG%RVHSTR(:)=ZCONV*YDVEG%RVHSTR(:) ! Now in susdp_deriv_ctl_mod
 
 ! Roughness length for momentum (Mahfouf et al. 1995)
 

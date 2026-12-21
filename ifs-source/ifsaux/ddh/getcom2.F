@@ -69,5 +69,5 @@ C
  104  CONTINUE
 C     
       RETURN
-      END
+      END SUBROUTINE GETCOM2
       

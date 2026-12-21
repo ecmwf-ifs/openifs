@@ -17,6 +17,59 @@ IMPLICIT NONE
 
 SAVE
 
+TYPE TADVPRS
+  LOGICAL :: LLMELTS 
+  LOGICAL :: LLFREEZ 
+  LOGICAL :: LLEVAPX 
+  REAL (KIND=JPRB) :: ZEPS 
+
+! ----------------------------------------------------------
+! COEFFICIENTS IN DISTRIBUTIONS OF PARTICLE SPEED AND MASS  
+! ----------------------------------------------------------
+
+  REAL (KIND=JPRB) :: ZNU1 
+  REAL (KIND=JPRB) :: ZNU2 
+  REAL (KIND=JPRB) :: ZTAU1 
+  REAL (KIND=JPRB) :: ZTAU2 
+  REAL (KIND=JPRB) :: ZSIGMA1 
+  REAL (KIND=JPRB) :: ZSIGMA2 
+
+! ------------------------------------------------------
+! COEFFICIENTS IN VENTILATION FACTOR FOR RAIN AND SNOW
+! ------------------------------------------------------
+
+  REAL (KIND=JPRB) :: ZFVENTR1 
+  REAL (KIND=JPRB) :: ZFVENTR2 
+  REAL (KIND=JPRB) :: ZFVENTS1 
+  REAL (KIND=JPRB) :: ZFVENTS2 
+
+! ------------
+! FALL SPEEDS
+! ------------
+
+  REAL (KIND=JPRB) :: ZFVELR 
+  REAL (KIND=JPRB) :: ZFVELS 
+  REAL (KIND=JPRB) :: ZTMELT 
+  REAL (KIND=JPRB) :: ZRHOW 
+  REAL (KIND=JPRB) :: ZNRHOW 
+  REAL (KIND=JPRB) :: ZDVISC 
+  REAL (KIND=JPRB) :: ZSQTVIS 
+  REAL (KIND=JPRB) :: ZCDARV 
+  REAL (KIND=JPRB) :: ZRHOREF 
+  REAL (KIND=JPRB) :: ZEXP1 
+  REAL (KIND=JPRB) :: ZEXP4 
+  REAL (KIND=JPRB) :: ZEXP6 
+  REAL (KIND=JPRB) :: ZPREF 
+  REAL (KIND=JPRB) :: ZCOEFF1 
+  REAL (KIND=JPRB) :: ZCOEFF2 
+  REAL (KIND=JPRB) :: ZCOEFF2B 
+  REAL (KIND=JPRB) :: ZCOEFF3 
+  REAL (KIND=JPRB) :: ZCOEFF4 
+  REAL (KIND=JPRB) :: ZCOEFF5 
+  REAL (KIND=JPRB) :: ZCOEFF6 
+END TYPE
+
+
 TYPE TPHY0
 !*
 !     ------------------------------------------------------------------
@@ -369,6 +422,30 @@ TYPE TPHY0
 !       WMXOV   : POID DANS LE CALCUL DU RECOUVREMENT NUAGEUX ACNPART.
 !               : WEIGHT OF MAXIMUM CLOUD OVERLAP COMPUTATION IN ACNPART.
 
+!*   TKE turbulence scheme in IFS
+!  TKE_LSC      : scale coefficient for LBL89 under LBL_SCALE=.T. 
+!  TKE_LSC_MST  : multiplicator of scale coefficient for LBL89 under LBL_SCALE=.T.  for StCu - not used
+!  TKE_LAS_STCU : as. value for StCu regime above the PBL under LBL_ASP
+!  TKE_LAS_CU   : as. value for shallow and deep Cu regime above the PBL under LBL_ASP 
+!  TKE_LAS_ST   : as. value for stable regime above the PBL under LBL_ASP 
+!  TKE_LAS_M    : as. value for momentum - not used
+!  TKE_EIS_STCUL: minimal value of EIS over which regime is identified as StCu under LBL_ASP 
+!  TKE_EIS_STCUH: maximal value of EIS under which regime is identified as StCu under LBL_ASP 
+!  TKE_DEIS     : interval of EIS for transition from StCu regime under LBL_ASP 
+!  TKE_LCR17    : coefficient for Roddier et al. 2017 modification for LBL89 under LBL_R17=.T. 
+!  TKE_LSL_MH   : minimal height for surface layer in LBL89 under LBL_SL 
+!  TKE_LSL_RPBL : ratio of surface layer height to PBL height in LBL89 under LBL_SL 
+!  TKE_LSL_RAPBL: ratio of PBL height at wich L becomes asimptotic=ALMAVE 
+!  TKE_ST_P     : P (0<P<R; for scalars) parameter in st. functions under LTKE_SFRIF=.T. 
+!  TKE_ST_R     : R (0<R<1; for momentum) parameter in st. functions under LTKE_SFRIF=.T. - not used
+!  TKE_ST_DRP   : used for secure computation of R: R=P+DRP*(1-P) 
+!  TKE_ST_C3    : C3 (1<C3<2; inverse Prandtl number ant neutrality) parameter in st. functions under LTKE_SFRIF=.T. 
+!  TKE_ST_RIFM  : minimal value of Rif in st. functions under LTKE_SFRIF=.T. 
+!  TKE_EQR      : ratio for equilibrium computation of TKE source term
+!  TKE_LUPW     : weigth for Lup in LBL89 computation 
+!  TKE_LUPWS    : weigth for Lup in StCu in LBL89 computation 
+!  TKE_LUPW2S   : weigth for Lup in 2nd LBL89 computation under LBL_S2PEAK 
+
 !*   Variables pour la microphysique dite de Lopez
 ! ------------------------------------------------------------------
 !    RAUTEFR  : EFFICIENCY FOR AUTOCONVERSION OF WATER->RAIN.
@@ -377,8 +454,12 @@ TYPE TPHY0
 !    RAUTSBET : "BETA" EFFICIENCY PARAMETER FOR AUTOCONV ICE->SNOW.
 !    RAUTEFG  : EFFICIENCY FOR AUTOCONVERSION OF WATER->GRAUPEL.
 !    REVASX   : MAXIMUM EVAPORATION RATE FOR STRATIFORM PRECIPITATION.
+!    REVASXR  : MAXIMUM EVAPORATION RATE FOR STRATIFORM PRECIPITATION FOR RAIN.
+!    REVASXS  : MAXIMUM EVAPORATION RATE FOR STRATIFORM PRECIPITATION FOR SNOW.
+!    REVASXG  : MAXIMUM EVAPORATION RATE FOR STRATIFORM PRECIPITATION FOR GRAUPEL.
 !    RNINTR   : INTERCEPT PARAMETER FOR RAIN.
 !    RNINTS   : INTERCEPT PARAMETER FOR ICE.
+!    RNINTG   : INTERCEPT PARAMETER FOR GRAUPEL.
 !    RQLCR    : CRITICAL LIQUID WATER CONTENT FOR AUTOCONVERSION OF
 !               STRATIFORM CLOUD WATER.
 !    RSPCRR   : SUPERCOOLED RAIN SWITCH (1.=YES, 0.=NO)
@@ -405,6 +486,7 @@ TYPE TPHY0
 !    RETAMIN  : MODEL ETA LEVEL WHERE CRITICAL RELATIVE HUMIDITY IS MINIMUM.
 !    RFACNSM  : MULTIPLICATVE FACTOR OF SMITH CLOUDINESS COMPUTATION.
 !    TFVL     : SEDIMENTATION SPEED OF CLOUD LIQUID WATER.
+!    TFVLD    : DEPOSITION SPEED OF CLOUD LIQUID WATER.
 !    TFVI     : SEDIMENTATION SPEED OF CLOUD ICE WATER.
 !    TFVR     : SEDIMENTATION SPEED OF RAIN.
 !    TFVS     : SEDIMENTATION SPEED OF SNOW.
@@ -699,6 +781,30 @@ REAL(KIND=JPRB) :: UPRETMIN
 REAL(KIND=JPRB) :: UPRETMAX
 REAL(KIND=JPRB) :: USHEARM
 
+!*TKE turbulence scheme in IFS
+REAL(KIND=JPRB) :: TKE_LSC
+REAL(KIND=JPRB) :: TKE_LSC_MST
+REAL(KIND=JPRB) :: TKE_LAS_STCU
+REAL(KIND=JPRB) :: TKE_LAS_CU
+REAL(KIND=JPRB) :: TKE_LAS_ST
+REAL(KIND=JPRB) :: TKE_LAS_M
+REAL(KIND=JPRB) :: TKE_EIS_STCUL
+REAL(KIND=JPRB) :: TKE_EIS_STCUH
+REAL(KIND=JPRB) :: TKE_DEIS
+REAL(KIND=JPRB) :: TKE_LCR17
+REAL(KIND=JPRB) :: TKE_LSL_MH
+REAL(KIND=JPRB) :: TKE_LSL_RPBL
+REAL(KIND=JPRB) :: TKE_LSL_RAPBL
+REAL(KIND=JPRB) :: TKE_ST_P
+REAL(KIND=JPRB) :: TKE_ST_R
+REAL(KIND=JPRB) :: TKE_ST_DRP
+REAL(KIND=JPRB) :: TKE_ST_C3
+REAL(KIND=JPRB) :: TKE_ST_RIFM
+REAL(KIND=JPRB) :: TKE_EQR
+REAL(KIND=JPRB) :: TKE_LUPW
+REAL(KIND=JPRB) :: TKE_LUPWS
+REAL(KIND=JPRB) :: TKE_LUPW2S
+
 !*   Variables pour la microphysique dite de Lopez
 REAL(KIND=JPRB) :: RAUTEFR
 REAL(KIND=JPRB) :: RRAUTCS
@@ -706,8 +812,12 @@ REAL(KIND=JPRB) :: RAUTEFS
 REAL(KIND=JPRB) :: RAUTSBET
 REAL(KIND=JPRB) :: RAUTEFG
 REAL(KIND=JPRB) :: REVASX
+REAL(KIND=JPRB) :: REVASXR
+REAL(KIND=JPRB) :: REVASXS
+REAL(KIND=JPRB) :: REVASXG
 REAL(KIND=JPRB) :: RNINTR
 REAL(KIND=JPRB) :: RNINTS
+REAL(KIND=JPRB) :: RNINTG
 REAL(KIND=JPRB) :: RQLCR
 REAL(KIND=JPRB) :: RSPCRR
 REAL(KIND=JPRB) :: RQICRMAX
@@ -727,6 +837,7 @@ REAL(KIND=JPRB) :: RHCRIT2
 REAL(KIND=JPRB) :: RETAMIN
 REAL(KIND=JPRB) :: RFACNSM
 REAL(KIND=JPRB) :: TFVL
+REAL(KIND=JPRB) :: TFVLD
 REAL(KIND=JPRB) :: TFVI
 REAL(KIND=JPRB) :: TFVR
 REAL(KIND=JPRB) :: TFVS
@@ -908,6 +1019,9 @@ REAL(KIND=JPRB)    :: FEVAPC
 ! RWBF1    : FIRST TUNING CONSTANT FOR BERGERON FINDEISEN PROCESS
 ! RWBF2    : SECOND TUNING CONSTANT FOR BERGERON FINDEISEN PROCESS
 !               IN ACPLUIE_PROG
+! RCPCOEF1 : FIRST COEFFICIENT FOR CHABOUREAU & PINTY RQICR COMPUTATION
+! RCPCOEF2 : SECOND COEFFICIENT FOR CHABOUREAU & PINTY RQICR COMPUTATION
+! RCPCOEF3 : THIRD COEFFICIENT FOR CHABOUREAU & PINTY RQICR COMPUTATION
 ! SCLESPR  : CRITICAL LENGTH SCALE FOR CLOUD-DEPENDENT LIQUID COND.
 ! SCLESPS  : CRITICAL LENGTH SCALE FOR CLOUD-DEPENDENT SOLID  COND.
 ! HUCRED   : REDUCTION COEFFICIENT TO CRITICAL RELATIVE HUMIDITY DEFICIT.
@@ -928,6 +1042,9 @@ REAL(KIND=JPRB)    :: FEVAPC
 REAL(KIND=JPRB) :: RDPHIC
 REAL(KIND=JPRB) :: RWBF1
 REAL(KIND=JPRB) :: RWBF2
+REAL(KIND=JPRB) :: RCPCOEF1
+REAL(KIND=JPRB) :: RCPCOEF2
+REAL(KIND=JPRB) :: RCPCOEF3
 REAL(KIND=JPRB) :: SCLESPR
 REAL(KIND=JPRB) :: SCLESPS
 REAL(KIND=JPRB) :: HUCRED
@@ -973,7 +1090,6 @@ LOGICAL :: LADVLIM
 !     ------------------------------------------------------------------
 
 ! LGDDD   : ACTIVATES DIAGNOSTIC DOWNDRAFTS.
-! LCVNHD  : ACTIVATES NON-HYDROSTATIC DRAFTS DYNAMICS.
 ! LCVRESDYN : Activates RESolved effects of DYNamics on subgrid convection.
 ! LCVMICC : type of link between cloudiness and cloud condensates.
 ! GMUKEDD : link between kinetic energy of downdraft and alpha tendency.
@@ -1045,7 +1161,6 @@ LOGICAL :: LADVLIM
 
 
 LOGICAL :: LGDDD
-LOGICAL :: LCVNHD
 LOGICAL :: LCVRESDYN
 LOGICAL :: LCVMICC
 REAL(KIND=JPRB)   :: GMUKEDD
@@ -1117,6 +1232,7 @@ REAL(KIND=JPRB)   :: GNHDTAU
 ! GRSO, GRTH, GRFCS: tuning factor for resp. SOlar radiation, THermal radiation, Flux de Chaleur Sensible.
 REAL(KIND=JPRB)   :: GRSO,GRTH,GRFCS
 REAL(KIND=JPRB)   :: GCVRE ! Reduce ConVective Entrainment.
+REAL(KIND=JPRB)   :: GLIGHT ! tuning factor for the lightning parameterization.
 
 ! LSBUO: Smooth BUOyancy.
 LOGICAL :: LSBUO
@@ -1171,6 +1287,8 @@ REAL(KIND=JPRB), ALLOCATABLE :: RSURF (:)
 REAL(KIND=JPRB), ALLOCATABLE :: RN1D (:), RRC1D (:), RSRC1D (:)
 
 REAL(KIND=JPRB) :: RCOEFRAIN (2), RCOEFSNOW (2)
+
+TYPE (TADVPRS) :: YRADVPRCS
 
 END TYPE TPHY0
 

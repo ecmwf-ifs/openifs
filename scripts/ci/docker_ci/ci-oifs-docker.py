@@ -362,10 +362,16 @@ def _build_stage_commands(config, label):
     """Build the ``(cb_cmd, t_cmd)`` pair for ``label`` inside the container."""
     runtime_config = _test_command_config(config, label)
     src = f"source ~/{config['openifs_version']}/oifs-config.edit_me.sh"
-    return ci_lib.build_test_commands(
+    cb_cmd, t_cmd = ci_lib.build_test_commands(
         runtime_config, src, INCONTAINER_BUILD_OUTPUT, INCONTAINER_TEST_OUTPUT,
         label=label,
     )
+    if 'test_stack_kib' in config:
+        stack_kib = config['test_stack_kib']
+        if type(stack_kib) is not int or stack_kib <= 0:
+            raise ValueError("test_stack_kib must be a positive integer")
+        t_cmd = f"ulimit -Ss {stack_kib} && {{ {t_cmd}; }}"
+    return cb_cmd, t_cmd
 
 
 def run_openifs_tests(container, config, ci_reports, label):

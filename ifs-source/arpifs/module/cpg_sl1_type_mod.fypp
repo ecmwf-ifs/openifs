@@ -1,0 +1,985 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:mute
+#:set config_file = os.path.dirname(_THIS_FILE_) + '/field_config.yaml'
+#:set config = field_config.VariableConfiguration(config_file)
+#:set gfl = config.groups['GFL'] 
+
+#:endmute
+MODULE CPG_SL1_TYPE_MOD
+
+USE FIELD_MODULE, ONLY: FIELD_1RB, FIELD_2RB, FIELD_3RB
+USE FIELD_FACTORY_MODULE, ONLY: FIELD_NEW, FIELD_DELETE
+USE FIELD_REGISTRY_MOD, ONLY: FIELD_REGISTRY
+USE PARKIND1, ONLY : JPRB, JPIM, JPIB
+USE YOM_YGFL, ONLY : TYPE_GFL_COMP
+
+IMPLICIT NONE
+
+PRIVATE
+
+#:set N3D = 0
+#:set pb1_vars = { &
+& 'U9'         : [ True   ],  'V9'         : [ True   ], &
+& 'T9'         : [ True   ],  'PD9'        : [ True   ], &
+& 'VD9'        : [ True   ],  'NHX9'       : [ True   ], &
+& 'UR0'        : [ True   ],  'VR0'        : [ True   ], &
+& 'ZR0'        : [ True   ],  'WR0'        : [ True   ], &
+& 'UR00'       : [ True   ],  'VR00'       : [ True   ], &
+& 'ZR00'       : [ True   ],  'WR00'       : [ True   ], &
+& 'WRA'        : [ True   ],  'UR9'        : [ True   ], &
+& 'VR9'        : [ True   ],  'DBBC9'      : [ True   ], &
+& 'DPHI9'      : [ True   ],  'GWS9'       : [ False  ], &
+& 'U0'         : [ True   ],  'V0'         : [ True   ], &
+& 'T0'         : [ True   ],  'PD0'        : [ True   ], &
+& 'VD0'        : [ True   ],  'C9'         : [ True   ], &
+& 'SP9'        : [ False  ],  'SP0'        : [ False  ], &
+& 'C0'         : [ True   ],  'UP9'        : [ True   ], &
+& 'VP9'        : [ True   ],  'TP9'        : [ True   ], &
+& 'U9_SI'      : [ True   ],  'V9_SI'      : [ True   ], &
+& 'T9_SI'      : [ True   ],  'PD9_SI'     : [ True   ], &
+& 'VD9_SI'     : [ True   ],  'C9_SI'      : [ True   ], &
+& 'UF9'        : [ True   ],  'VF9'        : [ True   ], &
+& 'TF9'        : [ True   ],  'VDF9'       : [ True   ], &
+& 'U9_NL'      : [ True   ],  'V9_NL'      : [ True   ], &
+& 'T9_NL'      : [ True   ],  'PD9_NL'     : [ True   ], &
+& 'VD9_NL'     : [ True   ],  'C9_NL'      : [ True   ], &
+& 'ZR9'        : [ True   ],  'Z9'         : [ True   ], &
+& 'Z0'         : [ True   ],  'ZP9'        : [ True   ], &
+& 'SPPTCLEARP9': [ True   ],                             &
+& }
+
+#:set pb1_sublist = &
+& [ &
+&   [ 'P'         ,  "YDGFC%MP_SL1 > 0 .AND. YDGFC%MP1 > 0"                                                  ,  "YDTPTRSLB1%MSLB1GFL9     + (YDGFC%MP_SL1-1)", ], &
+&   [ 'P_F'       ,  "(YDMODEL%YRML_DYN%YRDYN%LSPLTHOIGFL .OR. (YDMODEL%YRML_DYN%YRDYN%NSPLTHOI /= 0))"                                                           &
+&                     + " .AND. YDGFC%MP_SL1 > 0 .AND. YDGFC%MP1 > 0"                                        ,  "YDTPTRSLB1%MSLB1GFLF9    + (YDGFC%MP_SL1-1)", ], &
+&   [ 'P_SPF'     ,  "YDTPTRSLB1%MSLB1GFLSPF9 >= 0 .AND. YDGFC%MP_SPL > 0 .AND. YDGFC%MP1 > 0"               ,  "YDTPTRSLB1%MSLB1GFLSPF9  + (YDGFC%MP_SPL-1)", ], &
+&   [ 'P_SP'      ,  "YDGFC%MP_SPL > 0 .AND. YDGFC%MP1 > 0"                                                  ,  "YDTPTRSLB1%MSLB1GFLSP9   + (YDGFC%MP_SPL-1)", ], &
+&   [ 'P_P'       ,  "YDGFC%LPHY"                                                                            ,  "YDTPTRSLB1%MSLB1GFLP9    + (YDGFC%MPSLP -1)", ], &
+& ]
+
+#:set PB1SUBNAME = 0
+#:set PB1SUBCOND = 1
+#:set PB1SUBBASE = 2
+
+ABSTRACT INTERFACE 
+  LOGICAL FUNCTION FUN_GREP (YDCOMP, YDMODEL)
+    USE YOM_YGFL, ONLY : TYPE_GFL_COMP
+    USE TYPE_MODEL, ONLY : MODEL
+    TYPE (TYPE_GFL_COMP), INTENT (IN) :: YDCOMP
+    TYPE (MODEL),  INTENT (IN) :: YDMODEL
+  END FUNCTION
+END INTERFACE
+
+PRIVATE :: FUN_GREP
+
+#:set d2 = {"B": 2, "F": 1}
+#:set d3 = {"B": 3, "F": 2}
+
+#:for ext in ["B", "F"]
+
+PRIVATE :: GREPVARS${ext}$
+
+TYPE CPG_SL1${ext}$_2D_TYPE
+#:for comp in pb1_sublist
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ${comp[PB1SUBNAME]}$ (:) => NULL ()
+  CLASS (FIELD_${d2[ext]}$RB), POINTER :: F_${comp[PB1SUBNAME]}$ => NULL ()
+
+#:endfor
+END TYPE
+
+TYPE, PUBLIC :: CPG_SL1${ext}$_3D_TYPE
+#:for comp in pb1_sublist
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ${comp[PB1SUBNAME]}$ (:,:) => NULL ()
+  CLASS (FIELD_${d3[ext]}$RB), POINTER :: F_${comp[PB1SUBNAME]}$ => NULL ()
+
+#:endfor
+  TYPE (TYPE_GFL_COMP) :: YCOMP
+END TYPE
+
+TYPE, PUBLIC :: CPG_SL1${ext}$_TYPE
+  LOGICAL :: LOWNED = .FALSE.
+  INTEGER (KIND=JPIM) :: NLEV = -1
+  INTEGER (KIND=JPIB) :: ISIZE = 0
+#:if ext == "B"
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ZVIEW (${",".join ([':'] * d2[ext])}$) => NULL ()
+#:endif
+  REAL (KIND=JPRB), POINTER, CONTIGUOUS :: ZDATA (${",".join ([':'] * d3[ext])}$) => NULL ()
+  CLASS (FIELD_${d3[ext]}$RB), POINTER :: F_DATA => NULL ()
+#:for var in pb1_vars
+  #:if pb1_vars[var][N3D]
+  TYPE (CPG_SL1${ext}$_3D_TYPE) :: ${var}$
+  #:else
+  TYPE (CPG_SL1${ext}$_2D_TYPE) :: ${var}$
+  #:endif
+#:endfor
+
+#:for v in gfl.variables
+  #:if v.array
+  TYPE (CPG_SL1${ext}$_3D_TYPE), ALLOCATABLE :: ${v.name}$ (:)
+  #:elif v.dim == 3
+  TYPE (CPG_SL1${ext}$_3D_TYPE) :: ${v.name}$
+  #:endif
+#:endfor
+
+  TYPE (CPG_SL1${ext}$_3D_TYPE), ALLOCATABLE :: GFL (:)
+CONTAINS
+  PROCEDURE :: INIT => CPG_SL1${ext}$_TYPE_INIT
+  PROCEDURE :: FINAL => CPG_SL1${ext}$_TYPE_FINAL
+  PROCEDURE :: SYNC_HOST => CPG_SL1${ext}$_TYPE_SYNC_HOST
+
+#:if ext == "B"
+  PROCEDURE :: UPDATE_VIEW => CPG_SL1${ext}$_TYPE_UPDATE_VIEW
+#:else
+  PROCEDURE, PRIVATE :: SET_POINTERS => CPG_SL1${ext}$_TYPE_SET_POINTERS
+#:endif
+
+#:if ext == "B"
+
+  PROCEDURE :: ZERO => CPG_SL1${ext}$_TYPE_ZERO
+  PROCEDURE :: ZERO_HOST_PARALLEL => CPG_SL1${ext}$_TYPE_ZERO_HOST_PARALLEL
+  PROCEDURE :: ZERO_DEVICE_PARALLEL => CPG_SL1${ext}$_TYPE_ZERO_DEVICE_PARALLEL
+
+  PROCEDURE :: SHUFFLE => CPG_SL1${ext}$_TYPE_SHUFFLE
+  PROCEDURE :: SHUFFLE_HOST_PARALLEL => CPG_SL1${ext}$_TYPE_SHUFFLE_HOST_PARALLEL
+  PROCEDURE :: SHUFFLE_DEVICE_PARALLEL => CPG_SL1${ext}$_TYPE_SHUFFLE_DEVICE_PARALLEL
+
+#:endif
+
+END TYPE CPG_SL1${ext}$_TYPE
+
+#:endfor
+
+REAL(KIND=JPRB), PRIVATE, SAVE, TARGET :: ZDUM1 (1), ZDUM2 (1, 1)
+
+CONTAINS
+
+#:set extra_levels=1
+
+#:for ext in ["B", "F"]
+
+SUBROUTINE GREPVARS${ext}$ (YDCPG_SL1${ext}$, YDMODEL, COND, YDVARS_LIST)
+USE TYPE_MODEL, ONLY : MODEL
+TYPE(CPG_SL1${ext}$_TYPE), INTENT(INOUT) :: YDCPG_SL1${ext}$
+TYPE(MODEL), INTENT(IN) :: YDMODEL
+PROCEDURE (FUN_GREP) :: COND
+TYPE (CPG_SL1${ext}$_3D_TYPE), ALLOCATABLE :: YDVARS_LIST (:)
+
+INTEGER (KIND=JPIM) :: ISIZE, JFLD, IPNTR
+
+ISIZE = 0
+
+#:for v in gfl.variables
+#:if v.array == 1
+IF (ALLOCATED (YDCPG_SL1${ext}$%${v.name}$)) THEN
+  DO JFLD = 1, SIZE (YDCPG_SL1${ext}$%${v.name}$)
+    IF (COND (YDMODEL%YRML_GCONF%YGFL%Y${v.name}$(JFLD), YDMODEL)) ISIZE = ISIZE + 1
+  ENDDO
+ENDIF
+#:else
+IF (COND (YDMODEL%YRML_GCONF%YGFL%Y${v.name}$, YDMODEL)) ISIZE = ISIZE + 1
+#:endif
+#:endfor
+
+ALLOCATE (YDVARS_LIST (ISIZE))
+
+IPNTR = 1
+
+#:for v in gfl.variables
+#:if v.array == 1
+IF (ALLOCATED (YDCPG_SL1${ext}$%${v.name}$)) THEN
+  DO JFLD = 1, SIZE (YDCPG_SL1${ext}$%${v.name}$)
+    IF (COND (YDMODEL%YRML_GCONF%YGFL%Y${v.name}$(JFLD), YDMODEL)) THEN
+      YDVARS_LIST (IPNTR) = YDCPG_SL1${ext}$%${v.name}$(JFLD)
+      IPNTR = IPNTR + 1
+    ENDIF
+  ENDDO
+ENDIF
+#:else
+IF (COND (YDMODEL%YRML_GCONF%YGFL%Y${v.name}$, YDMODEL)) THEN
+  YDVARS_LIST (IPNTR) = YDCPG_SL1${ext}$%${v.name}$
+  IPNTR = IPNTR + 1
+ENDIF
+#:endif
+#:endfor
+    
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1${ext}$_TYPE_INIT (SELF, REGISTRY, NLEV, YDTPTRSLB1 &
+                                 & , YDMODEL &
+                                 & , YGFL &
+#:if ext == "B"
+                                 & , PERSISTENT &
+#:else
+                                 & , YDSL &
+#:endif
+                                 & , PB1)
+
+USE PTRSLB1, ONLY : TPTRSLB1
+USE OML_MOD, ONLY: OML_MAX_THREADS
+
+USE YOM_YGFL  , ONLY : TYPE_GFLD
+USE TYPE_MODEL, ONLY : MODEL
+USE EINT_MOD  , ONLY : SL_STRUCT
+
+CLASS (CPG_SL1${ext}$_TYPE)                        :: SELF
+TYPE (FIELD_REGISTRY),              INTENT (IN)    :: REGISTRY
+INTEGER (KIND=JPIM),                INTENT (IN)    :: NLEV
+TYPE (TPTRSLB1),                    INTENT (IN)    :: YDTPTRSLB1
+TYPE (TYPE_GFLD),                   INTENT (IN)    :: YGFL
+TYPE (MODEL),               TARGET, INTENT (IN)    :: YDMODEL
+#:if ext == "B"
+LOGICAL, OPTIONAL,                  INTENT (IN)    :: PERSISTENT
+#:else
+TYPE(SL_STRUCT),  OPTIONAL, TARGET, INTENT (IN)    :: YDSL
+#:endif
+REAL (KIND=JPRB), OPTIONAL, TARGET, INTENT (IN)    :: PB1 (${",".join ([':'] * d3[ext])}$)
+
+INTEGER (KIND=JPIM) :: JFLD
+INTEGER (KIND=JPIM) :: JGFL
+INTEGER (KIND=JPIM) :: ISIZE, IPNTR
+INTEGER (KIND=JPIM) :: ISIZE_1, IPNTR_1
+INTEGER (KIND=JPIM) :: ISIZE_2, IPNTR_2
+
+LOGICAL :: LLPERSISTENT
+TYPE(SL_STRUCT),  POINTER :: YLSL
+
+SELF%NLEV = NLEV
+
+#:if ext == "B"
+
+LLPERSISTENT = .FALSE.
+IF (PRESENT (PERSISTENT)) LLPERSISTENT = PERSISTENT
+
+IF (PRESENT (PB1)) THEN
+  SELF%ZDATA => PB1
+  SELF%LOWNED  = .FALSE.
+  LLPERSISTENT = .TRUE.
+ELSEIF (LLPERSISTENT) THEN
+  ALLOCATE (SELF%ZDATA (REGISTRY%GEOM%YRDIM%NPROMA, YDTPTRSLB1%NFLDSLB1, REGISTRY%GEOM%YRDIM%NGPBLKS))
+  SELF%LOWNED  = .TRUE.
+ELSE
+  ALLOCATE (SELF%ZDATA (REGISTRY%GEOM%YRDIM%NPROMA, YDTPTRSLB1%NFLDSLB1, OML_MAX_THREADS ()))
+  SELF%LOWNED = .TRUE.
+ENDIF
+
+#:else
+
+LLPERSISTENT = .TRUE.
+
+YLSL => YDMODEL%YRML_DYN%YRSL
+IF (PRESENT (YDSL)) YLSL => YDSL
+
+IF (PRESENT (PB1)) THEN
+  SELF%ZDATA => PB1
+  SELF%LOWNED  = .FALSE.
+ELSE
+  ALLOCATE (SELF%ZDATA (YLSL%NASLB1, YDTPTRSLB1%NFLDSLB1))
+  SELF%LOWNED  = .TRUE.
+ENDIF
+
+#:endif
+
+CALL FIELD_NEW (SELF%F_DATA, DATA=SELF%ZDATA, PERSISTENT=LLPERSISTENT)
+
+#:set lbound_lev = 1-extra_levels
+#:set extra_levels2 = 2*extra_levels
+#:set ubound_lev = -1+extra_levels2
+#:if ubound_lev == 0
+  #:set ubound_lev = ''
+#:elif ubound_lev > 0
+  #:set ubound_lev = '+' + str (ubound_lev)
+#:endif
+
+#:if ext == "F"
+#:set blkdim = ""
+#:set blkone = ""
+#:else
+#:set blkdim = ", :"
+#:set blkone = ", 1"
+#:endif
+
+#:for var in pb1_vars
+IF (YDTPTRSLB1%MSLB1${var}$ > 0) THEN
+  JFLD = YDTPTRSLB1%MSLB1${var}$
+  #:if pb1_vars[var][N3D]
+  CALL FIELD_NEW (SELF%${var}$%F_P, DATA=SELF%ZDATA (:, JFLD:JFLD+NLEV${ubound_lev}$${blkdim}$), PERSISTENT=LLPERSISTENT, LBOUNDS=[1,${lbound_lev}$${blkone}$])
+  #:else
+  CALL FIELD_NEW (SELF%${var}$%F_P, DATA=SELF%ZDATA (:, JFLD${blkdim}$), PERSISTENT=LLPERSISTENT)
+  #:endif
+ELSE
+  SELF%${var}$%F_P => NULL ()
+ENDIF
+#:endfor
+
+#:for v in gfl.variables
+  #:if v.array
+
+
+IF (ASSOCIATED (YGFL%Y${v.name}$)) THEN
+  ALLOCATE (SELF%${v.name}$ (SIZE (YGFL%Y${v.name}$)))
+
+  DO JGFL = 1, SIZE (YGFL%Y${v.name}$)
+    CALL CPG_SL1${ext}$_TYPE_INIT_F3D (SELF%${v.name}$(JGFL), YGFL%Y${v.name}$(JGFL))
+  ENDDO
+ENDIF
+
+  #:elif v.dim == 3
+CALL CPG_SL1${ext}$_TYPE_INIT_F3D (SELF%${v.name}$, YGFL%Y${v.name}$)
+
+  #:endif
+#:endfor
+
+
+CALL GREPVARS${ext}$ (SELF, YDMODEL, COND_GFL, SELF%GFL)
+
+#:if ext == "F"
+CALL SELF%SET_POINTERS 
+#:endif
+
+CONTAINS
+
+LOGICAL FUNCTION COND_GFL (YDCOMP, YDMODEL)
+  USE YOM_YGFL, ONLY : TYPE_GFL_COMP
+  TYPE (TYPE_GFL_COMP), INTENT (IN) :: YDCOMP
+  TYPE (MODEL), INTENT(IN) :: YDMODEL
+  COND_GFL = .TRUE.
+END FUNCTION
+
+SUBROUTINE CPG_SL1${ext}$_TYPE_INIT_F3D (YDF3D, YDGFC)
+
+USE YOM_YGFL, ONLY : TYPE_GFL_COMP
+
+TYPE (CPG_SL1${ext}$_3D_TYPE), INTENT (INOUT) :: YDF3D
+TYPE(TYPE_GFL_COMP),           INTENT (IN)    :: YDGFC
+
+YDF3D%YCOMP = YDGFC
+
+#:for comp in pb1_sublist
+IF (${comp[PB1SUBCOND]}$) THEN
+  JFLD = ${comp[PB1SUBBASE]}$*(NLEV+${extra_levels2}$)
+  CALL FIELD_NEW (YDF3D%F_${comp[PB1SUBNAME]}$, DATA=SELF%ZDATA (:, JFLD:JFLD+NLEV${ubound_lev}$${blkdim}$), PERSISTENT=LLPERSISTENT, LBOUNDS=[1,${lbound_lev}$${blkone}$])
+ELSE
+  YDF3D%F_${comp[PB1SUBNAME]}$ => NULL ()
+ENDIF
+
+#:endfor
+
+END SUBROUTINE CPG_SL1${ext}$_TYPE_INIT_F3D
+
+END SUBROUTINE CPG_SL1${ext}$_TYPE_INIT
+
+SUBROUTINE CPG_SL1${ext}$_TYPE_FINAL (SELF)
+CLASS (CPG_SL1${ext}$_TYPE)          :: SELF
+
+INTEGER (KIND=JPIM) :: JGFL
+
+IF (ASSOCIATED (SELF%F_DATA)) CALL FIELD_DELETE (SELF%F_DATA)
+SELF%F_DATA => NULL ()
+
+IF (SELF%LOWNED) THEN
+  DEALLOCATE (SELF%ZDATA)
+ENDIF
+
+SELF%ZDATA => NULL ()
+
+#:if ext == "B"
+SELF%ZVIEW => NULL ()
+#:endif
+
+#:for var in reversed (list (pb1_vars.keys ()))
+IF (ASSOCIATED (SELF%${var}$%F_P)) CALL FIELD_DELETE (SELF%${var}$%F_P)
+SELF%${var}$%F_P => NULL ()
+SELF%${var}$%P => NULL ()
+#:endfor
+
+#:for v in reversed (gfl.variables)
+  #:if v.array
+IF (ALLOCATED (SELF%${v.name}$)) THEN
+  DO JGFL = 1, SIZE (SELF%${v.name}$)
+    CALL CPG_SL1${ext}$_TYPE_FINAL_F3D (SELF%${v.name}$(JGFL))
+  ENDDO
+  DEALLOCATE (SELF%${v.name}$)
+ENDIF
+  #:elif v.dim == 3
+CALL CPG_SL1${ext}$_TYPE_FINAL_F3D (SELF%${v.name}$)
+
+  #:endif
+#:endfor
+
+IF (ALLOCATED(SELF%GFL)) THEN
+  DEALLOCATE (SELF%GFL)
+ENDIF
+
+CONTAINS
+
+SUBROUTINE CPG_SL1${ext}$_TYPE_FINAL_F3D (YDF3D)
+
+TYPE (CPG_SL1${ext}$_3D_TYPE), INTENT (INOUT) :: YDF3D
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF3D%F_${comp[PB1SUBNAME]}$)) CALL FIELD_DELETE (YDF3D%F_${comp[PB1SUBNAME]}$)
+YDF3D%F_${comp[PB1SUBNAME]}$ => NULL ()
+YDF3D%${comp[PB1SUBNAME]}$ => NULL ()
+#:endfor
+
+END SUBROUTINE CPG_SL1${ext}$_TYPE_FINAL_F3D
+
+END SUBROUTINE CPG_SL1${ext}$_TYPE_FINAL
+
+SUBROUTINE CPG_SL1${ext}$_TYPE_SYNC_HOST (YDCPG_SL1${ext}$)
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+CLASS (CPG_SL1${ext}$_TYPE) :: YDCPG_SL1${ext}$
+
+INTEGER (KIND=JPIM) :: JGFL
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1${ext}$_TYPE_SYNC_HOST', 0, ZHOOK_HANDLE)
+
+#:for var in pb1_vars
+  #:if pb1_vars[var][N3D]
+CALL CPG_SL1${ext}$_3D_TYPE_SYNC_HOST (YDCPG_SL1${ext}$%${var}$)
+  #:else
+CALL CPG_SL1${ext}$_2D_TYPE_SYNC_HOST (YDCPG_SL1${ext}$%${var}$)
+  #:endif
+#:endfor
+
+DO JGFL = 1, SIZE (YDCPG_SL1${ext}$%GFL)
+  CALL CPG_SL1${ext}$_3D_TYPE_SYNC_HOST (YDCPG_SL1${ext}$%GFL (JGFL))
+ENDDO
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1${ext}$_TYPE_SYNC_HOST', 1, ZHOOK_HANDLE)
+
+CONTAINS
+
+SUBROUTINE CPG_SL1${ext}$_2D_TYPE_SYNC_HOST (YDF2D)
+
+TYPE (CPG_SL1${ext}$_2D_TYPE) :: YDF2D
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF2D%F_${comp[PB1SUBNAME]}$)) THEN
+  CALL YDF2D%F_${comp[PB1SUBNAME]}$%SYNC_HOST_RDWR
+ENDIF
+#:endfor
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1${ext}$_3D_TYPE_SYNC_HOST (YDF3D)
+
+TYPE (CPG_SL1${ext}$_3D_TYPE) :: YDF3D
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF3D%F_${comp[PB1SUBNAME]}$)) THEN
+  CALL YDF3D%F_${comp[PB1SUBNAME]}$%SYNC_HOST_RDWR
+ENDIF
+#:endfor
+
+END SUBROUTINE
+
+END SUBROUTINE CPG_SL1${ext}$_TYPE_SYNC_HOST
+
+#:if ext == "B"
+#:set update_view = "UPDATE_VIEW"
+SUBROUTINE CPG_SL1${ext}$_TYPE_${update_view}$ (SELF, BLOCK_INDEX)
+CLASS (CPG_SL1${ext}$_TYPE)     :: SELF
+INTEGER(KIND=JPIM), INTENT (IN) :: BLOCK_INDEX
+#:else
+#:set update_view = "SET_POINTERS"
+SUBROUTINE CPG_SL1${ext}$_TYPE_${update_view}$ (SELF)
+USE FIELD_ACCESS_MODULE, ONLY: GET_HOST_DATA_RDWR
+CLASS (CPG_SL1${ext}$_TYPE)     :: SELF
+#:endif
+
+INTEGER (KIND=JPIM) :: JGFL
+
+#include "abor1.intfb.h"
+
+IF (ASSOCIATED (SELF%F_DATA)) THEN
+
+#:if ext == "B"
+  SELF%ZVIEW => SELF%F_DATA%GET_VIEW (BLOCK_INDEX)
+#:endif
+
+#:if ext == "B"
+#:set getview = lambda p, f: p + " => " + f + "%GET_VIEW (BLOCK_INDEX)"
+#:else
+#:set getview = lambda p, f: p + " => " + "GET_HOST_DATA_RDWR (" + f + ")"
+#:endif
+
+#:for var in pb1_vars
+  #:if pb1_vars[var][N3D]
+  IF (ASSOCIATED (SELF%${var}$%F_P)) THEN
+    IF ((.NOT. SELF%${var}$%F_P%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (SELF%${var}$%P))) THEN
+      ${getview ("SELF%" + var + "%P", "SELF%" + var + "%F_P")}$
+    ENDIF
+  ELSEIF (.NOT. ASSOCIATED (SELF%${var}$%P)) THEN
+    SELF%${var}$%P => ZDUM2
+  ENDIF
+  #:else
+  IF (ASSOCIATED (SELF%${var}$%F_P)) THEN
+    IF ((.NOT. SELF%${var}$%F_P%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (SELF%${var}$%P))) THEN
+      ${getview ("SELF%" + var + "%P", "SELF%" + var + "%F_P")}$
+    ENDIF
+  ELSEIF (.NOT. ASSOCIATED (SELF%${var}$%P)) THEN
+    SELF%${var}$%P => ZDUM1
+  ENDIF
+  #:endif
+#:endfor
+
+#:for v in gfl.variables
+  #:if v.array
+  IF (ALLOCATED (SELF%${v.name}$)) THEN
+    DO JGFL = 1, SIZE (SELF%${v.name}$)
+      CALL CPG_SL1${ext}$_TYPE_${update_view}$_F3D (SELF%${v.name}$(JGFL))
+    ENDDO
+  ENDIF
+
+  #:elif v.dim == 3
+    CALL CPG_SL1${ext}$_TYPE_${update_view}$_F3D (SELF%${v.name}$)
+
+  #:endif
+#:endfor
+
+ELSE
+
+#:if ext == "B"
+  SELF%ZVIEW => ZDUM2
+#:endif
+
+#:for var in pb1_vars
+  #:if pb1_vars[var][N3D]
+  IF (.NOT. ASSOCIATED (SELF%${var}$%F_P)) SELF%${var}$%P => ZDUM2
+  #:else
+  IF (.NOT. ASSOCIATED (SELF%${var}$%F_P)) SELF%${var}$%P => ZDUM1
+  #:endif
+#:endfor
+
+#:for v in gfl.variables
+  #:if v.array
+  IF (ALLOCATED (SELF%${v.name}$)) THEN
+    DO JGFL = 1, SIZE (SELF%${v.name}$)
+      CALL NULLIFY_F3D${ext}$ (SELF%${v.name}$(JGFL))
+    ENDDO
+  ENDIF
+  #:elif v.dim == 3
+  CALL NULLIFY_F3D${ext}$ (SELF%${v.name}$)
+  #:endif
+#:endfor
+
+ENDIF
+
+DO JGFL = 1, SIZE (SELF%GFL)
+  CALL CPG_SL1${ext}$_TYPE_${update_view}$_F3D (SELF%GFL(JGFL))
+ENDDO
+
+CONTAINS
+
+SUBROUTINE NULLIFY_F3D${ext}$ (YDF3D)
+
+TYPE (CPG_SL1${ext}$_3D_TYPE), INTENT (INOUT) :: YDF3D
+
+#:for comp in pb1_sublist
+IF (.NOT. ASSOCIATED (YDF3D%F_${comp[PB1SUBNAME]}$)) YDF3D%${comp[PB1SUBNAME]}$ => ZDUM2
+#:endfor
+
+END SUBROUTINE NULLIFY_F3D${ext}$
+
+SUBROUTINE CPG_SL1${ext}$_TYPE_${update_view}$_F3D (YDF3D)
+
+TYPE (CPG_SL1${ext}$_3D_TYPE), INTENT (INOUT) :: YDF3D
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF3D%F_${comp[PB1SUBNAME]}$)) THEN
+  IF ((.NOT. YDF3D%F_${comp[PB1SUBNAME]}$%THREAD_BUFFER) .OR. (.NOT. ASSOCIATED (YDF3D%${comp[PB1SUBNAME]}$))) THEN
+    ${getview ("YDF3D%" + comp[PB1SUBNAME], "YDF3D%F_" + comp[PB1SUBNAME])}$
+  ENDIF
+ELSEIF (.NOT. ASSOCIATED (YDF3D%${comp[PB1SUBNAME]}$)) THEN
+  YDF3D%${comp[PB1SUBNAME]}$ => ZDUM2
+ENDIF
+
+#:endfor
+
+END SUBROUTINE CPG_SL1${ext}$_TYPE_${update_view}$_F3D
+
+END SUBROUTINE CPG_SL1${ext}$_TYPE_${update_view}$
+
+#:endfor
+
+SUBROUTINE CPG_SL1B_TYPE_ZERO (YDCPG_SL1B, YDCPG_OPTS, YDCPG_BNDS)
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_OPTS_TYPE, CPG_BNDS_TYPE
+
+CLASS (CPG_SL1B_TYPE) :: YDCPG_SL1B
+TYPE(CPG_OPTS_TYPE) ,INTENT(IN)   :: YDCPG_OPTS
+TYPE(CPG_BNDS_TYPE) ,INTENT(IN)   :: YDCPG_BNDS
+
+INTEGER (KIND=JPIM) :: JGFL
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_ZERO', 0, ZHOOK_HANDLE)
+
+YDCPG_SL1B%ZVIEW = 0._JPRB
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_ZERO', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1B_TYPE_ZERO_HOST_PARALLEL (YDCPG_SL1B, YDCPG_OPTS, YDCPG_BNDS)
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_OPTS_TYPE, CPG_BNDS_TYPE
+
+CLASS (CPG_SL1B_TYPE) :: YDCPG_SL1B
+TYPE(CPG_OPTS_TYPE) ,INTENT(IN)   :: YDCPG_OPTS
+TYPE(CPG_BNDS_TYPE) ,INTENT(IN)   :: YDCPG_BNDS
+
+INTEGER (KIND=JPIM) :: JBLK
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_ZERO_HOST_PARALLEL', 0, ZHOOK_HANDLE)
+
+CALL YDCPG_SL1B%SYNC_HOST
+
+!$OMP PARALLEL DO PRIVATE (JBLK)
+DO JBLK = 1, YDCPG_OPTS%KGPBLKS
+  YDCPG_SL1B%ZDATA (:,:,JBLK) = 0._JPRB
+ENDDO
+!$OMP END PARALLEL DO
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_ZERO_HOST_PARALLEL', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1B_TYPE_ZERO_DEVICE_PARALLEL (YDCPG_SL1B, YDCPG_OPTS, YDCPG_BNDS)
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_OPTS_TYPE, CPG_BNDS_TYPE
+
+CLASS (CPG_SL1B_TYPE) :: YDCPG_SL1B
+TYPE(CPG_OPTS_TYPE) ,INTENT(IN)   :: YDCPG_OPTS
+TYPE(CPG_BNDS_TYPE) ,INTENT(IN)   :: YDCPG_BNDS
+
+INTEGER (KIND=JPIM) :: JGFL
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_ZERO_DEVICE_PARALLEL', 0, ZHOOK_HANDLE)
+
+#:for var in pb1_vars
+  #:if pb1_vars[var][N3D]
+CALL CPG_SL1_3D_TYPE_ZERO (YDCPG_SL1B%${var}$)
+  #:else
+CALL CPG_SL1_2D_TYPE_ZERO (YDCPG_SL1B%${var}$)
+  #:endif
+#:endfor
+
+DO JGFL = 1, SIZE (YDCPG_SL1B%GFL)
+  CALL CPG_SL1_3D_TYPE_ZERO (YDCPG_SL1B%GFL (JGFL))
+ENDDO
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_ZERO_DEVICE_PARALLEL', 1, ZHOOK_HANDLE)
+
+CONTAINS
+
+SUBROUTINE CPG_SL1_2D_TYPE_ZERO (YDF2D)
+
+USE FIELD_ACCESS_MODULE, ONLY: GET_DEVICE_DATA_RDWR
+
+TYPE (CPG_SL1B_2D_TYPE) :: YDF2D
+
+REAL (KIND=JPRB), POINTER :: ZF (:,:)
+
+INTEGER (KIND=JPIM) :: JROF, JBLK
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF2D%F_${comp[PB1SUBNAME]}$)) THEN
+  ZF => GET_DEVICE_DATA_RDWR (YDF2D%F_${comp[PB1SUBNAME]}$)
+!$acc parallel loop gang vector vector_length (YDCPG_OPTS%KLON) collapse (2) present (ZF, YDCPG_OPTS)
+  DO JBLK = 1, YDCPG_OPTS%KGPBLKS
+    DO JROF = 1, YDCPG_OPTS%KLON
+      ZF (JROF, JBLK) = 0._JPRB
+    ENDDO
+  ENDDO
+!$acc end parallel loop
+ENDIF
+#:endfor
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1_3D_TYPE_ZERO (YDF3D)
+
+USE FIELD_ACCESS_MODULE, ONLY: GET_DEVICE_DATA_RDWR
+
+TYPE (CPG_SL1B_3D_TYPE) :: YDF3D
+
+REAL (KIND=JPRB), POINTER :: ZF (:,:,:)
+
+INTEGER (KIND=JPIM) :: JROF, JBLK
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF3D%F_${comp[PB1SUBNAME]}$)) THEN
+  ZF => GET_DEVICE_DATA_RDWR (YDF3D%F_${comp[PB1SUBNAME]}$)
+!$acc parallel loop gang vector vector_length (YDCPG_OPTS%KLON) collapse (2) present (ZF, YDCPG_OPTS)
+  DO JBLK = 1, YDCPG_OPTS%KGPBLKS
+    DO JROF = 1, YDCPG_OPTS%KLON
+      ZF (JROF, :, JBLK) = 0._JPRB
+    ENDDO
+  ENDDO
+!$acc end parallel loop
+ENDIF
+#:endfor
+
+END SUBROUTINE
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1B_TYPE_SHUFFLE_DEVICE_PARALLEL (YDCPG_SL1B, YDSL, YDCPG_OPTS, YDCPG_BNDS, YDCPG_SL1F)
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_OPTS_TYPE, CPG_BNDS_TYPE
+USE EINT_MOD           , ONLY : SL_STRUCT
+
+CLASS (CPG_SL1B_TYPE)             :: YDCPG_SL1B
+TYPE(SL_STRUCT)     ,INTENT(IN)   :: YDSL
+TYPE(CPG_OPTS_TYPE) ,INTENT(IN)   :: YDCPG_OPTS
+TYPE(CPG_BNDS_TYPE) ,INTENT(IN)   :: YDCPG_BNDS
+CLASS (CPG_SL1F_TYPE)             :: YDCPG_SL1F
+
+INTEGER (KIND=JPIM) :: JBLK, JFLD, JROF, JGFL
+TYPE(CPG_BNDS_TYPE) :: YLCPG_BNDS
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE_DEVICE_PARALLEL', 0, ZHOOK_HANDLE)
+
+CALL YLCPG_BNDS%INIT (YDCPG_OPTS)
+
+#:for var in pb1_vars
+  #:if pb1_vars[var][N3D]
+CALL CPG_SL1_3D_TYPE_SHUFFLE_DEVICE_PARALLEL (YDCPG_SL1B%${var}$, YDCPG_SL1F%${var}$)
+  #:else
+CALL CPG_SL1_2D_TYPE_SHUFFLE_DEVICE_PARALLEL (YDCPG_SL1B%${var}$, YDCPG_SL1F%${var}$)
+  #:endif
+#:endfor
+
+DO JGFL = 1, SIZE (YDCPG_SL1F%GFL)
+  CALL CPG_SL1_3D_TYPE_SHUFFLE_DEVICE_PARALLEL (YDCPG_SL1B%GFL (JGFL), YDCPG_SL1F%GFL (JGFL))
+ENDDO
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE_DEVICE_PARALLEL', 1, ZHOOK_HANDLE)
+
+CONTAINS
+
+SUBROUTINE CPG_SL1_2D_TYPE_SHUFFLE_DEVICE_PARALLEL (YDF2DB, YDF2DF)
+
+USE FIELD_ACCESS_MODULE, ONLY: GET_DEVICE_DATA_RDWR, GET_DEVICE_DATA_RDONLY
+
+TYPE (CPG_SL1B_2D_TYPE) :: YDF2DB
+TYPE (CPG_SL1F_2D_TYPE) :: YDF2DF
+
+REAL (KIND=JPRB), POINTER :: Z2DB (:,:), Z2DF (:)
+INTEGER (KIND=JPIM) :: JBLK, JROF
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF2DF%F_${comp[PB1SUBNAME]}$)) THEN
+
+  Z2DF => GET_DEVICE_DATA_RDWR   (YDF2DF%F_${comp[PB1SUBNAME]}$)
+  Z2DB => GET_DEVICE_DATA_RDONLY (YDF2DB%F_${comp[PB1SUBNAME]}$)
+
+!$acc parallel loop gang vector_length (YDCPG_OPTS%KLON) present (Z2DB, Z2DF, YDSL, YDCPG_OPTS) private (JBLK) firstprivate (YLCPG_BNDS)
+  DO JBLK = 1, YDCPG_OPTS%KGPBLKS
+    YLCPG_BNDS%KSTGLO = 1 + (JBLK - 1) * YLCPG_BNDS%KLON
+    YLCPG_BNDS%KFDIA  = MIN (YLCPG_BNDS%KLON, YLCPG_BNDS%KGPCOMP - YLCPG_BNDS%KSTGLO + 1)
+!$acc loop vector private (JROF)
+    DO JROF=YLCPG_BNDS%KSTGLO,YLCPG_BNDS%KSTGLO+YLCPG_BNDS%KFDIA-1
+      Z2DF(YDSL%NSLCORE(JROF))=Z2DB(JROF-YLCPG_BNDS%KSTGLO+1,JBLK)
+    ENDDO
+  ENDDO
+!$acc end parallel loop
+
+ENDIF
+#:endfor
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1_3D_TYPE_SHUFFLE_DEVICE_PARALLEL (YDF3DB, YDF3DF)
+
+USE FIELD_ACCESS_MODULE, ONLY: GET_DEVICE_DATA_RDWR, GET_DEVICE_DATA_RDONLY
+
+TYPE (CPG_SL1B_3D_TYPE) :: YDF3DB
+TYPE (CPG_SL1F_3D_TYPE) :: YDF3DF
+
+REAL (KIND=JPRB), POINTER :: Z3DB (:,:,:), Z3DF (:,:)
+INTEGER (KIND=JPIM) :: JBLK, JROF, JLEV
+
+#:for comp in pb1_sublist
+IF (ASSOCIATED (YDF3DF%F_${comp[PB1SUBNAME]}$)) THEN
+
+  Z3DF => GET_DEVICE_DATA_RDWR   (YDF3DF%F_${comp[PB1SUBNAME]}$)
+  Z3DB => GET_DEVICE_DATA_RDONLY (YDF3DB%F_${comp[PB1SUBNAME]}$)
+
+!$acc parallel loop gang vector_length (YDCPG_OPTS%KLON) present (Z3DB, Z3DF, YDSL, YDCPG_OPTS) private (JBLK) firstprivate (YLCPG_BNDS)
+  DO JBLK = 1, YDCPG_OPTS%KGPBLKS
+    YLCPG_BNDS%KSTGLO = 1 + (JBLK - 1) * YLCPG_BNDS%KLON
+    YLCPG_BNDS%KFDIA  = MIN (YLCPG_BNDS%KLON, YLCPG_BNDS%KGPCOMP - YLCPG_BNDS%KSTGLO + 1)
+!$acc loop vector private (JROF, JLEV)
+    DO JROF=YLCPG_BNDS%KSTGLO,YLCPG_BNDS%KSTGLO+YLCPG_BNDS%KFDIA-1
+      DO JLEV = 0, YDCPG_OPTS%KFLEVG+1
+        Z3DF(YDSL%NSLCORE(JROF),JLEV)=Z3DB(JROF-YLCPG_BNDS%KSTGLO+1,JLEV,JBLK)
+      ENDDO
+    ENDDO
+  ENDDO
+!$acc end parallel loop
+
+ENDIF
+#:endfor
+
+END SUBROUTINE
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1B_TYPE_SHUFFLE_HOST_PARALLEL (YDCPG_SL1B, YDSL, YDCPG_OPTS, YDCPG_BNDS, YDCPG_SL1F)
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_OPTS_TYPE, CPG_BNDS_TYPE
+USE EINT_MOD           , ONLY : SL_STRUCT
+
+CLASS (CPG_SL1B_TYPE)             :: YDCPG_SL1B
+TYPE(SL_STRUCT)     ,INTENT(IN)   :: YDSL
+TYPE(CPG_OPTS_TYPE) ,INTENT(IN)   :: YDCPG_OPTS
+TYPE(CPG_BNDS_TYPE) ,INTENT(IN)   :: YDCPG_BNDS
+CLASS (CPG_SL1F_TYPE)             :: YDCPG_SL1F
+
+INTEGER (KIND=JPIM) :: JBLK
+TYPE(CPG_BNDS_TYPE) :: YLCPG_BNDS
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE_HOST_PARALLEL', 0, ZHOOK_HANDLE)
+
+CALL YDCPG_SL1F%SYNC_HOST
+CALL YDCPG_SL1B%SYNC_HOST
+
+CALL YLCPG_BNDS%INIT (YDCPG_OPTS)
+
+!$OMP PARALLEL DO PRIVATE (JBLK) FIRSTPRIVATE (YLCPG_BNDS)
+DO JBLK = 1, YDCPG_OPTS%KGPBLKS
+
+  CALL YLCPG_BNDS%UPDATE (JBLK)
+
+  CALL CPG_SL1B_TYPE_SHUFFLE_PB1 (YDCPG_SL1B%ZDATA (:,:,JBLK), YDSL, YDCPG_OPTS, YLCPG_BNDS, YDCPG_SL1F%ZDATA (:,:))
+
+ENDDO
+!$OMP END PARALLEL DO
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE_HOST_PARALLEL', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1B_TYPE_SHUFFLE (YDCPG_SL1B, YDSL, YDCPG_OPTS, YDCPG_BNDS, YDCPG_SL1F)
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_OPTS_TYPE, CPG_BNDS_TYPE
+USE EINT_MOD           , ONLY : SL_STRUCT
+
+CLASS (CPG_SL1B_TYPE)             :: YDCPG_SL1B
+TYPE(SL_STRUCT)     ,INTENT(IN)   :: YDSL
+TYPE(CPG_OPTS_TYPE) ,INTENT(IN)   :: YDCPG_OPTS
+TYPE(CPG_BNDS_TYPE) ,INTENT(IN)   :: YDCPG_BNDS
+CLASS (CPG_SL1F_TYPE)             :: YDCPG_SL1F
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE', 0, ZHOOK_HANDLE)
+
+CALL CPG_SL1B_TYPE_SHUFFLE_PB1 (YDCPG_SL1B%ZVIEW, YDSL, YDCPG_OPTS, YDCPG_BNDS, YDCPG_SL1F%ZDATA)
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE
+
+SUBROUTINE CPG_SL1B_TYPE_SHUFFLE_PB1 (PB1B, YDSL, YDCPG_OPTS, YDCPG_BNDS, PB1F) 
+
+USE YOMHOOK, ONLY : LHOOK, DR_HOOK, JPHOOK
+
+USE CPG_OPTS_TYPE_MOD  , ONLY : CPG_OPTS_TYPE, CPG_BNDS_TYPE
+USE EINT_MOD           , ONLY : SL_STRUCT
+
+REAL (KIND=JPRB)    ,INTENT(IN)    :: PB1B (:,:)
+TYPE(SL_STRUCT)     ,INTENT(IN)    :: YDSL
+TYPE(CPG_OPTS_TYPE) ,INTENT(IN)    :: YDCPG_OPTS
+TYPE(CPG_BNDS_TYPE) ,INTENT(IN)    :: YDCPG_BNDS
+REAL (KIND=JPRB)    ,INTENT(INOUT) :: PB1F (:,:)
+
+#ifdef __INTEL_COMPILER
+INTEGER(KIND=JPIM), PARAMETER :: JPREFETCH = 8
+#else
+INTEGER(KIND=JPIM), PARAMETER :: JPREFETCH = 0
+#endif
+
+INTEGER (KIND=JPIM) :: JFLD, JROF, IFLDSLB1
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE_PB1', 0, ZHOOK_HANDLE)
+
+IFLDSLB1 = SIZE (PB1B, 2)
+
+#ifdef __INTEL_COMPILER
+! optim: prefetch does not help on nslcore, prefer to prefetch 1 level
+JFLD = MIN(IFLDSLB1,JPREFETCH)
+DO JROF=YDCPG_BNDS%KSTGLO,YDCPG_BNDS%KSTGLO+YDCPG_BNDS%KFDIA-1,4
+  CALL MM_PREFETCH(PB1F(YDSL%NSLCORE(JROF),JFLD),3)
+ENDDO
+#endif
+
+DO JFLD=1,IFLDSLB1-JPREFETCH
+  !DIR$ NEXTSCALAR
+  !DIR$ IVDEP
+  !DIR$ NOINTERCHANGE
+  !DIR$ LOOP COUNT AVG(16)
+  DO JROF=YDCPG_BNDS%KSTGLO,YDCPG_BNDS%KSTGLO+YDCPG_BNDS%KFDIA-1
+#ifdef __INTEL_COMPILER
+    ! Prefetch next field from PB1F to L2, same point
+    CALL MM_PREFETCH(PB1F(YDSL%NSLCORE(JROF),JFLD+JPREFETCH),3)
+#endif
+    PB1F(YDSL%NSLCORE(JROF),JFLD)=PB1B(JROF-YDCPG_BNDS%KSTGLO+1,JFLD)
+  ENDDO
+ENDDO
+
+DO JFLD=MAX(IFLDSLB1-JPREFETCH+1,1),IFLDSLB1
+  !DIR$ IVDEP
+  !DIR$ LOOP COUNT AVG(16)
+  DO JROF=YDCPG_BNDS%KSTGLO,YDCPG_BNDS%KSTGLO+YDCPG_BNDS%KFDIA-1
+    PB1F(YDSL%NSLCORE(JROF),JFLD)=PB1B(JROF-YDCPG_BNDS%KSTGLO+1,JFLD)
+  ENDDO
+ENDDO
+
+IF (LHOOK) CALL DR_HOOK ('CPG_SL1B_TYPE_SHUFFLE_PB1', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE
+
+END MODULE CPG_SL1_TYPE_MOD
+

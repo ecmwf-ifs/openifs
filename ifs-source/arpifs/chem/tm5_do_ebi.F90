@@ -6,7 +6,7 @@
 ! granted to it by virtue of its status as an intergovernmental organisation
 ! nor does it submit to any jurisdiction
 
-SUBROUTINE TM5_DO_EBI(YGFL,KIDIA,KFDIA,KLON,KMAXIT,PDT,PRR,PRJ,PY0,PY,PVD,PRES)
+SUBROUTINE TM5_DO_EBI(YGFL,KIDIA,KFDIA,KLON,KMAXIT,PDT,PRR,PRR_HET,PRJ,PY0,PY,PVD,PRES)
 
 !**   DESCRIPTION 
 !     ----------
@@ -31,6 +31,7 @@ SUBROUTINE TM5_DO_EBI(YGFL,KIDIA,KFDIA,KLON,KMAXIT,PDT,PRR,PRJ,PY0,PY,PVD,PRES)
 ! PDT   :  Time step in seconds 
 ! KMAXIT :  maximum number of iterations, depending on model level 
 ! PRR  (KLON,NREAC)      : reaction rates
+! PRR_HET  (KLON,NREAC_HET)  : heterogeneous reaction rates
 ! PRJ  (KLON,NPHOTO)     : photolysis rates
 ! PY0(KLON,NCHEM)        : initial volume ratios OF TRACERS           (mol/mol)
 ! PVD  (KLON,NCHEM)      : dry deposition velocities (may be equal to zero)
@@ -71,20 +72,20 @@ USE TM5_TRACERS, ONLY :  IO3 , IH2O2, ICH4, ICO,&
 USE TM5_CHEM_MODULE, ONLY :  KNOO3,  KHO2NO,  KMO2NO,  KNO2OH,&
    &   KOHHNO3,  KNO2O3,  KNONO3 ,  KNO2NO3 ,  KN2O5,  KHNO4OH ,  KNO2HO2,  KHNO4M  ,&
    &   KO3HO2,  KCOOH,  KO3OH,  KHPOH,  KFRMOH,  KCH4OH  ,&
-   &   KOHMPER,  KOHROOH,  KMO2HO2A,KMO2HO2B ,  KMO2MO2 ,  KHO2OH  ,  KHO2HO2,  KN2O5L,&
-   &   KN2O5_AER,KHO2_AER,KNO3_AER, KHO2L,&
+   &   KOHMPER,  KOHROOH,  KMO2HO2A,KMO2HO2B ,  KMO2MO2 ,  KHO2OH  ,  KHO2HO2,  KN2O5_L,&
+   &   KN2O5_AER,KHO2_AER,KNO3_AER, KHO2_L,&
    &   KH2OH,  KC41,  KC43,  KC44,  KC46,  KC47,  KC48,  KC49,&
    &   KC50A, KC50B,  KC52,  KC53,  KC54,  KC57,  KC58,  KC59,  KC61,&
    &   KC62,  KC73,  KC76,  KC77,  KC78,  KC79,  KC80,  KC81,&
    &   KC82,  KC83,  KC84,  KC85,  KDMSOHA ,  KDMSOHB,  KDMSNO3 ,  KSO2OH  ,&
-   &   KNH3SO4 ,  KNH3OH ,  KNH2NO  ,  KNH2NO2 ,  KNH2HO2 ,  KNH2O2 ,  KOHCH3OH,&
+   &   KNH3OH ,  KNH2NO  ,  KNH2NO2 ,  KNH2HO2 ,  KNH2O2 ,  KOHCH3OH,&
    &   KOHHCOOH,  KNO3HO2 ,  KNO3MO2 ,  KNO3C2O3,  KNO3XO2 ,  KOHMCOOH,  KOHC2H6 ,&
    &   KOHETHOH,  KOHC3H8 ,  KOHC3H6 ,  KO3C3H6 ,  KNO3C3H6,&
    &   KOHTERP ,  KO3TERP ,  KNO3TERP,  KRN222  , KO3PO3 ,&
    &   KOHACET,KACO2HO2,KACO2MO2,KACO2NO,KACO2XO2,&
    &   KXO2XO2N,KXO2N,&
    &   KOHISPD ,  KO3ISPD ,  KNO3ISPD,&
-  &  KNOHYPROPO2,KHO2HYPROPO2,KNOIC3H7O2,KHO2IC3H7O2, NREAC
+   &   KNOHYPROPO2,KHO2HYPROPO2,KNOIC3H7O2,KHO2IC3H7O2, NREAC, NREAC_HET
 USE TM5_PHOTOLYSIS , ONLY : NPHOTO,&
   !* photolysis rates
    & JO3D  ,JNO2  ,JH2O2 ,JHNO3 ,JHNO4 ,&
@@ -97,10 +98,11 @@ IMPLICIT NONE
 !*       0.1  ARGUMENTS
 !             ---------
 
-TYPE(TYPE_GFLD)   ,INTENT(INOUT):: YGFL
+TYPE(TYPE_GFLD)   ,INTENT(IN) :: YGFL
 INTEGER(KIND=JPIM),INTENT(IN) :: KIDIA , KFDIA , KLON , KMAXIT
 REAL(KIND=JPRB),INTENT(IN)    :: PDT
 REAL(KIND=JPRB),INTENT(IN)    :: PRR(KLON,NREAC)
+REAL(KIND=JPRB),INTENT(IN)    :: PRR_HET(KLON,NREAC_HET)
 REAL(KIND=JPRB),INTENT(IN)    :: PRJ(KLON,NPHOTO)   
 REAL(KIND=JPRB),INTENT(IN)    :: PY0(KLON,YGFL%NCHEM)   ! initial concentrations
 REAL(KIND=JPRB),INTENT(IN)    :: PVD(KLON,YGFL%NCHEM)   ! deposition velocities ... in case we apply them here...
@@ -128,6 +130,7 @@ REAL (KIND=JPRB)      ::  ZR57, ZR89, ZP1, ZR12, ZR21, ZXL1, ZP2, ZXL2, ZP3, ZP3
                       &   ZPMSA, ZPISPD,ZXLISPD,ZXLACET,ZPACET,ZPACO2,ZXLACO2, &
                       &   ZPCH3OH, ZPIC3H7O2,ZXLIC3H7O2,ZPHYPROPO2,ZXLHYPROPO2
 REAL(KIND=JPRB)       :: ZDT2,ZY0_IACID,ZY_IACID
+REAL(KIND=JPRB),PARAMETER :: ZRR_KNH3SO4=0._JPRB ! Dummy rate
 ! * counters
 INTEGER(KIND=JPIM) :: JL
 
@@ -160,15 +163,15 @@ ZDT2=PDT*PDT
             ZP2=PRJ(JL,JHNO3)*PY(JL,IHNO3)+PRJ(JL,JN2O5)*PY(JL,IN2O5)&
               &   +PRR(JL,KN2O5)*PY(JL,IN2O5)+PRJ(JL,JANO3)*PY(JL,INO3)&
               &   +PY(JL,IHNO4)*(PRJ(JL,JHNO4)+PRR(JL,KHNO4M)+PRR(JL,KHNO4OH)&
-              &   *PY(JL,IOH))+2.*PRR(JL,KNONO3)*PY(JL,INO3)*PY(JL,INO)&
+              &   *PY(JL,IOH))+2._JPRB*PRR(JL,KNONO3)*PY(JL,INO3)*PY(JL,INO)&
               &   +PRR(JL,KC48)*PY(JL,IPAN)+PRR(JL,KC59)*PY(JL,IOLE)*PY(JL,INO3)&
               &   +PRJ(JL,JORGN)*PY(JL,IORGNTR)&
               &   +PRJ(JL,JPANA)*PY(JL,IPAN)&
-              &   +0.2*PRR(JL,KC78) *PY(JL,IISOP)*PY(JL,INO3)&
+              &   +0.2_JPRB*PRR(JL,KC78) *PY(JL,IISOP)*PY(JL,INO3)&
               &   +PRR(JL,KNO3MO2)*PY(JL,ICH3O2)*PY(JL,INO3)&
               &   +PRR(JL,KNO3C2O3)*PY(JL,IC2O3)*PY(JL,INO3)&
               &   +PRR(JL,KNO3XO2)*PY(JL,IXO2)*PY(JL,INO3)&
-              &   +0.47*PRR(JL,KNO3TERP)*PY(JL,INO3)*PY(JL,ITERP)
+              &   +0.47_JPRB*PRR(JL,KNO3TERP)*PY(JL,INO3)*PY(JL,ITERP)
             ZXL2=PRR(JL,KNO2OH)*PY(JL,IOH)+PRR(JL,KNO2NO3)*PY(JL,INO3)&
               &   +PRR(JL,KNO2HO2)*PY(JL,IHO2)+PRR(JL,KNO2O3)*PY(JL,IO3)&
               &   +PRR(JL,KC47)*PY(JL,IC2O3)
@@ -198,10 +201,10 @@ ZDT2=PDT*PDT
             ! --- Solve unknown x
             ZACUB=-2._JPRB*ZY1*(ZC2+ZR12T+ZC2*ZR21T/ZC1)
             ZBCUB=2._JPRB*ZC1*ZC2*ZC3+2._JPRB*ZC1*ZC3*(ZR12T+ZXJT)+2._JPRB*ZC2*ZC3*ZR21T+&
-               &  2._JPRB*ZY1*(ZR12T*(ZX1-ZX2)+2.*ZC2*ZR21T*ZX1/ZC1+ZC2*(ZX1+ZX3))
+               &  2._JPRB*ZY1*(ZR12T*(ZX1-ZX2)+2._JPRB*ZC2*ZR21T*ZX1/ZC1+ZC2*(ZX1+ZX3))
             ZCCUB=2._JPRB*ZC1*ZC3*ZX2*(ZR12T+ZXJT)-2._JPRB*ZC2*ZC3*ZX1*ZR21T+2._JPRB*ZY1*ZX1*&
                &  (ZX2*ZR12T-ZC2*ZX3-ZC2*ZR21T*ZX1/ZC1)
-            ZCUBDET=MAX(0.0_JPRB,ZBCUB*ZBCUB-4.*ZACUB*ZCCUB)
+            ZCUBDET=MAX(0.0_JPRB,ZBCUB*ZBCUB-4._JPRB*ZACUB*ZCCUB)
             ZDNO2=(-1._JPRB*ZBCUB+SQRT(ZCUBDET))/(2._JPRB*ZACUB)
             ZDNO2=MIN(ZX1,ZDNO2)
             PY(JL,INO2)=(ZX2+ZDNO2)/ZC2
@@ -241,11 +244,11 @@ ZDT2=PDT*PDT
               &   +PRR(JL,KOHCH3OH)*PY(JL,ICH3OH)&
               &   +PRR(JL,KOHHCOOH)*PY(JL,IHCOOH)&
               &   +PRR(JL,KOHETHOH)*PY(JL,IETHOH)&
-              &   +1.22*PRR(JL,KOHTERP)*PY(JL,ITERP)&
+              &   +1.22_JPRB*PRR(JL,KOHTERP)*PY(JL,ITERP)&
               &   +PRR(JL,KOHC2H6)*PY(JL,IC2H6)&
-              &   +0.5*PRR(JL,KC76)*PY(JL,IOH)*PY(JL,IISOP)&! reduced according to archibald et al, AE, 2011
-              &   +0.503*PRR(JL,KOHISPD)*PY(JL,IOH)*PY(JL,IISPD)&
-              &   +0.5*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)&
+              &   +0.5_JPRB*PRR(JL,KC76)*PY(JL,IOH)*PY(JL,IISOP)&! reduced according to archibald et al, AE, 2011
+              &   +0.503_JPRB*PRR(JL,KOHISPD)*PY(JL,IOH)*PY(JL,IISPD)&
+              &   +0.5_JPRB*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)&
               &   +PRR(JL,KACO2NO) *PY(JL,IACO2)*PY(JL,INO)&
               &   +PRR(JL,KNOIC3H7O2)*PY(JL,IIC3H7O2)*PY(JL,INO)&
               &   +PRR(JL,KNOHYPROPO2)*PY(JL,IHYPROPO2)*PY(JL,INO)
@@ -261,8 +264,8 @@ ZDT2=PDT*PDT
               &  +PRR(JL,KACO2HO2)*PY(JL,IACO2)&
               &  +PRR(JL,KHO2IC3H7O2)*PY(JL,IIC3H7O2)&
               &  +PRR(JL,KHO2HYPROPO2)*PY(JL,IHYPROPO2)&
-              &  +PRR(JL,KHO2_AER)&
-              &  +PRR(JL,KHO2L)
+              &  +PRR_HET(JL,KHO2_AER)&
+              &  +PRR_HET(JL,KHO2_L)
             ZR66=2._JPRB*PRR(JL,KHO2HO2)
             ZX5=PY0(JL,IHO2)+ZP5*PDT
             ZR65=PRR(JL,KHO2NO)*PY(JL,INO)+PRR(JL,KO3HO2)*PY(JL,IO3)
@@ -349,7 +352,7 @@ ZDT2=PDT*PDT
              &    +PRR(JL,KNO3C3H6)*PY(JL,IC3H6)&
              &    +PRR(JL,KNO3TERP)*PY(JL,ITERP)&
              &    +PRR(JL,KNO3ISPD)*PY(JL,IISPD)&
-             &    +PRR(JL,KNO3_AER)
+             &    +PRR_HET(JL,KNO3_AER)
             ZXL8 = ZXL8 + PVD(JL,INO3) 
             ZX4=PY0(JL,INO3)+ZP8*PDT
             ZC5=1._JPRB+ZXL8*PDT
@@ -357,8 +360,8 @@ ZDT2=PDT*PDT
             ! VH: TM5- precalculate as first order N2O5 loss, this is now done directly in the ebi-solver
             ! PRR(i,j,kn2o5aq) = PRR(i,j,kn2o5aq)*(PY0(JL,iso4) + PY0(JL,imsa)  + PY0(JL,INO3_A) )   
             ZXL9=PRJ(JL,JN2O5)+PRR(JL,KN2O5)&
-              &   +PRR(JL,KN2O5L)&!cmk rates now idependent from y
-              &   +PRR(JL,KN2O5_AER) !VH - inclusion of heterogeneous reaction on aerosol
+              &   +PRR_HET(JL,KN2O5_L)&!cmk rates now idependent from y
+              &   +PRR_HET(JL,KN2O5_AER) !VH - inclusion of heterogeneous reaction on aerosol
             ZXL9 = ZXL9 + PVD(JL,IN2O5)
             ZC6=1._JPRB+ZXL9*PDT
             ZC7=(ZC5*ZC6-ZR89*ZR98*ZDT2)
@@ -383,7 +386,7 @@ ZDT2=PDT*PDT
               &   +0.114_JPRB*PRR(JL,KO3ISPD)*PY(JL,IO3)*PY(JL,IISPD)&
               &   +0.075_JPRB*PRR(JL,KNO3ISPD)*PY(JL,INO3)*PY(JL,IISPD)&
               &   +0.967_JPRB*PRJ(JL,JISPD)*PY(JL,IISPD)&
-              &   +0.3*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)&
+              &   +0.3_JPRB*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)&
               &   +PRR(JL,KACO2NO)*PY(JL,IACO2)*PY(JL,INO)&
               &   +PRJ(JL,JB_ACET)*PY(JL,IACET)      
             ZXL19=PRR(JL,KC46)*PY(JL,INO)+(PRR(JL,KC50A)+PRR(JL,KC50B))*PY(JL,IHO2)&
@@ -414,7 +417,7 @@ ZDT2=PDT*PDT
              &   +PRR(JL,KOHMCOOH)*PY(JL,IOH)*PY(JL,IMCOOH)&
              &   +0.31_JPRB*PRR(JL,KO3C3H6)*PY(JL,IO3)*PY(JL,IC3H6)&
              &   +0.39_JPRB*PRR(JL,KO3TERP)*PY(JL,ITERP)*PY(JL,IO3)&
-             &   +2.0*PRJ(JL,JA_ACET)*PY(JL,IACET)+PRJ(JL,JB_ACET)*PY(JL,IACET)&
+             &   +2.0_JPRB*PRJ(JL,JA_ACET)*PY(JL,IACET)+PRJ(JL,JB_ACET)*PY(JL,IACET)&
              &   +PRR(JL,KC50A)*PY(JL,IC2O3)*PY(JL,IHO2) 
             ZXLCH3O2=PRR(JL,KMO2NO)*PY(JL,INO)+(PRR(JL,KMO2HO2A)+PRR(JL,KMO2HO2B))*PY(JL,IHO2)&
              &    +2.0_JPRB*PRR(JL,KMO2MO2)*PY(JL,ICH3O2)+PRR(JL,KNO3MO2)*PY(JL,INO3)&
@@ -423,9 +426,9 @@ ZDT2=PDT*PDT
             !
             ! -------- ISPD chemistry 
             !
-            ZPISPD=0.4*PRR(JL,KC76)*PY(JL,IOH)*PY(JL,IISOP)&
-              &  +0.65*PRR(JL,KC77)*PY(JL,IO3)*PY(JL,IISOP)&
-              &  +0.2*PRR(JL,KC78)*PY(JL,INO3)*PY(JL,IISOP)
+            ZPISPD=0.4_JPRB*PRR(JL,KC76)*PY(JL,IOH)*PY(JL,IISOP)&
+              &  +0.65_JPRB*PRR(JL,KC77)*PY(JL,IO3)*PY(JL,IISOP)&
+              &  +0.2_JPRB*PRR(JL,KC78)*PY(JL,INO3)*PY(JL,IISOP)
             ZXLISPD=PRR(JL,KOHISPD)*PY(JL,IOH)&
              &  +PRR(JL,KO3ISPD)*PY(JL,IO3)&
              &  +PRR(JL,KNO3ISPD)*PY(JL,INO3)&
@@ -463,11 +466,11 @@ ZDT2=PDT*PDT
 
             ZXLTERP=PRR(JL,KOHTERP)*PY(JL,IOH)+PRR(JL,KO3TERP)*PY(JL,IO3)&
              & +PRR(JL,KNO3TERP)*PY(JL,INO3)     
-            PY(JL,ITERP)=PY0(JL,ITERP)/(1.+ZXLTERP*PDT)
+            PY(JL,ITERP)=PY0(JL,ITERP)/(1._JPRB+ZXLTERP*PDT)
 
             ZPXO2=PRR(JL,KC73)*PY(JL,IMGLY)*PY(JL,IOH)+0.87_JPRB*PRR(JL,KC52)*PY(JL,IPAR)*PY(JL,IOH)&
              &    +0.96_JPRB*PRR(JL,KC53)*PY(JL,IROR)+0.8_JPRB*PRR(JL,KC57)*PY(JL,IOLE)*PY(JL,IOH)&
-             &    +0.22_JPRB*PRR(JL,KC58)*PY(JL,IO3)*PY(JL,IOLE)+0.91*PRR(JL,KC59)&
+             &    +0.22_JPRB*PRR(JL,KC58)*PY(JL,IO3)*PY(JL,IOLE)+0.91_JPRB*PRR(JL,KC59)&
              &    *PY(JL,IOLE)*PY(JL,INO3)+PRR(JL,KC61)*PY(JL,IETH)*PY(JL,IOH)&
              &    +0.7_JPRB*PRR(JL,KC76)*PY(JL,IISOP)*PY(JL,IOH)&
              &    +PRR(JL,KC78)*PY(JL,IISOP)*PY(JL,INO3)&
@@ -487,14 +490,14 @@ ZDT2=PDT*PDT
              &    +0.064_JPRB*PRR(JL,KO3ISPD)*PY(JL,IO3)*PY(JL,IISPD)&
              &    +0.075_JPRB*PRR(JL,KNO3ISPD)*PY(JL,INO3)*PY(JL,IISPD)&
              &    +0.7_JPRB*PRJ(JL,JISPD)           
-            ZXLXO2=PRR(JL,KC79)*PY(JL,INO)+2.*PRR(JL,KC80)*PY(JL,IXO2)&
+            ZXLXO2=PRR(JL,KC79)*PY(JL,INO)+2._JPRB*PRR(JL,KC80)*PY(JL,IXO2)&
              &    +PRR(JL,KC82)*PY(JL,IHO2)+PRR(JL,KNO3XO2)*PY(JL,INO3)&
              &    +PRR(JL,KACO2XO2)*PY(JL,IACO2)+PRR(JL,KXO2XO2N)*PY(JL,IXO2N)
 
-            PY(JL,IXO2)=(PY0(JL,IXO2)+ZPXO2*PDT)/(1.+ZXLXO2*PDT)
+            PY(JL,IXO2)=(PY0(JL,IXO2)+ZPXO2*PDT)/(1._JPRB+ZXLXO2*PDT)
 
             ZPXO2N=0.13_JPRB*PRR(JL,KC52)*PY(JL,IPAR)*PY(JL,IOH)&
-             &    +0.04*PRR(JL,KC53)*PY(JL,IROR)&
+             &    +0.04_JPRB*PRR(JL,KC53)*PY(JL,IROR)&
              &    +0.09_JPRB*PRR(JL,KC59)*PY(JL,IOLE)*PY(JL,INO3)&
              &    +0.009_JPRB*PRR(JL,KOHC2H6)*PY(JL,IOH)*PY(JL,IC2H6)&
              &    +0.088_JPRB*PRR(JL,KC76)*PY(JL,IISOP)*PY(JL,IOH)&
@@ -526,10 +529,10 @@ ZDT2=PDT*PDT
                ! PRR(i,j,kn2o5aq) = PRR(i,j,kn2o5aq)*(PY0(JL,iso4) + PY0(JL,imsa)  )   
                ZPHNO3=PRR(JL,KNO2OH)*PY(JL,INO2)*PY(JL,IOH)&
                 &    +2._JPRB*(&
-                &    +PRR(JL,KN2O5L)&
-                &    +PRR(JL,KN2O5_AER)&
+                &    +PRR_HET(JL,KN2O5_L)&
+                &    +PRR_HET(JL,KN2O5_AER)&
                 &    )*PY(JL,IN2O5)&
-                &    +PRR(JL,KNO3_AER)*PY(JL,INO3)&
+                &    +PRR_HET(JL,KNO3_AER)*PY(JL,INO3)&
                 &    +PRR(JL,KC44)*PY(JL,IALD2)*PY(JL,INO3)&
                 &    +PRR(JL,KC41)*PY(JL,ICH2O)*PY(JL,INO3)&
                 &    +PRR(JL,KC84)*PY(JL,IOH)*PY(JL,IORGNTR)&
@@ -542,9 +545,9 @@ ZDT2=PDT*PDT
                ! VH - accoring to Emmons et al., GMD 2011, include H2O2, but
                ! VH - according to Mao et al, ACP 2013 don't include H2O2 formation
                ! VH - for now include it again 
-                   &  +0.5_JPRB*PRR(JL,KHO2_AER)*PY(JL,IHO2)&
+                   &  +0.5_JPRB*PRR_HET(JL,KHO2_AER)*PY(JL,IHO2)&
                !VH but do include contribution from cloud
-                   &  +0.5_JPRB*PRR(JL,KHO2L)*PY(JL,IHO2)
+                   &  +0.5_JPRB*PRR_HET(JL,KHO2_L)*PY(JL,IHO2)
                ZXLH2O2=PRJ(JL,JH2O2)+PRR(JL,KHPOH)*PY(JL,IOH)
                ZXLH2O2=ZXLH2O2 + PVD(JL,IH2O2)
                PY(JL,IH2O2)=(PY0(JL,IH2O2)+ZPH2O2*PDT)/(1._JPRB+ZXLH2O2*PDT)
@@ -554,7 +557,7 @@ ZDT2=PDT*PDT
                ZXLCH3O2H=ZXLCH3O2H + PVD(JL,ICH3O2H)
                PY(JL,ICH3O2H)=(PY0(JL,ICH3O2H)+ZPCH3O2H*PDT)/(1._JPRB+ZXLCH3O2H*PDT)
 
-               ZPCH2O=0.4*PRR(JL,KOHMPER)*PY(JL,ICH3O2H)*PY(JL,IOH)&
+               ZPCH2O=0.4_JPRB*PRR(JL,KOHMPER)*PY(JL,ICH3O2H)*PY(JL,IOH)&
                 &  +PRR(JL,KMO2NO)*PY(JL,ICH3O2)*PY(JL,INO)&
                 &  +1.37_JPRB*PRR(JL,KMO2MO2)*PY(JL,ICH3O2)*PY(JL,ICH3O2)&
                 &  +PRJ(JL,JMEPE)*PY(JL,ICH3O2H)&
@@ -588,7 +591,7 @@ ZDT2=PDT*PDT
                ! --- CBIV-elements for higher HC-chemistry: ALD2 MGLY
                ! --- ETH OLE ISOP ROOH ORGNTR
                !
-               ZPALD2=0.11*PRR(JL,KC52)*PY(JL,IPAR)*PY(JL,IOH)&
+               ZPALD2=0.11_JPRB*PRR(JL,KC52)*PY(JL,IPAR)*PY(JL,IOH)&
                 & +1.1_JPRB*PRR(JL,KC53)*PY(JL,IROR)&
                 & +0.95_JPRB*PRR(JL,KC57)*PY(JL,IOLE)*PY(JL,IOH)&
                 & +0.5_JPRB*PRR(JL,KC58)*PY(JL,IOLE)*PY(JL,IO3)&
@@ -596,9 +599,9 @@ ZDT2=PDT*PDT
                 & +0.22_JPRB*PRR(JL,KC61)*PY(JL,IETH)*PY(JL,IOH)&
                 & +0.8_JPRB*PRR(JL,KC78)*PY(JL,IISOP)*PY(JL,INO3)&
                 & +0.04_JPRB*PRR(JL,KOHROOH)*PY(JL,IOH)*PY(JL,IROOH)&
-                & +0.991*PRR(JL,KOHC2H6)*PY(JL,IOH)*PY(JL,IC2H6)&
+                & +0.991_JPRB*PRR(JL,KOHC2H6)*PY(JL,IOH)*PY(JL,IC2H6)&
                 & +0.3_JPRB*PRJ(JL,JROOH)*PY(JL,IROOH)&
-                & +0.3*PRR(JL,KC84)*PY(JL,IOH)*PY(JL,IORGNTR)&
+                & +0.3_JPRB*PRR(JL,KC84)*PY(JL,IOH)*PY(JL,IORGNTR)&
                 & +0.3_JPRB*PRJ(JL,JORGN)*PY(JL,IORGNTR)&
                 & +PRR(JL,KOHETHOH)*PY(JL,IOH)*PY(JL,IETHOH)&
                 & +0.5_JPRB*PRR(JL,KO3C3H6)*PY(JL,IO3)*PY(JL,IC3H6)&
@@ -609,7 +612,7 @@ ZDT2=PDT*PDT
                 & +0.02_JPRB*PRR(JL,KO3ISPD)*PY(JL,IO3)*PY(JL,IISPD)&
                 & +0.357_JPRB*PRR(JL,KNO3ISPD)*PY(JL,INO3)*PY(JL,IISPD)&
                 & +0.067_JPRB*PRJ(JL,JISPD)*PY(JL,IISPD)&
-                & +0.7*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)&
+                & +0.7_JPRB*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)&
                 & +0.27_JPRB*PRR(JL,KNOIC3H7O2)*PY(JL,IIC3H7O2)*PY(JL,INO)&
                 & +PRR(JL,KNOHYPROPO2)*PY(JL,IHYPROPO2)*PY(JL,INO)
 
@@ -619,7 +622,7 @@ ZDT2=PDT*PDT
                ZPMGLY=0.19_JPRB*PRR(JL,KOHROOH)*PY(JL,IOH)*PY(JL,IROOH)&
                 & +0.168_JPRB*PRR(JL,KOHISPD)*PY(JL,IISPD)*PY(JL,IOH)&
                 & +0.85_JPRB*PRR(JL,KO3ISPD)*PY(JL,IISPD)*PY(JL,IO3)&
-                & +0.5*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)
+                & +0.5_JPRB*PRR(JL,KACO2MO2)*PY(JL,IACO2)*PY(JL,ICH3O2)
                ZXLMGLY=PRR(JL,KC73)*PY(JL,IOH)+PRJ(JL,J74)
                PY(JL,IMGLY)=(PY0(JL,IMGLY)+ZPMGLY*PDT)/(1._JPRB+ZXLMGLY*PDT)
                ZXLETH=PRR(JL,KC61)*PY(JL,IOH)+PRR(JL,KC62)*PY(JL,IO3)
@@ -651,7 +654,7 @@ ZDT2=PDT*PDT
                !
                ! Extend with source from IC3H7O2...
                ZPACET = 0.82_JPRB*PRR(JL,KNOIC3H7O2)*PY(JL,IIC3H7O2)*PY(JL,INO)
-               PY(JL,IACET)=(PY0(JL,IACET)+ZPACET*PDT)/(1.+ZXLACET*PDT)       
+               PY(JL,IACET)=(PY0(JL,IACET)+ZPACET*PDT)/(1._JPRB+ZXLACET*PDT)       
 
                ! PY(JL,IACET)=PY0(JL,IACET)/(1.+ZXLACET*PDT)       
 
@@ -673,8 +676,8 @@ ZDT2=PDT*PDT
                ! VH/FD include dry dep for no3_a? (should be copy of so4)
                PY(JL,INO3_A)=PY0(JL,INO3_A) /(1._JPRB+PVD(JL,INO3_A)*PDT) 
                ZY0_IACID=MAX(2._JPRB*PY0(JL,ISO4)+PY0(JL,IMSA)-PY0(JL,INH4),0._JPRB)
-               ZY_IACID =(ZY0_IACID+(ZPMSA+2.*ZQSO2*PY(JL,ISO2))*PDT)/&
-                  &  (1._JPRB+PRR(JL,KNH3SO4)*PY(JL,INH3)*PDT)
+               ZY_IACID =(ZY0_IACID+(ZPMSA+2._JPRB*ZQSO2*PY(JL,ISO2))*PDT)/&
+                  &  (1._JPRB+ZRR_KNH3SO4*PY(JL,INH3)*PDT)
                PY(JL,INH4)=(PY0(JL,INH4))/(1._JPRB+PVD(JL,INH4)*PDT)
                ZPNH2=PY(JL,IOH)*PRR(JL,KNH3OH)
                ZQNH3 = ZPNH2+ PVD(JL,INH3)
@@ -708,19 +711,19 @@ ZDT2=PDT*PDT
                & +0.47_JPRB*PRR(JL,KNO3TERP)*PY(JL,INO3)*PY(JL,ITERP)&
                & +0.334_JPRB*PRR(JL,KOHISPD)*PY(JL,IOH)*PY(JL,IISPD)&
                & +0.225_JPRB*PRR(JL,KO3ISPD)*PY(JL,IO3)*PY(JL,IISPD)&
-               & +0.643*PRR(JL,KNO3ISPD)*PY(JL,INO3)*PY(JL,IISPD)&
-               & +0.333*PRJ(JL,JISPD)*PY(JL,IISPD)&
+               & +0.643_JPRB*PRR(JL,KNO3ISPD)*PY(JL,INO3)*PY(JL,IISPD)&
+               & +0.333_JPRB*PRJ(JL,JISPD)*PY(JL,IISPD)&
                & +PRJ(JL,JA_ACET)*PY(JL,IACET) 
                ZXLCO = PRR(JL,KCOOH)*PY(JL,IOH)
                ZXLCO = ZXLCO + PVD(JL,ICO)
                PY(JL,ICO)=(PY0(JL,ICO)+ZPCO*PDT)/(1._JPRB+ZXLCO*PDT)
 
                ZPCH3OH = 0.63_JPRB*PRR(JL,KMO2MO2)*PY(JL,ICH3O2)*PY(JL,ICH3O2)&
-               & + 0.5*PRR(JL,KACO2MO2)*PY(JL,ICH3O2)*PY(JL,IACO2)
+               & + 0.5_JPRB*PRR(JL,KACO2MO2)*PY(JL,ICH3O2)*PY(JL,IACO2)
                PY(JL,ICH3OH)=(PY0(JL,ICH3OH)+(ZPCH3OH*PDT))/&
                 &     (1._JPRB+(PVD(JL,ICH3OH)+PRR(JL,KOHCH3OH)*PY(JL,IOH))*PDT)
                ZPHCOOH=0.52_JPRB*PRR(JL,KC62)*PY(JL,IO3)*PY(JL,IETH)&
-               & + 0.25*PRR(JL,KO3C3H6)*PY(JL,IO3)*PY(JL,IC3H6)      
+               & + 0.25_JPRB*PRR(JL,KO3C3H6)*PY(JL,IO3)*PY(JL,IC3H6)      
                PY(JL,IHCOOH)=(PY0(JL,IHCOOH)+(ZPHCOOH*PDT))/&
                 &     (1._JPRB+PRR(JL,KOHHCOOH)*PY(JL,IOH)*PDT)
                      
@@ -750,7 +753,7 @@ ZDT2=PDT*PDT
                 & +0.36_JPRB*PRR(JL,KO3ISPD)*PY(JL,IO3)*PY(JL,IISPD)&
                 & +1.282_JPRB*PRR(JL,KNO3ISPD)*PY(JL,INO3)*PY(JL,IISPD)&
                 & +0.832_JPRB*PRJ(JL,JISPD)*PY(JL,IISPD)&
-                & +0.6*PRR(JL,KACO2MO2)*PY(JL,ICH3O2)*PY(JL,IACO2)  
+                & +0.6_JPRB*PRR(JL,KACO2MO2)*PY(JL,ICH3O2)*PY(JL,IACO2)  
                 
                ZXLPAR=PRR(JL,KC52)*PY(JL,IOH)+PRR(JL,KC83)*PY(JL,IRXPAR)
                PY(JL,IPAR)=(PY0(JL,IPAR)+ZPPAR*PDT)/(1._JPRB+ZXLPAR*PDT)

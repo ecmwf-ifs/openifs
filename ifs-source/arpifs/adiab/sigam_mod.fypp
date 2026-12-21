@@ -1,0 +1,247 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+#:def sigam (gp, openmp)
+#:if gp
+#:set bnds = [["KIDIA","KFDIA","1"],["KLEV","1","-1"]]
+#:set dims = ["KLON", "KLEV"]
+#:set inds = ["JLON", "JLEV"]
+#:set dimp = "KLON"
+#:set indp = "JLON"
+#:set suff = "_GP"
+#:else
+#:set bnds = [["KLEV","1","-1"],["1","KSPEC","1"]]
+#:set dims = ["KLEV", "KSPEC"]
+#:set inds = ["JLEV", "JSPEC"]
+#:set suff = "_SP"
+#:set dimp = "KSPEC"
+#:set indp = "JSPEC"
+#:endif
+#:if openmp
+#:set suff = suff + "_OPENMP"
+#:endif
+SUBROUTINE SIGAM${suff}$ (YDCST,YDGEOMETRY,YDDYN,${dims[0]}$,${dims[1]}$,&
+#:if gp
+&KIDIA,KFDIA,&
+#:endif
+&PD,PT,PSP)
+
+!**** *SIGAM${suff}$* - Solve hydrostatic operator in semi-implicit
+
+!     Purpose.
+!     --------
+!           Operator gamma to compute p.
+
+!**   Interface.
+!     ----------
+!        *CALL* *SIGAM${suff}$(...)
+
+!        Explicit arguments :
+!        --------------------
+!        YDCST         : structure containing model constants
+!        YDGEOMETRY    : structure containing geometry
+!        YDDYN         : structure containing dynamics
+#:if gp
+!        KLON : TOTAL NUMBER OF COLUMNS IN THE THREE PARAMETER ARRAYS 
+!               (PD,PT,PSP)
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!                AND PROCESSED
+!        KDIA : FIRST COLUMN PROCESSED 
+!        KFDIA: LAST COLUMN PROCESSED      
+#:else
+!        KSPEC :TOTAL NUMBER OF COLUMNS IN THE THREE PARAMETER ARRAYS 
+!               (PD,PT,PSP), AND PROCESSED
+!        KLEV : NUMBER OF VERTICAL LEVELS IN THE 3D PARAMETER ARRAYS,
+!               AND PROCESSED
+#:endif
+!
+!
+!           TYPICAL VALUES ARE  NDLSUR,1  FOR GRID POINT ARRAY
+!                               1,NFLSUR  FOR SPECTRAL ARRAY
+
+!        PD    : DIVERGENCE       (output)
+!        PT    : TEMPERATURE      (input)
+!        PSP   : SURFACE PRESSURE (input)
+!        KNLON : NUMBER OF VERTICAL COLUMNS TREATED
+!        KFLEVG: NUMBER OF ELEMENTS IN A VERTICAL COLUMN
+
+!        Implicit arguments :
+!        --------------------
+
+!     Method.
+!     -------
+!        See documentation
+
+!     Externals.
+!     ----------
+
+!     Reference.
+!     ----------
+!        ECMWF Research Department documentation of the IFS
+
+!     Author.
+!     -------
+!      Mats Hamrud and Philippe Courtier  *ECMWF*
+!      Original : 87-10-15
+
+!     Modifications.
+!     --------------
+!      Modified : 09-Oct-2007 by K. YESSAD: possibility to have a specific
+!                 value of LVERTFE in the SI linear model.
+!      F. Vana + NEC 28-Apr-2009: OpenMP
+!      P. Smolikova and J. Vivoda (Oct 2013): new options for VFE-NH
+!      G. Mozdzynski Oct 2012: OpenMP optimization
+!      K. Yessad (Dec 2016): Prune obsolete options.
+!      J. Vivoda and P. Smolikova (Sep 2017): new options for VFE-NH
+!      R.Brozkova + NEC 03-Mar-2021: Optimization for vector (NEC)
+!     ------------------------------------------------------------------
+
+USE GEOMETRY_MOD , ONLY : GEOMETRY
+USE PARKIND1     , ONLY : JPIM, JPRB
+USE YOMHOOK      , ONLY : LHOOK, DR_HOOK, JPHOOK
+USE YOMCST       , ONLY : TCST
+USE YOMDYN       , ONLY : TDYN
+
+
+!     ------------------------------------------------------------------
+
+IMPLICIT NONE
+
+TYPE(TCST)        ,INTENT(IN)    :: YDCST
+TYPE(GEOMETRY)    ,INTENT(IN)    :: YDGEOMETRY
+TYPE(TDYN)        ,INTENT(IN)    :: YDDYN
+INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV 
+INTEGER(KIND=JPIM),INTENT(IN)    :: ${dimp}$
+#:if gp
+INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA
+INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA 
+#:endif
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PD(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PT(${dims[0]}$,${dims[1]}$)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSP(${dimp}$)
+
+!     ------------------------------------------------------------------
+REAL(KIND=JPRB) :: ZSPHI(${dimp}$,0:KLEV+1)
+REAL(KIND=JPRB) :: ZOUT(${dimp}$,KLEV)
+
+REAL(KIND=JPRB) :: ZSPHIX(${dimp}$)
+INTEGER(KIND=JPIM) :: JLEV, ${indp}$
+CHARACTER(LEN=4):: CLOPER
+REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+
+#include "verdisint.intfb.h"
+
+!     ------------------------------------------------------------------
+IF (LHOOK) CALL DR_HOOK('SIGAM${suff}$',0,ZHOOK_HANDLE)
+!     ------------------------------------------------------------------
+ASSOCIATE(YDVETA=>YDGEOMETRY%YRVERT_GEOM%YRVETA,YDVFE=>YDGEOMETRY%YRVERT_GEOM%YRVFE, YDCVER=>YDGEOMETRY%YRVERT_GEOM%YRCVER)
+ASSOCIATE(SIALPH=>YDDYN%SIALPH, SILNPR=>YDDYN%SILNPR, SIRPRG=>YDDYN%SIRPRG)
+!     ------------------------------------------------------------------
+
+!*       1.    SUM GEOPOTENTIAL, COMPUTES P AND PUT IT IN PD.
+!              ----------------------------------------------
+
+IF (YDCVER%LVERTFE) THEN
+
+  CLOPER='IBOT'
+  IF (YDCVER%LVFE_COMPATIBLE) CLOPER='INTG'
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+  DO JLEV=1,KLEV
+#:if gp
+    DO ${indp}$=KIDIA,KFDIA
+#:else
+    DO ${indp}$=1,${dimp}$
+#:endif
+      ZSPHI(${indp}$,JLEV)=-YDCST%RD*PT(${inds[0]}$,${inds[1]}$)*SILNPR(JLEV)*YDVETA%VFE_RDETAH(JLEV)
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+#:if gp
+  ZSPHI(KIDIA:KFDIA,0)=0.0_JPRB
+  ZSPHI(KIDIA:KFDIA,KLEV+1)=0.0_JPRB
+  CALL VERDISINT(YDVFE,YDCVER,CLOPER,'11',${dimp}$,KIDIA,KFDIA,KLEV,ZSPHI,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+#:else
+  ZSPHI(:,0)=0.0_JPRB
+  ZSPHI(:,KLEV+1)=0.0_JPRB
+  CALL VERDISINT(YDVFE,YDCVER,CLOPER,'11',${dimp}$,1,${dimp}$,KLEV,ZSPHI,ZOUT,KCHUNK=YDGEOMETRY%YRDIM%NPROMA)
+#:endif
+
+#:if openmp
+!$OMP PARALLEL PRIVATE(JLEV,${indp}$)
+!$OMP DO SCHEDULE(STATIC) 
+#:endif
+  DO JLEV=1,KLEV
+#:if gp
+    DO ${indp}$=KIDIA,KFDIA
+#:else
+    DO ${indp}$=1,${dimp}$
+#:endif
+      PD(${inds[0]}$,${inds[1]}$)=ZOUT(${indp}$,JLEV)+PSP(${indp}$)*SIRPRG
+    ENDDO
+  ENDDO
+#:if openmp
+!$OMP END DO
+!$OMP END PARALLEL
+#:endif
+
+ELSE
+  
+#:if gp
+  ZSPHIX(KIDIA:KFDIA)=0.0_JPRB
+#:else
+  ZSPHIX(:)=0.0_JPRB
+#:endif
+
+  DO ${inds[1]}$=${bnds[1][0]}$,${bnds[1][1]}$,${bnds[1][2]}$
+    DO ${inds[0]}$=${bnds[0][0]}$,${bnds[0][1]}$,${bnds[0][2]}$
+      PD(${inds[0]}$,${inds[1]}$)=ZSPHIX(${indp}$)+SIALPH(JLEV)*YDCST%RD*PT(${inds[0]}$,${inds[1]}$)&
+       & +PSP(${indp}$)*SIRPRG
+      ZSPHIX(${indp}$)=ZSPHIX(${indp}$)+YDCST%RD*PT(${inds[0]}$,${inds[1]}$)*SILNPR(JLEV)
+    ENDDO
+  ENDDO
+
+ENDIF
+
+!      -----------------------------------------------------------------
+
+END ASSOCIATE
+END ASSOCIATE
+
+IF (LHOOK) CALL DR_HOOK('SIGAM${suff}$',1,ZHOOK_HANDLE)
+
+END SUBROUTINE SIGAM${suff}$
+#:enddef
+
+!!======================================================================
+
+MODULE SIGAM_MOD
+CONTAINS
+
+!! sigam_gp.fypp
+$:sigam (gp=True, openmp=False)
+
+!! sigam_sp_openmp.fypp
+$:sigam (gp=False, openmp=True)
+
+!! sigam_gp_openmp.fypp
+$:sigam (gp=True, openmp=True)
+
+END MODULE SIGAM_MOD

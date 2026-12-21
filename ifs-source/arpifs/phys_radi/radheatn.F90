@@ -7,9 +7,10 @@
 ! nor does it submit to any jurisdiction
 
 SUBROUTINE RADHEATN &
- & (  YDERAD,YDERDI,YDPHY2,YDPHY3,YDSPP_CONFIG,KIDIA  , KFDIA  , KLON   , KLEV,&
+ & (  YDERAD,YDERDI,YDPHY2,YDPHY3,YDSPP_CONFIG,YDASTRO,YDEPHY,&
+ & KIDIA  , KFDIA  , KLON   , KLEV,&
  & PAPHM1 ,&
- & PEMIS  , PSPECTRALEMISS, PEMTD, PMU0, PMU0M, &
+ & PEMIS  , PSPECTRALEMISS, PEMTD, PMU0, PMU0M, PGELAM, PGELAT,&
  & PQM1,&
  & PTE    , PTRSOL , PTRSOD , PTRTHD, PTRSODC, PTRTHDC,PTSM1M ,& 
  & PHRSW  , PHRLW  , PHRSC  , PHRLC,&
@@ -18,7 +19,7 @@ SUBROUTINE RADHEATN &
  & PSUDU  , PSDUR  , PDSRP,&
  & PUVDFI , PPARFI , PPARCFI, PTINCFI, PFDIRI, PCDIRI,& 
  & PUVDF  , PPARF  , PPARCF , PTINCF , PFDIR , PCDIR,  &
- & PLWDERIVATIVE, &
+ & PLWDERIVATIVE   , PECLIPSE_FRAC, &
  & PNEB   , PAP    , PGP2DSPP )  
 
 !**** *RADHEATN* - COMPUTES TEMPERATURE CHANGES DUE TO RADIATION.
@@ -94,6 +95,7 @@ SUBROUTINE RADHEATN &
 !      M.Leutbecher&S.-J.Lock Jan 2016  Introduced SPP scheme (LSPP)
 !      R J Hogan         5 Feb 2019 Spectral approximate longwave updates
 !      M Leutbecher      Oct 2020 SPP abstraction
+!      Ph. Lopez         May 2024 Added solar eclipses
 !-----------------------------------------------------------------------
 
 USE PARKIND1 , ONLY : JPIM, JPRB
@@ -105,7 +107,9 @@ USE YOETHF   , ONLY : RVTMP2
 USE YOERDI   , ONLY : TERDI
 USE YOMDYNCORE,ONLY : LAPE, RPLDARE
 USE YOERAD   , ONLY : TERAD
-USE SPP_MOD     , ONLY : TSPP_CONFIG
+USE SPP_MOD  , ONLY : TSPP_CONFIG
+USE YOMASTRO , ONLY : TASTRO
+USE YOEPHY   , ONLY : TEPHY
 USE SPP_GEN_MOD , ONLY : SPP_PERT
 
 IMPLICIT NONE
@@ -115,6 +119,8 @@ TYPE(TERDI)       ,INTENT(INOUT) :: YDERDI
 TYPE(TPHY2)       ,INTENT(INOUT) :: YDPHY2
 TYPE(TPHY3)       ,INTENT(INOUT) :: YDPHY3
 TYPE(TSPP_CONFIG) ,INTENT(IN)    :: YDSPP_CONFIG
+TYPE(TASTRO)      ,INTENT(IN)    :: YDASTRO
+TYPE(TEPHY)       ,INTENT(IN)    :: YDEPHY
 INTEGER(KIND=JPIM),INTENT(IN)    :: KLON 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KLEV 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA 
@@ -126,6 +132,8 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PQM1(KLON,KLEV)     ! Specific humidity (kg 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTSM1M(KLON)        ! Skin temperature (K)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PMU0(KLON)          ! Instantaneous cosine of solar zenith angle
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PMU0M(KLON)         ! Cosine of solar angle used by radiation scheme
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PGELAM(KLON)        ! Longitude (rad)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PGELAT(KLON)        ! Latitude  (rad)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PEMIS(KLON)         ! Surface longwave emissivity
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PSPECTRALEMISS(KLON,YDERAD%NLWOUT) ! Surface longwave emissivity
 
@@ -166,6 +174,7 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   :: PPARF(KLON)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PPARCF(KLON), PTINCF(KLON) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PFDIRI(KLON), PCDIRI(KLON) ! Input surface direct shortwave transmissivity (total-/clear-sky)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PFDIR (KLON), PCDIR (KLON) ! Output surface direct shortwave flux (total-/clear-sky)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PECLIPSE_FRAC(KLON)  ! Fraction of Sun eclipsed by Moon.
 
 ! Partial derivatives of upwelling longwave to the surface value; note
 ! that original dimensioning was (KLON,0:KLEV)
@@ -207,7 +216,7 @@ REAL(KIND=JPRB) :: ZPLANCK(KLON,YDERAD%NLWOUT)
 ! longwave flux according to skin temperature, we need to change the
 ! downwelling flux in proportion but by a smaller amount: this
 ! constant is the proportion.
-REAL(KIND=JPRB), PARAMETER :: ZLWDNDIFFRATIO = 0.2
+REAL(KIND=JPRB), PARAMETER :: ZLWDNDIFFRATIO = 0.2_JPRB
 
 ! The above implies that there will be a dependence of the change in
 ! downwelling flux at each height on the change in the surface
@@ -249,6 +258,10 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 
 !     ------------------------------------------------------------------
 
+#include "solar_eclipse.intfb.h"
+
+!     ------------------------------------------------------------------
+
 !*    COMPUTATIONAL CONSTANTS.
 !     ------------- ----------
 
@@ -256,7 +269,9 @@ IF (LHOOK) CALL DR_HOOK('RADHEATN',0,ZHOOK_HANDLE)
 ASSOCIATE(LAPPROXLWUPDATE=>YDERAD%LAPPROXLWUPDATE, &
  & LMANNERSSWUPDATE=>YDERAD%LMANNERSSWUPDATE, &
  & RRAE=>YDERDI%RRAE, RSUNDUR=>YDERDI%RSUNDUR, &
- & TSPHY=>YDPHY2%TSPHY, RII0=>YDPHY3%RII0)
+ & TSPHY=>YDPHY2%TSPHY, RII0=>YDPHY3%RII0, &
+ & LSOLAR_ECLIPSES=>YDEPHY%LSOLAR_ECLIPSES)
+
 ZTMST=TSPHY
 ZCONS1=RRAE*(RRAE+2.0_JPRB)
 ZCONS3=(RG*RPLDARE)/RCPD
@@ -288,6 +303,13 @@ ZEPSILON1=10000._JPRB*EPSILON(ZEPSILON)  ! Bit stronger criterion
 !*         2.     INCIDENT SOLAR RADIATION
 !                 ------------------------
 
+IF (LSOLAR_ECLIPSES) THEN
+  ! Compute fraction of solar disc eclipsed by the Moon.
+  CALL SOLAR_ECLIPSE(YDASTRO,KIDIA,KFDIA,KLON,PGELAM,PGELAT,PECLIPSE_FRAC)
+ELSE
+  PECLIPSE_FRAC(KIDIA:KFDIA) = 0.0_JPRB
+ENDIF
+
 ! To convert shortwave transmissivities to fluxes we multiply them by
 ! ZI0, which contains the total solar irradiance (accounting for
 ! sun-earth distance) multiplied by the cosine of the solar zenith
@@ -300,7 +322,9 @@ DO JL=KIDIA,KFDIA
 !!      ZI0(JL)=RRAE/(SQRT(PMU0(JL)**2+ZCONS1)-PMU0(JL)) * ZRII0
       ZI0(JL)=ZRII0*PMU0(JL)
     ENDIF
-  PDSRP(JL)=1.0_JPRB
+    ! Scale incident solar flux with eclipsed fraction.
+    IF (LSOLAR_ECLIPSES .AND. PECLIPSE_FRAC(JL) > 0.0_JPRB) ZI0(JL) = ZI0(JL) * (1.0_JPRB - PECLIPSE_FRAC(JL))
+    PDSRP(JL)=1.0_JPRB
   ELSE
     ZI0(JL)=0.0_JPRB
     PDSRP(JL)=0.0_JPRB
@@ -370,7 +394,7 @@ IF (LAPPROXLWUPDATE) THEN
        ! upwelling partial derivative, but must go to zero at the top
        ! of atmosphere.
        ZLWDNDERIVATIVE = (PLWDERIVATIVE(JL,JK) - PLWDERIVATIVE(JL,1))&
-            &          / (1.0 - PLWDERIVATIVE(JL,1))
+            &          / (1.0_JPRB - PLWDERIVATIVE(JL,1))
        ! Update net flux
        PFRTH(JL,JK) = PEMTD(JL,JK)&
             & + ZLWDNSURFDIFF(JL) * ZLWDNDERIVATIVE&
@@ -586,6 +610,8 @@ DO JL=KIDIA,KFDIA
   PFDIR (JL) = ZI0(JL) * PFDIRI(JL) * ZSWDIRECTSCALING(JL)
   PCDIR (JL) = ZI0(JL) * PCDIRI(JL) * ZSWDIRECTSCALINGC(JL)
   PDSRP (JL)=PDSRP(JL)*ZRII0*PFDIRI(JL)*ZSWDIRECTSCALING(JL)
+  ! Scale direct beam flux with eclipsed fraction.
+  IF (LSOLAR_ECLIPSES .AND. PECLIPSE_FRAC(JL) > 0.0_JPRB) PDSRP(JL) = PDSRP(JL) * (1.0_JPRB - PECLIPSE_FRAC(JL))
   
   !computation of the sunshine duration uses now the SW direct beam 
   !with the corrected path-length

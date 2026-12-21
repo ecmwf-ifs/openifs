@@ -141,14 +141,14 @@ IF (LHOOK) CALL DR_HOOK('TM5_PHOTORATES_TROPO',0,ZHOOK_HANDLE )
 ! the check for daylight is skipped as the caluclation of rj is only called within the photo_flux loop
 ! where a filter already applies
  
-PRJ(:,:) = 0.     
+PRJ(:,:) = 0._JPRB     
 !                   
 ! choose the grid settings dependent on the SZA for the column       
 IF(PANGLE<=71.) THEN
   IBAND_START(:) =LINI(:)
   IBAND_MIDDLE(:)=LMID(:)
   IBAND_END(:)   =LFIN(:)
-ELSEIF(PANGLE>71. .AND. PANGLE<=SZA_LIMIT) THEN
+ELSEIF(PANGLE>71._JPRB .AND. PANGLE<=SZA_LIMIT) THEN
   IBAND_START(:) =LINI_GRIDA(:)
   IBAND_MIDDLE(:)=LMID_GRIDA(:)
   IBAND_END(:)   =LFIN_GRIDA(:)
@@ -157,31 +157,31 @@ ENDIF
 DO JK = 1,KLEV  
   ! re-initialize ZBJ values               
   DO JL = 1,NBANDS_TROP    
-    ZBJO1D(JL)   = 0.0 
-    ZBJNO2(JL)   = 0.0 
-    ZBJHNO3(JL)  = 0.0 
-    ZBJHONO(JL)  = 0.0
-    ZBJCOH2(JL)  = 0.0 
-    ZBJCHOH(JL)  = 0.0
-    ZBJN2O5(JL)  = 0.0 
-    ZBJHNO4(JL)  = 0.0    
-    ZBJNO2O(JL)  = 0.0 
-    ZBJNOO2(JL)  = 0.0 
-    ZBJH2O2(JL)  = 0.0 
-    ZBJCH3OOH(JL)= 0.0  
-    ZBJPANA(JL)  = 0.0
-    ZBJPANB(JL)  = 0.0    
-    ZBJALD2(JL)  = 0.0
-    ZBJCH3COCHO(JL) = 0.0  
-    ZBJCH3ONO2(JL)  = 0.0
-    ZBJO2(JL)    = 0.0
-    ZBJISPD(JL)  = 0.0
-    ZBJ_A_ACET(JL) = 0.0
-    ZBJ_B_ACET(JL) = 0.0
-    ZBJGLYA(JL) = 0.0
-    ZBJGLYB(JL) = 0.0        
-    ZBJGLYAL(JL) = 0.0
-    ZBJHALD(JL) = 0.0     
+    ZBJO1D(JL)   = 0.0_JPRB 
+    ZBJNO2(JL)   = 0.0_JPRB 
+    ZBJHNO3(JL)  = 0.0_JPRB 
+    ZBJHONO(JL)  = 0.0_JPRB
+    ZBJCOH2(JL)  = 0.0_JPRB 
+    ZBJCHOH(JL)  = 0.0_JPRB
+    ZBJN2O5(JL)  = 0.0_JPRB 
+    ZBJHNO4(JL)  = 0.0_JPRB    
+    ZBJNO2O(JL)  = 0.0_JPRB 
+    ZBJNOO2(JL)  = 0.0_JPRB 
+    ZBJH2O2(JL)  = 0.0_JPRB 
+    ZBJCH3OOH(JL)= 0.0_JPRB  
+    ZBJPANA(JL)  = 0.0_JPRB
+    ZBJPANB(JL)  = 0.0_JPRB    
+    ZBJALD2(JL)  = 0.0_JPRB
+    ZBJCH3COCHO(JL) = 0.0_JPRB  
+    ZBJCH3ONO2(JL)  = 0.0_JPRB
+    ZBJO2(JL)    = 0.0_JPRB
+    ZBJISPD(JL)  = 0.0_JPRB
+    ZBJ_A_ACET(JL) = 0.0_JPRB
+    ZBJ_B_ACET(JL) = 0.0_JPRB
+    ZBJGLYA(JL) = 0.0_JPRB
+    ZBJGLYB(JL) = 0.0_JPRB        
+    ZBJGLYAL(JL) = 0.0_JPRB
+    ZBJHALD(JL) = 0.0_JPRB     
   ENDDO 
                        
   ! assign cs_ch3coch3  w/ a good value
@@ -202,7 +202,7 @@ DO JK = 1,KLEV
   ELSEIF(PT(JK)>263. .AND. PT(JK)<=280.) THEN
     ZTSCALE=(PT(JK)-264._JPRB)/16.0_JPRB
     ZCS_CH3COCH3=((1.0_JPRB-ZTSCALE)*CS_CH3COCH3_263)+(ZTSCALE*CS_CH3COCH3_280)
-  ELSEIF(PT(JK)>280. .AND. PT(JL)<= 298.) THEN
+  ELSEIF(PT(JK)>280._JPRB .AND. PT(JL)<= 298._JPRB) THEN
     ZTSCALE=(PT(JK)-280._JPRB)/18.0_JPRB
     ZCS_CH3COCH3=((1.0_JPRB-ZTSCALE)*CS_CH3COCH3_280)+(ZTSCALE*CS_CH3COCH3_298)
   ELSE 
@@ -213,7 +213,7 @@ DO JK = 1,KLEV
 ! re-initialize the temporary arrays for the next layer
 !=============================================================================================== 
 
-  ZDELTA1 = 0. ; ZDELTA2 = 0. ;ZDELTA3 = 0. ; ZDELTA4 = 0. ; ZDELTA5 = 0. ; ZDELTA6 = 0. ; ZDELTA7 = 0.
+  ZDELTA1 = 0._JPRB ; ZDELTA2 = 0._JPRB ;ZDELTA3 = 0._JPRB ; ZDELTA4 = 0._JPRB ; ZDELTA5 = 0._JPRB ; ZDELTA6 = 0._JPRB ; ZDELTA7 = 0._JPRB
   
 !   ============================================================================================
 !       Tropo band 1
@@ -226,7 +226,7 @@ DO JK = 1,KLEV
     ZBJHONO(1)   = ZBJHONO(1) + CS_HONO(JL)*PFDIR(JK,JL)    
     ZBJHNO3(1)   = ZBJHNO3(1) + PCST_HNO3_COL(JK,JL)*PFDIR(JK,JL)
     ZBJHNO4(1)   = ZBJHNO4(1) + CS_HNO4(JL)*PFDIR(JK,JL)        
-    ZBJN2O5(1)   = ZBJN2O5(1) + 0.8*CS_N2O5(JL)*PFDIR(JK,JL)
+    ZBJN2O5(1)   = ZBJN2O5(1) + 0.8_JPRB*CS_N2O5(JL)*PFDIR(JK,JL)
     ZBJCHOH(1)   = ZBJCHOH(1) + CS_CH2O(JL)*QYH_HCO(JL)*PFDIR(JK,JL)    
     ZBJCH3OOH(1) = ZBJCH3OOH(1) + CS_CH3OOH(JL)*PFDIR(JK,JL)
     ZBJALD2(1)   = ZBJALD2(1) + CS_ALD2(JL)*PFDIR(JK,JL)
@@ -249,7 +249,7 @@ DO JK = 1,KLEV
     ZBJHONO(2)   = ZBJHONO(2) + CS_HONO(JL)*PFDIR(JK,JL)
     ZBJHNO3(2)   = ZBJHNO3(2) + PCST_HNO3_COL(JK,JL)*PFDIR(JK,JL)
     ZBJHNO4(2)   = ZBJHNO4(2) + CS_HNO4(JL)*PFDIR(JK,JL)
-    ZBJN2O5(2)   = ZBJN2O5(2) + 0.8*PCST_N2O5_COL(JK,JL-17)*PFDIR(JK,JL)
+    ZBJN2O5(2)   = ZBJN2O5(2) + 0.8_JPRB*PCST_N2O5_COL(JK,JL-17)*PFDIR(JK,JL)
     ZBJCOH2(2)   = ZBJCOH2(2) + PCST_CH2O_COL(JK,JL-17)*QYH2_CO(JL)*PFDIR(JK,JL)    
     ZBJCHOH(2)   = ZBJCHOH(2) + PCST_CH2O_COL(JK,JL-17)*QYH_HCO(JL)*PFDIR(JK,JL)   
     ZBJCH3OOH(2) = ZBJCH3OOH(2) + CS_CH3OOH(JL)*PFDIR(JK,JL)
@@ -278,7 +278,7 @@ DO JK = 1,KLEV
     ZBJHONO(3)   = ZBJHONO(3) + CS_HONO(JL)*PFDIR(JK,JL)    
     ZBJHNO3(3)   = ZBJHNO3(3) + PCST_HNO3_COL(JK,JL)*PFDIR(JK,JL)
     ZBJHNO4(3)   = ZBJHNO4(3) + CS_HNO4(JL)*PFDIR(JK,JL)
-    ZBJN2O5(3)   = ZBJN2O5(3) + 0.8*PCST_N2O5_COL(JK,JL-17)*PFDIR(JK,JL)
+    ZBJN2O5(3)   = ZBJN2O5(3) + 0.8_JPRB*PCST_N2O5_COL(JK,JL-17)*PFDIR(JK,JL)
     ZBJCOH2(3)   = ZBJCOH2(3) + PCST_CH2O_COL(JK,JL-17)*QYH2_CO(JL)*PFDIR(JK,JL)   
     ZBJCHOH(3)   = ZBJCHOH(3) + PCST_CH2O_COL(JK,JL-17)*QYH_HCO(JL)*PFDIR(JK,JL)
     ZBJCH3OOH(3) = ZBJCH3OOH(3) + CS_CH3OOH(JL)*PFDIR(JK,JL)
@@ -383,7 +383,7 @@ DO JK = 1,KLEV
     ZBJHNO3(6)     = ZBJHNO3(6)+PCST_HNO3_COL(JK,63)*PFDIR(JK,63)
     ZBJPANA(6)      = 0._JPRB
     ZBJPANB(6)      = 0._JPRB    
-  ELSEIF(PANGLE<=71.) THEN
+  ELSEIF(PANGLE<=71._JPRB) THEN
 
     DO JC=61,63
       ZBJHNO3(6)     = ZBJHNO3(6)+PCST_HNO3_COL(JK,JC)*PFDIR(JK,JC)
@@ -427,8 +427,8 @@ DO JK = 1,KLEV
     ZDELTA5 = PFACT(JK,5)/PFDIR(JK,IBAND_MIDDLE(5))
     ZDELTA6 = PFACT(JK,6)/PFDIR(JK,IBAND_MIDDLE(6))
     ZDELTA7 = PFACT(JK,7)/PFDIR(JK,IBAND_MIDDLE(7))
-    IF(PFDIR(JK,IBAND_MIDDLE(1))>5.E9) ZDELTA1_SPEC = PFACT(JK,1)/PFDIR(JK,IBAND_MIDDLE(1))      
-    IF(PFDIR(JK,IBAND_MIDDLE(3))>1.E9) ZDELTA3_SPEC = PFACT(JK,3)/PFDIR(JK,IBAND_MIDDLE(3))
+    IF(PFDIR(JK,IBAND_MIDDLE(1))>5.E9_JPRB) ZDELTA1_SPEC = PFACT(JK,1)/PFDIR(JK,IBAND_MIDDLE(1))      
+    IF(PFDIR(JK,IBAND_MIDDLE(3))>1.E9_JPRB) ZDELTA3_SPEC = PFACT(JK,3)/PFDIR(JK,IBAND_MIDDLE(3))
   ENDIF  
 
   IF(PANGLE<=80._JPRB) THEN
@@ -562,7 +562,7 @@ DO JK = 1,KLEV
      ENDIF
   ENDDO
 
-  ELSEIF(PANGLE>80. .AND. PANGLE<=85.) THEN
+  ELSEIF(PANGLE>80._JPRB .AND. PANGLE<=85._JPRB) THEN
    ! PRJ(JK,jo3d) = 0. ; PRJ(JK,jhno3) = 0. ; PRJ(JK,jhno4) = 0. ; PRJ(JK,jn2o5) = 0.
    ! PRJ(JK,jh2o2) = 0. ; PRJ(JK,jach2o) = 0. ; PRJ(JK,jbch2o) = 0.
    ! PRJ(JK,jpan) = 0. ; PRJ(JK,j45) = 0. ; PRJ(JK,jorgn) = 0. ; PRJ(JK,j74) = 0.
@@ -686,7 +686,7 @@ DO JK = 1,KLEV
     ENDDO
 
           
-  ENDIF ! sza > 80. 
+  ENDIF ! sza > 80._JPRB 
   
   PRJ(JK,JROOH)   = PRJ(JK,JMEPE)
   PRJ(JK,JISOPOOH)= PRJ(JK,JMEPE)
@@ -698,7 +698,7 @@ DO JK = 1,KLEV
   ! in the photolysis of monofunctional enones and enals such as
   ! methacrolein (MACR); Peeters and Muller et al., PCCP, 2011
   !
-  PRJ(JK,JHPALDA) = 100.*PRJ(JK,JHPALDA)
+  PRJ(JK,JHPALDA) = 100._JPRB*PRJ(JK,JHPALDA)
   PRJ(JK,JHPALDB) = PRJ(JK,JHPALDA)
 
   ! VH test sensitivity to J-rate, considering that IFS(MOZ) rates are 20% lower than CB05

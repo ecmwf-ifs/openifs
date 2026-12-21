@@ -12,7 +12,7 @@
 SUBROUTINE VDFEXCU(YDEGWD,YDEPHY,YDSPP_CONFIG,KIDIA  , KFDIA  , KLON   , KLEV   , &
                   &KINV   , KCBASE , KCTOP  , PLAM,  PZ0MM  , &
                   &PHRLW  , PHRSW  , PUM1   , PVM1   , PTM1   , PQM1   , &
-                  &PAPHM1 , PGEOM1 , PGEOH  , PGELAT , PCPTGZ , &
+                  &PAPHM1 , PAPM1  , PGEOM1 , PGEOH  , PGELAT , PCPTGZ , &
                   &PKMFL  , PKHFL  , PKQFL  , PKHVFL , PGP2DSPP,PCFM   , PCFH   , &
                   &PZINV  , PKH    , PKM    , PRI    , PZCLDBASE , KPBLTYPE )
 !     ------------------------------------------------------------------
@@ -45,6 +45,7 @@ SUBROUTINE VDFEXCU(YDEGWD,YDEPHY,YDSPP_CONFIG,KIDIA  , KFDIA  , KLON   , KLEV   
 !     *PTM1*         TEMPERATURE AT T-1
 !     *PQM1*         SPECIFIC HUMUDITY AT T-1
 !     *PAPHM1*       PRESSURE AT HALF LEVELS AT T-1
+!     *PAPM1*        PRESSURE AT FULL LEVELS AT T-1
 !     *PGEOM1*       GEOPOTENTIAL AT T-1
 !     *PCPTGZ*       DRY STATIC ENERGY
 !     *PKMFL*        KINEMATIC MOMENTUM FLUX
@@ -94,6 +95,7 @@ SUBROUTINE VDFEXCU(YDEGWD,YDEPHY,YDSPP_CONFIG,KIDIA  , KFDIA  , KLON   , KLEV   
 !      F. Vana  17-Dec-2015  More support for single precision
 !      M. Leutbecher & S.-J. Lock (Jan 2016) Introduced SPP scheme (LSPP)
 !      M. Leutbecher & S. Lang (Oct 2020) SPP abstraction and revision
+!      P. Bechtold (Nov 2024) remove STRATO_DIFF option 3 (only option 1 has consistent TL/AD)
 !     -----------------------------------------------------------------------------
 
 USE PARKIND1  , ONLY : JPIM, JPRB, JPRD
@@ -129,7 +131,8 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PUM1(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PVM1(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PTM1(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PQM1(KLON,KLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PAPHM1(KLON,0:KLEV) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PAPHM1(KLON,0:KLEV)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PAPM1(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PGEOM1(KLON,KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PGEOH(KLON,0:KLEV) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PGELAT(KLON)
@@ -148,6 +151,9 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PRI(KLON,KLEV)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PZCLDBASE(KLON) 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KPBLTYPE(KLON) 
 
+REAL(KIND=JPRB) :: PCFMST(KLON,KLEV) ! short-tail functions
+REAL(KIND=JPRB) :: PCFHST(KLON,KLEV) 
+
 REAL(KIND=JPRD) ::    ZRI(KLON),ZMGEOM(KLON),ZUST(KLON),&
                     & ZDTV(KLON),ZL(KLON),ZPHIM(KLON),&
                     & ZPHIH(KLON)
@@ -155,6 +161,8 @@ REAL(KIND=JPRB) ::    ZP(KLON), ZDU2(KLON), ZPRKAP(KLON)
 
 INTEGER(KIND=JPIM) :: JK, JL
 INTEGER(KIND=JPIM) :: IINV(KLON)
+REAL(KIND=JPRB)    :: TROP_PRESS_DIFF
+REAL(KIND=JPRB)    :: RDIFF_STRATO_UPPER
 
 ! A bunch of SPP variables
 LOGICAL            :: LLPERT_VDEXC ! SPP perturbation on?
@@ -176,10 +184,13 @@ REAL(KIND=JPRB) ::    ZPBLHEIGHT(KLON),ZRIB(KLON),ZSVBOT(KLON),ZRILEV,&
                     & ZRICRI,ZKLENT(KLON,KLEV),ZSV, ZZNORM, ZLMIN
 
 REAL(KIND=JPRB) ::    ZEPSILON
+INTEGER(KIND=JPIM)   :: IKLEVTROP(KLON)
+INTEGER(KIND=JPRB)   :: PTROP(KLON),PTROPUP(KLON)
 
 REAL(KIND=JPHOOK) ::    ZHOOK_HANDLE
 
 #include "surf_inq.h"
+#include "troplev.intfb.h"
 
 #include "fcvdfs.func.h"
 
@@ -198,6 +209,8 @@ ZCD       = 1.0_JPRB
 ZCB       = 5.0_JPRB
 ZEPS      = 1.E-10_JPRB
 ZRICRI   = 0.25_JPRB
+TROP_PRESS_DIFF = YDEGWD%TROP_PRESS_DIFF
+RDIFF_STRATO_UPPER = YDEGWD%RDIFF_STRATO_UPPER
 
 CALL SURF_INQ(YDEPHY%YSURF,PREPUST=ZREPUST)
 
@@ -343,6 +356,15 @@ DO JK = KLEV, 1, -1
   ENDDO
 ENDDO
 
+CALL TROPLEV(KLON,KIDIA,KFDIA,KLEV,1,PTM1,PQM1,PAPM1,IKLEVTROP)
+
+DO JL=KIDIA,KFDIA
+  ! tropopause pressure
+  PTROP(JL) = PAPM1(JL,IKLEVTROP(JL))
+  ! tropopause pressure - TROP_PRESS_DIFF
+  PTROPUP(JL) = PTROP(JL) - TROP_PRESS_DIFF
+ENDDO
+
 !***
 DO JK = KLEV-1, 1, -1
 !***
@@ -350,6 +372,8 @@ DO JK = KLEV-1, 1, -1
   DO JL=KIDIA,KFDIA
     PCFM(JL,JK)=0.0_JPRB
     PCFH(JL,JK)=0.0_JPRB
+    PCFMST(JL,JK)=0.0_JPRB
+    PCFHST(JL,JK)=0.0_JPRB    
     PKH(JL,JK) =0.0_JPRB
     PKM(JL,JK) =0.0_JPRB
   ENDDO
@@ -396,6 +420,16 @@ DO JK = KLEV-1, 1, -1
 
       PCFM(JL,JK) = ZDUDZ(JL) * ZKLEN2**2 * ZIFLTGM
       PCFH(JL,JK) = ZDUDZ(JL) * ZKLEN2**2 * ZIFLTGH
+
+      ! short tails
+      ZETA  = ZRI(JL)
+      ZPHIM(JL) = PHIMS(ZETA)
+      ZPHIH(JL) = PHIHS(ZETA)
+      ZIFMOM(JL)  = 1.0_JPRB / (ZPHIM(JL)**2)                              !F(MO),M
+      ZIFMOH(JL)  = 1.0_JPRB / (ZPHIM(JL)*ZPHIH(JL))                       !F(MO),H
+      PCFMST(JL,JK) = ZDUDZ(JL) * ZKLEN2**2 * ZIFMOM(JL)
+      PCFHST(JL,JK) = ZDUDZ(JL) * ZKLEN2**2 * ZIFMOH(JL)
+
       ZPHIM(JL) = 0.0_JPRB
       ZPHIH(JL) = 0.0_JPRB
 !          STATICALLY UNSTABLE
@@ -496,65 +530,45 @@ DO JK = KLEV-1, 1, -1
     PCFH(JL,JK) = MIN( PCFH(JL,JK), 1000000.0_JPRB )
     PCFM(JL,JK) = MIN( PCFM(JL,JK), 1000000.0_JPRB )
 
-
     IF(YDEGWD%LRDIFF_STRATO) THEN
       IF(YDEGWD%NDIFF_STRATO == 1) THEN
-! Reduced diffusion in stratosphere just a function of pressure (quadratic from 80-120hPa)
+! Reduced diffusion in stratosphere as a function of tropopause height (quadratic from tropopause height to trop height - 40hpa)
         IF (ZRI(JL) > 0.25_JPRB) THEN
-          IF(PAPHM1(JL,JK)>8000.0_JPRB) THEN
-            ZRA=(PAPHM1(JL,JK)-8000.0_JPRB)*(PAPHM1(JL,JK)-8000.0_JPRB)/16.0E6_JPRB
-            ZRA=MAX(MIN(1.0_JPRB,ZRA),0.002_JPRB)
-          ELSE
+          IF(PAPHM1(JL,JK)>= PTROPUP(JL) ) THEN ! if pressure > (tropopause pressure - TROP_PRESS_DIFF)
+            ZRA=(PAPHM1(JL,JK) - PTROPUP(JL))*(PAPHM1(JL,JK) - PTROPUP(JL))/(TROP_PRESS_DIFF*TROP_PRESS_DIFF)
+            !ZRA=MAX(MIN(1.0_JPRB,ZRA),0.002_JPRB)
+          ENDIF
+          IF (PAPHM1(JL,JK)>= PTROP(JL) ) THEN !if pressure > Tropopause pressure, set to 1.
+            ZRA=1.0_JPRB
+          ENDIF
+          IF (PAPHM1(JL,JK) < PTROPUP(JL) ) THEN ! above tropopause height - TROP_PRESS_DIFF, turn off diffusion.
             ZRA=0.002_JPRB
           ENDIF
           PCFH(JL,JK) = PCFH(JL,JK)*ZRA
           PCFM(JL,JK) = PCFM(JL,JK)*ZRA
         ENDIF
       ELSEIF(YDEGWD%NDIFF_STRATO == 2) THEN
-! Reduced diffusion in stratosphere only in tropical lower stratosphere
-        IF(ABS(PGELAT(JL))<0.5_JPRB) THEN
+! Reduced diffusion in stratosphere as a function of tropopause height (mixed with short tail from tropopause height to trop height - TROP_PRESS_DIFF)
+! Return to long-tail diffusion at heights above pressure of RDIFF_STRATO_UPPER (or set this to zero if not wanted)
         IF (ZRI(JL) > 0.25_JPRB) THEN
-          IF(PAPHM1(JL,JK)>8000.0_JPRB) THEN
-            ZRA=(PAPHM1(JL,JK)-8000.0_JPRB)*(PAPHM1(JL,JK)-8000.0_JPRB)/16.0E6_JPRB
-          ELSEIF(PAPHM1(JL,JK)>1200.0_JPRB) THEN
+          IF (PAPHM1(JL,JK)>= PTROP(JL) ) THEN ! if pressure > Tropopause pressure, set to 1.
+            ZRA=1.0_JPRB
+          ELSEIF(PAPHM1(JL,JK)>= PTROPUP(JL) ) THEN ! if pressure > (tropopause pressure - TROP_PRESS_DIFF)
+            ZRA=(PAPHM1(JL,JK) - PTROPUP(JL))*(PAPHM1(JL,JK) - PTROPUP(JL))/(TROP_PRESS_DIFF*TROP_PRESS_DIFF)
+          ELSEIF(PAPHM1(JL,JK)>1.2_JPRB*RDIFF_STRATO_UPPER) THEN ! in mid-stratosphere, turn off long-tail diffusion
             ZRA=0.0_JPRB
-          ELSEIF(PAPHM1(JL,JK)>800.0_JPRB) THEN
-            ZRA=(PAPHM1(JL,JK)-1200.0_JPRB)*(PAPHM1(JL,JK)-1200.0_JPRB)/16.0E4_JPRB
+          ELSEIF(PAPHM1(JL,JK)>0.8_JPRB*RDIFF_STRATO_UPPER) THEN ! in transition zone back to higher mixing
+            ZRA=(PAPHM1(JL,JK)-1.2_JPRB*RDIFF_STRATO_UPPER)*(PAPHM1(JL,JK)-1.20_JPRB*RDIFF_STRATO_UPPER) &
+ &                    /(0.16_JPRB*RDIFF_STRATO_UPPER*RDIFF_STRATO_UPPER)
           ELSE
             ZRA=1.0_JPRB
           ENDIF
-          ZRA=MAX(MIN(1.0_JPRB,ZRA),(1.0_JPRB+ZRI(JL))**(-4))
-          PCFH(JL,JK) = PCFH(JL,JK)*ZRA
-          PCFM(JL,JK) = PCFM(JL,JK)*ZRA
-        ENDIF
-        ENDIF
-      ELSEIF(YDEGWD%NDIFF_STRATO == 5) THEN
-! Reduced diffusion in tropical lower stratosphere, smooth function of latitude
-        IF (ZRI(JL) > 0.25_JPRB) THEN
-          IF(PAPHM1(JL,JK)>12000.0_JPRB) THEN
-            ZRA=1.0_JPRB
-          ELSEIF(PAPHM1(JL,JK)>8000.0_JPRB) THEN
-            ZRA=(PAPHM1(JL,JK)-8000.0_JPRB)*(PAPHM1(JL,JK)-8000.0_JPRB)/16.0E6_JPRB
-          ELSEIF(PAPHM1(JL,JK)>1200.0_JPRB) THEN
-            ZRA=0.0_JPRB
-          ELSEIF(PAPHM1(JL,JK)>800.0_JPRB) THEN
-            ZRA=(PAPHM1(JL,JK)-1200.0_JPRB)*(PAPHM1(JL,JK)-1200.0_JPRB)/16.0E4_JPRB
-          ELSE
-            ZRA=1.0_JPRB
-          ENDIF
-! Restrict reduction to tropics (in extratropics, shear associated with wave activity and noise)
-          ZLAT=ABS(PGELAT(JL))*57.296_JPRB
-          IF(ZLAT < 20.0_JPRB) THEN
-            ZRA=ZRA
-          ELSEIF(ZLAT < 30.0_JPRB) THEN
-            ZRA=1.0_JPRB-(1.0_JPRB-0.01_JPRB*(ZLAT-20.0_JPRB)*(ZLAT-20.0_JPRB))*(1.0_JPRB-ZRA)
-          ELSE
-            ZRA=1.0
-          ENDIF
-          ZRA=MAX(ZRA,(1.0_JPRB+ZRI(JL))**(-4))
-          PCFH(JL,JK) = PCFH(JL,JK)*ZRA
-          PCFM(JL,JK) = PCFM(JL,JK)*ZRA
-        ENDIF
+          ZRA = MAX(0.0_JPRB,ZRA)
+          ZRA = MIN(1.0_JPRB,ZRA)
+          ! Blend between long tail and short tail stability functions
+          PCFH(JL,JK) = PCFH(JL,JK)*ZRA + PCFHST(JL,JK)*(1.0_JPRB - ZRA)
+          PCFM(JL,JK) = PCFM(JL,JK)*ZRA + PCFMST(JL,JK)*(1.0_JPRB - ZRA)
+        ENDIF        
       ENDIF
     ENDIF
 

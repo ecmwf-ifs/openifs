@@ -57,11 +57,11 @@ IMPLICIT NONE
   INTEGER(KIND=JPIM), PARAMETER  :: IMXCLY     = NABSLAYER   ! number of absorbing layers= nb_levels-1
   INTEGER(KIND=JPIM), PARAMETER  :: JPROCMAX   = NDISS       ! number of photolysis reactions
 
-  REAL(KIND=JPRB), PARAMETER     :: ZR0            = 6371.0E0    ! Effective earth radius (km)
-  REAL(KIND=JPRB), PARAMETER     :: ZALBEDO        = 0.25E0      ! Surface albedo of earth
-  REAL(KIND=JPRB), PARAMETER     :: ZRGAS          = 8.3144621   ! Perfect gas constant (J/K/mol)
-  REAL(KIND=JPRB), PARAMETER     :: ZKM_TURBO      = 97.         ! altitude of turbopause
-  REAL(KIND=JPRB), PARAMETER     :: ZVERY_SMALL    = 1.E-36
+  REAL(KIND=JPRB), PARAMETER     :: ZR0            = 6371.0E0_JPRB    ! Effective earth radius (km)
+  REAL(KIND=JPRB), PARAMETER     :: ZALBEDO        = 0.25E0_JPRB      ! Surface albedo of earth
+  REAL(KIND=JPRB), PARAMETER     :: ZRGAS          = 8.3144621_JPRB   ! Perfect gas constant (J/K/mol)
+  REAL(KIND=JPRB), PARAMETER     :: ZKM_TURBO      = 97._JPRB         ! altitude of turbopause
+  REAL(KIND=JPRB), PARAMETER     :: ZVERY_SMALL    = 1.E-36_JPRB
 
   INTEGER(KIND=JPIM)             :: IDXDATE(1)
   INTEGER(KIND=JPIM)             :: IPROC, IABS, ISZA, JLEV, IO3
@@ -96,12 +96,12 @@ IF (LHOOK) CALL DR_HOOK('BASCOE_J_TABLES_INIT',0,ZHOOK_HANDLE )
        ZS(JLEV) = ZS(JLEV-1) - ZDZKM
        IF( ZS(JLEV) > ZKM_TURBO ) ILEVTURBO = JLEV
     ENDDO
-    IF( ZS(IMXCLY) < 0. .AND. ZS(IMXCLY) > -1.e-9 ) ZS(IMXCLY) = 0.
+    IF( ZS(IMXCLY) < 0._JPRB .AND. ZS(IMXCLY) > -1.e-9 ) ZS(IMXCLY) = 0._JPRB
     WRITE(NULOUT,*) CL_MY_NAME // ': altitude grid: ZS(0)= ',ZS(0) &
    &   ,' to ZS(IMXCLY)= ',ZS(IMXCLY),' by ',ZDZKM,' km'
     WRITE(NULOUT,*) CL_MY_NAME // ': alt of turbopause(km) : ',ZS(ILEVTURBO)
-    ZCP_LEV(0:IMXCLY) = 1.005
-    ZG(0:IMXCLY) = 1.d2 * RG * ( ZR0 / (ZR0+ZS(0:IMXCLY)) )**2.                ! cm/s2
+    ZCP_LEV(0:IMXCLY) = 1.005_JPRB
+    ZG(0:IMXCLY) = 1.d2 * RG * ( ZR0 / (ZR0+ZS(0:IMXCLY)) )**2._JPRB                ! cm/s2
     DENS(0:NABSLAYER,O2ABS) = DENS_O2
     DENS(0:NABSLAYER,AIR) = DENS_AIR
 

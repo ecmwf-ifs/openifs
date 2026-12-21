@@ -36,13 +36,14 @@ MODULE SURFACE_VIEWS_DIAGNOSTIC_MODULE
 USE PARKIND1, ONLY: JPIM, JPRB
 USE FIELD_MODULE, ONLY: FIELD_2RB, FIELD_3RB, FIELD_4RB, FIELD_2RB_PTR, &
  &                      FIELD_3RB_PTR, FIELD_2RB_VIEW, FIELD_3RB_VIEW
-! Using global imports here, since fypp notation breaks cmake's dependency analysis
 USE SURFACE_VARIABLES_MOD
 
 IMPLICIT NONE
 
+PRIVATE
+
 #:for group in diagnostic
-TYPE SURFACE_VIEW_GROUP_${group.name}$
+TYPE, PUBLIC :: SURFACE_VIEW_GROUP_${group.name}$
 #:set shape = shapes[group.dimension-1]
 #:for v in group.variables
 #:if v.array
@@ -55,7 +56,7 @@ TYPE SURFACE_VIEW_GROUP_${group.name}$
     #:if group.dimension == 2
 !>REAL(KIND=JPRB)          :: P${v.name}$ (YDCPG_OPTS%KLON)
     #:elif group.dimension == 3
-!>REAL(KIND=JPRB)          :: P${v.name}$ (YDCPG_OPTS%KLON, YDCPG_OPTS%YRSURF%YSD_${group.short}$D%NLEVS)
+!>REAL(KIND=JPRB)          :: P${v.name}$ (YDCPG_OPTS%KLON, YDCPG_OPTS%YRSURF_DIMS%YSD_${group.short}$D%NLEVS)
     #:endif
   #:endif
 #:endif
@@ -66,16 +67,17 @@ TYPE SURFACE_VIEW_GROUP_${group.name}$
 #:for v in group.variables
 #:if v.array
 #:set array = (', ALLOCATABLE, DIMENSION(%s)' % shapes[v.array])
-  TYPE(FIELD_${group.dimension}$RB_PTR)${array}$ :: F_${v.name}$
+  TYPE (FIELD_${group.dimension}$RB_PTR)${array}$ :: F_${v.name}$
 #:else
-  CLASS(FIELD_${group.dimension}$RB), POINTER :: F_${v.name}$=>NULL()
+  CLASS (FIELD_${group.dimension}$RB), POINTER :: F_${v.name}$=>NULL()
 #:endif
 #:endfor
-  CLASS(FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP
+  CLASS (FIELD_${group.dimension+1}$RB), POINTER :: F_GROUP
 
 CONTAINS
   PROCEDURE :: INIT => SURFACE_VIEW_GROUP_${group.name}$_INIT
   PROCEDURE :: UPDATE_VIEW => SURFACE_VIEW_GROUP_${group.name}$_UPDATE_VIEW
+  PROCEDURE :: FINAL => SURFACE_VIEW_GROUP_${group.name}$_FINAL
 END TYPE SURFACE_VIEW_GROUP_${group.name}$
 
 #:endfor
@@ -97,8 +99,8 @@ CONTAINS
       ALLOCATE(SELF%F_${v.name}$(SIZE(VARIABLE_GROUP%V${v.name}$)))
       DO I=1, SIZE(VARIABLE_GROUP%V${v.name}$)
         SELF%F_${v.name}$(I)%PTR => VARIABLE_GROUP%V${v.name}$(I)%FT0
-      END DO
-    END IF
+      ENDDO
+    ENDIF
 #:elif v.array == 2
     IF (ALLOCATED(VARIABLE_GROUP%V${v.name}$)) THEN
       MYSHAPE = SHAPE(VARIABLE_GROUP%V${v.name}$)
@@ -107,9 +109,9 @@ CONTAINS
       DO J=1, MYSHAPE(2)
         DO I=1, MYSHAPE(1)
           SELF%F_${v.name}$(I,J)%PTR => VARIABLE_GROUP%V${v.name}$(I,J)%FT0
-        END DO
-      END DO
-    END IF
+        ENDDO
+      ENDDO
+    ENDIF
 #:else
     SELF%F_${v.name}$ => VARIABLE_GROUP%V${v.name}$%FT0
 #:endif
@@ -130,16 +132,16 @@ CONTAINS
     IF (ALLOCATED(SELF%F_${v.name}$)) THEN
       DO I=1, SIZE(SELF%F_${v.name}$)
         SELF%P${v.name}$(I)%P => SELF%F_${v.name}$(I)%PTR%GET_VIEW(BLOCK_INDEX)
-      END DO
-    END IF
+      ENDDO
+    ENDIF
 #:elif v.array == 2
     IF (ALLOCATED(SELF%F_${v.name}$)) THEN
       DO J=1, SIZE(SELF%F_${v.name}$, DIM=2)
         DO I=1, SIZE(SELF%F_${v.name}$, DIM=1)
           SELF%P${v.name}$(I,J)%P => SELF%F_${v.name}$(I,J)%PTR%GET_VIEW(BLOCK_INDEX)
-        END DO
-      END DO
-    END IF
+        ENDDO
+      ENDDO
+    ENDIF
 #:else
     IF (ASSOCIATED(SELF%F_${v.name}$))  SELF%P${v.name}$ => SELF%F_${v.name}$%GET_VIEW(BLOCK_INDEX)
 #:endif
@@ -147,6 +149,20 @@ CONTAINS
 
     IF (ASSOCIATED(SELF%F_GROUP))  SELF%PGROUP => SELF%F_GROUP%GET_VIEW(BLOCK_INDEX)
   END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_UPDATE_VIEW
+
+  SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_FINAL (SELF)
+    CLASS(SURFACE_VIEW_GROUP_${group.name}$) :: SELF
+
+#:for v in group.variables
+#:if v.array == 1
+    IF (ALLOCATED (SELF%P${v.name}$)) DEALLOCATE (SELF%P${v.name}$)
+    IF (ALLOCATED (SELF%F_${v.name}$)) DEALLOCATE (SELF%F_${v.name}$)
+#:elif v.array == 2
+    IF (ALLOCATED (SELF%P${v.name}$)) DEALLOCATE (SELF%P${v.name}$)
+    IF (ALLOCATED (SELF%F_${v.name}$)) DEALLOCATE (SELF%F_${v.name}$)
+#:endif
+#:endfor
+  END SUBROUTINE SURFACE_VIEW_GROUP_${group.name}$_FINAL
 
 #:endfor
   

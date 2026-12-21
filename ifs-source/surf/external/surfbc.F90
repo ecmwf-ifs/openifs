@@ -1,11 +1,23 @@
-
-! (C) Copyright 2001- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
+! nor does it submit to any jurisdiction
+
+SUBROUTINE SURFBC    (YDSURF, KIDIA,KFDIA,KLON,KTILES,KLEVSN,&
+ & PSSDP2, PTVL   , PCO2TYP, PTVH   ,PSOTY  ,PSDOR ,PCVLC ,PCVHC ,PCURC,&
+ & PLAILC  ,PLAIHC, PLAILI, PLAIHI,&
+ & PLAILCP,PLAIHCP, &
+ & PAVGPARC, &
+ & PLSM   ,PCI    ,PCIL, PCLAKE ,PHLICE,&
+ & PGEMU  ,PSNM1M ,PWLM1M ,PRSNM1M,LESNICE,&  
+ & LDLAND ,LDSICE ,LDLICE ,LDLAKE ,LDNH, LDOCN_KPP,&
+ & KTVL   ,KCO2TYP, KTVH   ,KSOTY,&
+ & PCVL   ,PCVH, PCUR, PLAIL, PLAIH,  PLAILP, PLAIHP, PAVGPAR,& 
+ & PWLMX  ,PFRTI, PCSN)
+
 !     ------------------------------------------------------------------
 !**   *SURFBC* - CREATES BOUNDARY CONDITIONS CHARACTERIZING THE SURFACE
 
@@ -93,94 +105,6 @@
 !     G. Arduini     Sept 2024        Land-ice fraction
 !     ------------------------------------------------------------------
 
-SUBROUTINE SURFBC    (YDSURF,KIDIA,KFDIA,KLON,KTILES,KLEVSN,&
- & PTVL   , PCO2TYP, PTVH   ,PSOTY  ,PSDOR ,PCVLC ,PCVHC ,PCURC,&
- & PLAILC  ,PLAIHC, PLAILI, PLAIHI,&
- & PLSM   ,PCI    ,PCLAKE ,PHLICE,&
- & PGEMU  ,PSNM1M ,PWLM1M ,PRSNM1M,&  
- & LDLAND ,LDSICE ,LDLAKE ,LDNH, LDOCN_KPP,&
- & KTVL   ,KCO2TYP, KTVH   ,KSOTY,&
- & PCVL   ,PCVH, PCUR, PLAIL, PLAIH,  PWLMX  ,PFRTI)
-
-!     ------------------------------------------------------------------
-!**   *SURFBC* - CREATES BOUNDARY CONDITIONS CHARACTERIZING THE SURFACE
-
-!     PURPOSE
-!     -------
-!     CREATES AUXILIARY FIELDS NEEDED BY VDFMAIN, SURFTSTP, AND SURFRAD
-
-!     INTERFACE
-!     ---------
-!     *SURFBC* IS CALLED BY *CALLPAR* AND *RADPAR*
-
-!     INPUT PARAMETERS (INTEGER):
-!     *KIDIA*        START POINT
-!     *KFDIA*        END POINT
-!     *KLON*         NUMBER OF GRID POINTS PER PACKET
-!     *KTILES*       TILE INDEX
-!     *KLEVSN*       NUMBER OF SNOW LAYERS
-!     *PTVL*         LOW VEGETATION TYPE (REAL)
-!     *PCO2TYP*     TYPE OF PHOTOSYNTHETIC PATHWAY FOR LOW VEGETATION (C3/C4) (REAL)
-!     *PTVH*         HIGH VEGETATION TYPE (REAL)
-!     *PSOTY*        SOIL TYPE (REAL)                               (1-7)
-!     *PSDOR*        STANDARD DEV. OF OROGRAPHY (REAL)              (m)
-
-!     INPUT PARAMETERS (REAL):
-!     *PCVLC*        LOW VEGETATION COVER  (CLIMATE)                (0-1)
-!     *PCVHC*        HIGH VEGETATION COVER (CLIMATE)                (0-1)
-!     *PCURC*        URBAN COVER (CLIMATE - PASSIVE)                (0-1)
-!     *PLAILC*        LOW LAI (CLIMATE)                             m2/m2
-!     *PLAIHC*        HIGH LAI (CLIMATE)                            m2/m2
-!     *PLSM*         LAND-SEA MASK                                  (0-1)
-!     *PCI*          SEA-ICE FRACTION                               (0-1)
-!     *PCLAKE*       LAKE FRACTION                                  (0-1)
-!     *PHLICE*       LAKE ICE THICKNESS                               m 
-!     *PGEMU*        COSINE OF LATITUDE
-!     *PSNM1M*       SNOW MASS (per unit area)                      kg/m**2
-!     *PWLM1M*       INTERCEPTION RESERVOIR CONTENTS                kg/m**2
-!     *PRSNM1M*      SNOW DENSITY                                   kg/m**3
-
-!     OUTPUT PARAMETERS (LOGICAL):
-!     *LDLAND*       LAND INDICATOR
-!     *LDSICE*       SEA-ICE INDICATOR
-!     *LDLAKE*       LAKE INDICATOR
-!     *LDNH*         NORTHERN HEMISPHERE INDICATOR
-!     *LDOCN_KPP*    KPP MODEL INDICATOR 
-
-!     OUTPUT PARAMETERS (REAL):
-!     *PCVL*         LOW VEGETATION COVER  (CORRECTED)              (0-1)
-!     *PCVH*         HIGH VEGETATION COVER (CORRECTED)              (0-1)
-!     *PCUR*         URBAN COVER (CORRECTED)                        (0-1)
-!     *PLAIL*        LOW LAI (REAL)                                 m2/m2
-!     *PLAIH*        HIGH LAI (REAL)                                m2/m2
-!     *PWLMX*        MAXIMUM SKIN RESERVOIR CAPACITY                kg/m**2
-!     *PFRTI*        TILE FRACTIONS                                 (0-1)
-!            1 : WATER                  5 : SNOW ON LOW-VEG+BARE-SOIL
-!            2 : ICE                    6 : DRY SNOW-FREE HIGH-VEG
-!            3 : WET SKIN               7 : SNOW UNDER HIGH-VEG
-!            4 : DRY SNOW-FREE LOW-VEG  8 : BARE SOIL
-
-!     OUTPUT PARAMETERS (INTEGER):
-!     *KTVL*         LOW VEGETATION TYPE
-!     *KCO2TYP*     TYPE OF PHOTOSYNTHETIC PATHWAY (C3/C4)
-!     *KTVH*         HIGH VEGETATION TYPE
-!     *KSOTY*        SOIL TYPE                                      (1-7)
-
-!     METHOD
-!     ------
-!     IT IS NOT ROCKET SCIENCE, BUT CHECK DOCUMENTATION
-
-!     Modifications
-!     P. VITERBO       E.C.M.W.F.         18-02-99
-!     J.F. Estrade *ECMWF* 03-10-01 move in surf vob
-!        M.Hamrud      01-Oct-2003 CY28 Cleaning
-!     P. Viterbo       24-05-2004       Change surface units         
-!     G. Balsamo       15-01-2007       Add soil type
-!     E. Dutra/G. Balsamo 01-05-2008    Add lake tile
-!     Y. Takaya        07-10-2008       Add flag for ocean mixed layer model
-!     S. Boussetta/G.Balsamo May 2009 Add lai
-!     ------------------------------------------------------------------
-
 USE PARKIND1, ONLY : JPIM, JPRB, JPRD
 USE, INTRINSIC :: ISO_C_BINDING
 USE MPL_MODULE
@@ -198,6 +122,7 @@ IMPLICIT NONE
 ! Declaration of arguments
 
 TYPE(C_PTR)       ,INTENT(IN)    :: YDSURF
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PSSDP2(:,:)
 INTEGER(KIND=JPIM),INTENT(IN)    :: KIDIA 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFDIA 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KLON 
@@ -213,18 +138,24 @@ REAL(KIND=JPRB)   ,INTENT(IN)    :: PCVHC(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCURC(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAILC(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIHC(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAILCP(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIHCP(:)
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PAVGPARC(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAILI(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLAIHI(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PLSM(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCI(:) 
+REAL(KIND=JPRB)   ,INTENT(INOUT) :: PCIL(:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PGEMU(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PSNM1M(:,:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PWLM1M(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PRSNM1M(:,:)
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PCLAKE(:) 
 REAL(KIND=JPRB)   ,INTENT(IN)    :: PHLICE(:)
+LOGICAL           ,INTENT(IN)   :: LESNICE
 LOGICAL           ,INTENT(OUT)   :: LDLAND(:) 
 LOGICAL           ,INTENT(OUT)   :: LDSICE(:) 
+LOGICAL           ,INTENT(OUT)   :: LDLICE(:) 
 LOGICAL           ,INTENT(OUT)   :: LDNH(:) 
 LOGICAL           ,INTENT(OUT)   :: LDLAKE(:)  
 LOGICAL           ,INTENT(OUT)   :: LDOCN_KPP(:)  
@@ -237,8 +168,13 @@ REAL(KIND=JPRB)   ,INTENT(OUT)   :: PCVH(:)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PCUR(:)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PLAIL(:) 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PLAIH(:)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PLAILP(:)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PLAIHP(:)
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PAVGPAR(:)
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PWLMX(:) 
 REAL(KIND=JPRB)   ,INTENT(OUT)   :: PFRTI(:,:) 
+
+REAL(KIND=JPRB),    INTENT(OUT) :: PCSN(:)
 
 !ifndef INTERFACE
 
@@ -293,6 +229,18 @@ IF(UBOUND(PLAIHC,1) < KLON) THEN
   CALL ABORT_SURF('SURFBC: PLAIHC TOO SHORT!')
 ENDIF
 
+IF(UBOUND(PAVGPARC,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PAVGPARC TOO SHORT!')
+ENDIF
+
+IF(UBOUND(PLAILCP,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PLAILCP TOO SHORT!')
+ENDIF
+
+IF(UBOUND(PLAIHCP,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PLAIHCP TOO SHORT!')
+ENDIF
+
 IF(UBOUND(PLAILI,1) < KLON) THEN
   CALL ABORT_SURF('SURFBC: PLAILI TOO SHORT!')
 ENDIF
@@ -307,6 +255,10 @@ ENDIF
 
 IF(UBOUND(PCI,1) < KLON) THEN
   CALL ABORT_SURF('SURFBC: PCI TOO SHORT!')
+ENDIF
+
+IF(UBOUND(PCIL,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PCIL TOO SHORT!')
 ENDIF
 
 IF(UBOUND(PCLAKE,1) < KLON) THEN
@@ -354,6 +306,10 @@ IF(UBOUND(LDSICE,1) < KLON) THEN
   CALL ABORT_SURF('SURFBC: LDSICE TOO SHORT!')
 ENDIF
 
+IF(UBOUND(LDLICE,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: LDLICE TOO SHORT!')
+ENDIF
+
 IF(UBOUND(LDOCN_KPP,1) < KLON) THEN
   CALL ABORT_SURF('SURFBC: LDOCN_KPP TOO SHORT!')
 ENDIF
@@ -394,6 +350,18 @@ IF(UBOUND(PLAIH,1) < KLON) THEN
   CALL ABORT_SURF('SURFBC: PLAIH TOO SHORT!')
 ENDIF
 
+IF(UBOUND(PLAILP,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PLAILP TOO SHORT!')
+ENDIF
+
+IF(UBOUND(PLAIHP,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PLAIHP TOO SHORT!')
+ENDIF
+
+IF(UBOUND(PAVGPAR,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PAVGPAR TOO SHORT!')
+ENDIF
+
 IF(UBOUND(PWLMX,1) < KLON) THEN
   CALL ABORT_SURF('SURFBC: PWLMX TOO SHORT!')
 ENDIF
@@ -406,13 +374,20 @@ IF(UBOUND(PFRTI,2) < KTILES) THEN
   CALL ABORT_SURF('SURFBC: SECOND DIMENSION OF PFRTI TOO SHORT!')
 ENDIF
 
+IF(UBOUND(PCSN,1) < KLON) THEN
+  CALL ABORT_SURF('SURFBC: PCSN TOO SHORT!')
+ENDIF
+
 CALL SURFBC_CTL   (KIDIA,KFDIA,KLON,KTILES,KLEVSN,&
  & PTVL   ,PCO2TYP, PTVH   ,PSOTY  ,PSDOR,PCVLC  ,PCVHC, PCURC,&
  & PLAILC  ,PLAIHC, PLAILI, PLAIHI,&
- & PLSM   ,PCI    ,PCLAKE ,PHLICE, PGEMU  ,PSNM1M ,PWLM1M,PRSNM1M,&  
- & LDLAND ,LDSICE ,LDLAKE ,LDNH   ,LDOCN_KPP,&
+ & PLAILCP, PLAIHCP, PAVGPARC, &
+ & PLSM   ,PCI    ,PCIL,PCLAKE ,PHLICE, PGEMU  ,PSNM1M ,PWLM1M,PRSNM1M,&  
+ & LESNICE, &
+ & LDLAND ,LDSICE ,LDLICE, LDLAKE ,LDNH   ,LDOCN_KPP,&
  & KTVL   ,KCO2TYP, KTVH   ,KSOTY  ,&
- & PCVL   ,PCVH   ,PCUR, PLAIL  , PLAIH ,  PWLMX  ,PFRTI,&
+ & PCVL   ,PCVH   ,PCUR, PLAIL  , PLAIH , PLAILP, PLAIHP, PAVGPAR,&
+ & PWLMX  ,PFRTI, PCSN, PSSDP2, &
  & YSURF%YSOIL, YSURF%YVEG, YSURF%YFLAKE, YSURF%YURB, YSURF%YOCEAN_ML)  
 
 ! check correctness of tile fraction computation

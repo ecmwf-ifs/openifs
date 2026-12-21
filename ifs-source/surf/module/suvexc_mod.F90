@@ -1,61 +1,10 @@
 ! (C) Copyright 1989- ECMWF.
-!
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!     ------------------------------------------------------------------
-
-!**   *SUVEXC* IS THE SET-UP ROUTINE FOR COMMON BLOCK *YOS_EXC*
-
-!     A.C.M. BELJAARS         E.C.M.W.F.       2/11/89
-
-!     PURPOSE
-!     -------
-
-!          THIS ROUTINE INITIALIZES THE CONSTANTS IN COMMON BLOCK
-!     *YOS_EXC*
-
-!     INTERFACE.
-!     ----------
-
-!    Logicals (In):
-
-!      LD_LEOCWA : .T. if WARM OCEAN LAYER PARAMETRIZATION active
-!      LD_LEOCCO : .T. if COOL OCEAN SKIN PARAMETRIZATION active
-!      LD_LEOCSA : .T. if SALINTY EFFECT ON SATURATION AT OCEAN SURFACE active
-!      LD_LEOCLA : .T. if LANGMUIR CIURCULATION EFFECT IN VOSKIN active
-
-!      LD_LWCOU    : .T. COUPLING TO WAVE MODEL
-!      LD_LWCOU2W  : .T. COUPLING TO WAVE MODEL WITH FEEDBACK TO ATMOSPHERE
-!      LD_LWCOUHMF : .T. SEA STATE DEPENDENT HEAT AND MOISTURE FLUXES IF COUPLED TO WAVE MODEL 
-
-
-
-!     CALL *SUVEXC* FROM *SUSURF*
-
-!     METHOD.
-!     -------
-
-!     EXTERNALS.
-!     ----------
-
-!     NONE.
-
-!     REFERENCE.
-!     ----------
-
-!     MODIFICATIONS
-!     -------------
-!     J.-J. MORCRETTE         E.C.M.W.F.      91/07/14
-!     M.Hamrud                01-Oct-2003     CY28 Cleaning
-!     P. Viterbo              09/06/2005      Externalise surf
-!     N.Semane+P.Bechtold 04-10-2012 Add PRPLRG factor for small planet
-!     E. Dutra                10/10/2014      add LELWTL
-!     M. Kelbling and S. Thober (UFZ) 11/6/2020 use of parameter values defined in namelist
-!     ------------------------------------------------------------------
+! nor does it submit to any jurisdiction
 
 MODULE SUVEXC_MOD
 CONTAINS
@@ -115,6 +64,7 @@ USE YOS_EXC  , ONLY : TEXC
 !     P. Viterbo              09/06/2005      Externalise surf
 !     N.Semane+P.Bechtold 04-10-2012 Add PRPLRG factor for small planet
 !     E. Dutra                10/10/2014      add LELWTL
+!     M. Kelbling and S. Thober (UFZ) 11/6/2020 use of parameter values defined in namelist
 !     ------------------------------------------------------------------
 
 IMPLICIT NONE
@@ -142,32 +92,28 @@ IF (LHOOK) CALL DR_HOOK('SUVEXC_MOD:SUVEXC',0,ZHOOK_HANDLE)
 ASSOCIATE(LELWDD=>YDEXC%LELWDD, LELWTL=>YDEXC%LELWTL, LEOCCO=>YDEXC%LEOCCO, &
  & LEOCLA=>YDEXC%LEOCLA, LEOCSA=>YDEXC%LEOCSA, LEOCWA=>YDEXC%LEOCWA, &
  & LWCOU=>YDEXC%LWCOU, LWCOU2W=>YDEXC%LWCOU2W, LWCOUHMF=>YDEXC%LWCOUHMF, &
- & LROUGH=>YDEXC%LROUGH, LSCMEC=>YDEXC%LSCMEC, RCHAR=>YDEXC%RCHAR, &
- & REPDU2=>YDEXC%REPDU2, REPUST=>YDEXC%REPUST, REXTZ0H=>YDEXC%REXTZ0H, &
- & REXTZ0M=>YDEXC%REXTZ0M, RKAP=>YDEXC%RKAP, RNU=>YDEXC%RNU, RNUH=>YDEXC%RNUH, RNUM=>YDEXC%RNUM, &
- & RNUQ=>YDEXC%RNUQ, RPARZI=>YDEXC%RPARZI, RZ0ICE=>YDEXC%RZ0ICE)
+ & LROUGH=>YDEXC%LROUGH, LSCMEC=>YDEXC%LSCMEC, &
+ & REXTZ0H=>YDEXC%REXTZ0H, REPDU2=>YDEXC%REPDU2, &
+ & REXTZ0M=>YDEXC%REXTZ0M, RNU=>YDEXC%RNU, RNUH=>YDEXC%RNUH, RNUM=>YDEXC%RNUM, &
+ & RNUQ=>YDEXC%RNUQ, RPARZI=>YDEXC%RPARZI, RZ0ICE=>YDEXC%RZ0ICE, &
+ & RZ0ICEINI=>YDEXC%RZ0ICEINI, RNUINI=>YDEXC%RNUINI, RPARZIINI=>YDEXC%RPARZIINI, &
+ & RNUMINI=>YDEXC%RNUMINI, RNUHINI=>YDEXC%RNUHINI, RNUQINI=>YDEXC%RNUQINI)
 
 ! First set of constants
-RKAP   =0.4_JPRB
-RZ0ICE =0.001_JPRB/PRPLRG
 
-! Simplified physics constant
-RCHAR  =0.018_JPRB
-
-! Other constants
+RZ0ICE =RZ0ICEINI/PRPLRG
 
 REPDU2 =(0.1_JPRB)**2
-REPUST=0.0001_JPRB  
 
 !     KINEMATIC VISCOSITY OF AIR
-RNU   =1.5E-5_JPRB/PRPLRG
-RNUM  =0.11_JPRB*RNU
-RNUH  =0.40_JPRB*RNU
-RNUQ  =0.62_JPRB*RNU
+RNU   =RNUINI/PRPLRG
+RNUM  =RNUMINI*RNU
+RNUH  =RNUHINI*RNU
+RNUQ  =RNUQINI*RNU
 
 !     ENTRAINMENT PARAMETRIZATION
 
-RPARZI=1000._JPRB/PRPLRG
+RPARZI=RPARZIINI/PRPLRG
 
 !     COMPUTATION OF SKIN TEMPERATURE
 

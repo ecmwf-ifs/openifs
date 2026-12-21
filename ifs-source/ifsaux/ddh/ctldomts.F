@@ -12,4 +12,4 @@ C
 #include "comcha.h"
 C
       RETURN
-      END
+      END SUBROUTINE CTLDOMTS

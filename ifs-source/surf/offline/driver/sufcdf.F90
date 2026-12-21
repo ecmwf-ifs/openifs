@@ -1,53 +1,10 @@
-! (C) Copyright 1995- ECMWF.
-!
+! (C) Copyright 1989- ECMWF.
 ! This software is licensed under the terms of the Apache Licence Version 2.0
 ! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
 ! In applying this licence, ECMWF does not waive the privileges and immunities
 ! granted to it by virtue of its status as an intergovernmental organisation
-! nor does it submit to any jurisdiction.
-
-!**** *SUFCDF  * - ROUTINE TO SETUP THE ATMOSPHERIC FORCING DATA
-!                  FROM NETCDF INPUT
-
-!     PURPOSE.
-!     --------
-!        Initialize the common block YOMFORC
-
-!**   INTERFACE.
-!     ----------
-!        *CALL* *SUFCDF*
-
-!     EXPLICIT ARGUMENTS :  
-!     --------------------
-
-!     IMPLICIT ARGUMENTS :
-!     --------------------
-!        COMMON  YOMFORC
-!        COMMON  YOMRIP
-!        COMMON  YOMLUN1S
-!        COMMON  YOMDYN1S
-!        COMMON  YOMGC1S
-!        COMMON  YOMLOG1S
-
-!     METHOD.
-!     -------
-!     EXTERNALS.
-!     ----------
-!        IYMD2C
-
-!     REFERENCE.
-!     ----------
-!        ECMWF RESEARCH DEPARTMENT DOCUMENTATION OF THE IFS
-
-!     AUTHOR.
-!     -------
-!        JEAN-FRANCOIS MAHFOUF AND PEDRO VITERBO  *ECMWF*
-
-!     MODIFICATIONS.
-!     --------------
-!        ORIGINAL : 95-03-13
-!        BART VD HURK (KNMI): READING NETCDF INPUT
-!        ANNA AGUSTI-PANAREDA: 2020-11-17 VARIABLE ATMOSPHERIC CO2 FORCING
+! nor does it submit to any jurisdiction
 
 SUBROUTINE SUFCDF
 
@@ -187,9 +144,9 @@ LCTPF=.FALSE.
 LWIND2D=.FALSE.
 LSNOWF=.FALSE.
 
-ZPHISTA=10.
+ZPHISTA=10._JPRB
 ZUV=10.0_JPRB
-ZDTFORC=3600.
+ZDTFORC=3600._JPRB
 
 IFYYYY=1979
 IFMM=1
@@ -315,7 +272,7 @@ IF(LOADIAB)THEN
   ALLOCATE (ZREAL3(NHORI,1))
   ALLOCATE (ZREAL3D(NLALO,1))
   ALLOCATE (ZSLMI(NHORI))
-  ZSLMI=1.
+  ZSLMI=1._JPRB
   ALLOCATE (ZLATI(NILAT))
   ALLOCATE (ZLONI(NILON))
   NVARID = NCVID(NCID, 'lat', IERR)

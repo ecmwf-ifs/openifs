@@ -67,6 +67,8 @@ module nvar_class
 
 !   Modifications.
 !   --------------
+!   P. Lopez, ECMWF  09-Jan-2023:  Added ln(lightnig flash density + 1) variable
+!   C. Lupu & S. Quesada-Ruiz, May 2025: Added code for Visible reflectances 
 
 !--------------------------------------------------------------------------------------------
 
@@ -101,6 +103,7 @@ type class_nvar
   integer(kind=jpim) :: t2  = -1
   integer(kind=jpim) :: ts  = -1
   integer(kind=jpim) :: rad = -1
+  integer(kind=jpim) :: vissrfl = -1
   integer(kind=jpim) :: sn  = -1
   integer(kind=jpim) :: rr  = -1
   integer(kind=jpim) :: ps  = -1
@@ -150,6 +153,8 @@ type class_nvar
   integer(kind=jpim) :: rbsc = -1  ! rayleigh backscatter
   integer(kind=jpim) :: cdop = -1  ! doppler velocity
   integer(kind=jpim) :: lab  = -1  ! aerosol lidar attenuated backscatter
+  integer(kind=jpim) :: llitot = -1 ! total lightning flash density
+  integer(kind=jpim) :: std  = -1  ! slant total delay of GNSS signal
 
   integer(kind=jpim) :: jpxvar 
 
@@ -220,6 +225,7 @@ subroutine create(this,kpchem_assim,kpghg_assim)
   call this%register_nvar_0d(this%t2,    'T2        ', varno%t2m)
   call this%register_nvar_0d(this%ts,    'TS        ', varno%ts)
   call this%register_nvar_0d(this%rad,   'RAD       ', varno%rawbt) 
+  call this%register_nvar_0d(this%vissrfl, 'VISSRFL   ', varno%visible_spectral_reflectance) 
   call this%register_nvar_0d(this%sn,    'SN        ', varno%sfall)
   call this%register_nvar_0d(this%rr,    'RR        ', varno%rr)    ! 15
   call this%register_nvar_0d(this%ps,    'PS        ', varno%ps)
@@ -240,8 +246,8 @@ subroutine create(this,kpchem_assim,kpghg_assim)
   call this%register_nvar_0d(this%lra,   'LRA       ', varno%limb_radiance) 
 
   call this%register_nvar_1d(this%chem, &
-    & (/'NO2       ', 'SO2       ', 'CO        ', 'CH2O      ', 'O3        ', 'SO2VLC    '/), &
-    & (/varno%chem1,varno%chem2,varno%chem3,varno%chem4,varno%chem5,varno%chem6/), &
+    & (/'NO2       ', 'SO2       ', 'CO        ', 'CH2O      ', 'O3        ', 'SO2VLC    ', 'H2O       '/), &
+    & (/varno%chem1,varno%chem2,varno%chem3,varno%chem4,varno%chem5,varno%chem6,varno%chem7/), &
     & kpchem_assim)
   !call this%register_nvar_1d(this%ghg, &
   !  & (/'CO2       ', 'CH4       ', 'N2O       '/), &
@@ -286,6 +292,8 @@ subroutine create(this,kpchem_assim,kpghg_assim)
   call this%register_nvar_0d(this%rbsc,  'RBSC        ', varno%lidar_rayleigh_backscatter)
   call this%register_nvar_0d(this%cdop,  'CDOP        ', varno%cloud_doppler_velocity)
   call this%register_nvar_0d(this%lab,   'LAB         ', varno%liatbk)
+  call this%register_nvar_0d(this%llitot,'LLITOT      ', varno%tot_lightning_flash_dens)
+  call this%register_nvar_0d(this%std,   'SLANT DELAY ', varno%slantTotalDelay)
 
   ! Print out current mappings (needed for setting NOTVAR correctly, for example)
   write(nulout,*) ' -------------------------------------'

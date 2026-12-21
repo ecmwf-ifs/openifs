@@ -124,6 +124,7 @@ SUBROUTINE CUBASEN &
 !      20210913 : Modifications for Arpege Y.Bouteloup (LDTDKMF)
 !      R. El Khatib 22-Jun-2022 A contribution to simplify phasing after the refactoring of YOMCLI/YOMCST/YOETHF.
 !      P Bechtold (02/2023) Revision of parcel perturbations including advection 
+!     R. El Khatib 06-Sep-2023 vectorization
 !----------------------------------------------------------------------
 
 USE YOEPHLI   , ONLY : TEPHLI
@@ -243,7 +244,7 @@ ASSOCIATE(RLMIN=>YDECLDP%RLMIN, &
  & RCPD=>YDCST%RCPD, RD=>YDCST%RD, RETV=>YDCST%RETV, RG=>YDCST%RG, &
  & R4IES=>YDTHF%R4IES, R4LES=>YDTHF%R4LES, R5IES=>YDTHF%R5IES, R5LES=>YDTHF%R5LES, &
  & RALFDCP=>YDTHF%RALFDCP, &
- & ENTRORG=>YDECUMF%ENTRORG, ENTSTPC1=>YDECUMF%ENTSTPC1, ENTSTPC2=>YDECUMF%ENTSTPC2, &
+ & ENTRORG=>YDECUMF%ENTRORG, ENTRTEST=>YDECUMF%ENTRTEST, ENTSTPC1=>YDECUMF%ENTSTPC1, ENTSTPC2=>YDECUMF%ENTSTPC2, &
  & ENTSTPC3=>YDECUMF%ENTSTPC3, NJKT2=>YDECUMF%NJKT2, NJKT6=>YDECUMF%NJKT6, RDEPTHS=>YDECUMF%RDEPTHS)
 ZAW    = 1.0_JPRB
 ZBW    = 1.0_JPRB
@@ -373,7 +374,7 @@ DO JKK=KLEV,JKT1,-1 ! Big external loop for level testing:
 
       DO JL=KIDIA,KFDIA
         IF (LLGO_ON(JL)) THEN
-          ZRHO  = PAPH(JL,JKK+1)/(RD*(PTEN(JL,JKK)*(1.+RETV*PQEN(JL,JKK))))
+          ZRHO  = PAPH(JL,JKK+1)/(RD*(PTEN(JL,JKK)*(1._JPRB+RETV*PQEN(JL,JKK))))
           ILAB(JL,JKK)= 1
           ZTEXC=0.2_JPRB
           ZQEXC=1.E-4_JPRB
@@ -446,7 +447,7 @@ DO JKK=KLEV,JKT1,-1 ! Big external loop for level testing:
 
       DO JL=KIDIA,KFDIA
 
-        IF (LLPERT_ENTSTPC1) THEN
+        IF (YDSPP_CONFIG%LSPP .AND. LLPERT_ENTSTPC1) THEN
           ZXENTSTPC1 = ENTSTPC1*EXP(PN2%MU(1)+PN2%XMAG(1)*PGP2DSPP(JL, IPENTSTPC1))
         ELSE
           ZXENTSTPC1 = ENTSTPC1
@@ -482,11 +483,11 @@ DO JKK=KLEV,JKT1,-1 ! Big external loop for level testing:
       DO JL=KIDIA,KFDIA
         IF (LLGO_ON(JL)) THEN
           !SPP: perturb ENTRORG parameter
-          IF (LLPERT_ENTRORG) THEN
+          IF (YDSPP_CONFIG%LSPP .AND. LLPERT_ENTRORG) THEN
             ZXENTRORG=ENTRORG*EXP(PN1%MU(1)+PN1%XMAG(1)*PGP2DSPP(JL, IPENTRORG))
           ENDIF
           ZDZ(JL)    = (PGEOH(JL,JK) - PGEOH(JL,JK+1))*ZRG
-          ZMIX(JL)=0.4_JPRB*ZXENTRORG*ZDZ(JL)*MIN(1.0_JPRB,(PQSEN(JL,JK)/PQSEN(JL,KLEV))**3)
+          ZMIX(JL)=ENTRTEST*ZXENTRORG*ZDZ(JL)*MIN(1.0_JPRB,(PQSEN(JL,JK)/PQSEN(JL,KLEV))**3)
         ENDIF
       ENDDO
 
@@ -578,7 +579,7 @@ DO JKK=KLEV,JKT1,-1 ! Big external loop for level testing:
           ZALFAW=FOEALFA(ZTU(JL,IK))
           ZFACW=R5LES/((ZTU(JL,IK)-R4LES)**2)
           ZFACI=R5IES/((ZTU(JL,IK)-R4IES)**2)
-          ZFAC=ZALFAW*ZFACW+(1.-ZALFAW)*ZFACI
+          ZFAC=ZALFAW*ZFACW+(1._JPRB-ZALFAW)*ZFACI
           ZCOR=1.0_JPRB/(1.0_JPRB-RETV*ZESDP)
           ZDQSDT=ZFAC*ZCOR*ZQSU
           ZDTDP=RD*ZTU(JL,IK)/(RCPD*PAPH(JL,IK))
@@ -739,8 +740,11 @@ DO JKK=KLEV,JKT1,-1 ! Big external loop for level testing:
 ENDDO ! end of big loop for search of departure level     
 
       ! chose maximum CAPE value
-DO JL=KIDIA,KFDIA
-  PCAPE(JL) = MAXVAL(ZCAPE(JL,:))
+PCAPE(KIDIA:KFDIA) = ZCAPE(KIDIA:KFDIA,1)
+DO JK=2,KLEV
+  DO JL=KIDIA,KFDIA
+    PCAPE(JL) = MAX(PCAPE(JL),ZCAPE(JL,JK))
+  ENDDO
 ENDDO
 
 END ASSOCIATE

@@ -71,6 +71,7 @@ USE YOMCST   , ONLY : RG, RPI
 USE YOEAERD  , ONLY : TEAERD
 USE YOERAD   , ONLY : TERAD
 USE YOMRIP   , ONLY : TRIP
+USE YOESTRATVOLC, ONLY : REPAER
 
 IMPLICIT NONE
 
@@ -120,16 +121,17 @@ REAL(KIND=JPRB) :: ZAEQUN(KLON),ZAEQUO(KLON),ZAEQDN(KLON),ZAEQDO(KLON)
 REAL(KIND=JPRB) :: ZAETRN(KLON),ZAETRO(KLON)
 REAL(KIND=JPRB) :: ZSIN(KLON)  ,ZSTRDEP(KLON)
 
+REAL(KIND=JPRB) :: ZAERVO2DFULL(KLON,KLEV)
+REAL(KIND=JPRB), ALLOCATABLE, DIMENSION(:,:) :: ZAERVO2D
 !--
 
-INTEGER(KIND=JPIM) :: IMM, IMNC, IMNS
+INTEGER(KIND=JPIM) :: IMM, IMNC, IMNS, INLATR, INLONR, IC
 INTEGER(KIND=JPIM) :: JK, JL, JMM, JNN, JV
 
-REAL(KIND=JPRB) :: ZAETR, ZCPHN3, &
-     & ZCPHO3, ZDPNMO, ZSDPN3, ZSDPO3
+REAL(KIND=JPRB) :: ZAETR, ZAETRV, ZCPHN3, ZCPHO3, ZDPNMO, ZSDPN3, ZSDPO3
 REAL(KIND=JPRB) :: ZCOS1, ZCOS2, ZCOS3, ZCOS4, ZCOS5
 REAL(KIND=JPRB) :: ZSIN1, ZSIN2, ZSIN3, ZSIN4, ZSIN5
-
+REAL(KIND=JPRB) :: ZSINSCAL, ZWEIGHT, ZPRESSUREF
 REAL(KIND=JPRB) :: ZDP
 
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
@@ -138,17 +140,6 @@ REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
 #include "legtriv.intfb.h"
 
 !     ------------------------------------------------------------------
-
-!*         1.     "NEW AEROSOL DISTRIBUTION" PARAMETERS COMPUTATIONS
-!                 --------------------------------------------------
-
-
-!*         1.1    VOLCANIC AEROSOL DISTRIBUTION PARAMETERS
-!                 ----------------------------------------
-
-!                 GISS CLIMATOLOGY, APPLIED TO SULPHATE AEROSOLS 
-!                 ----------------------------------------------
-
 IF (LHOOK) CALL DR_HOOK('RADACA',0,ZHOOK_HANDLE)
 ASSOCIATE(CVDAED=>YDEAERD%CVDAED, CVDAEL=>YDEAERD%CVDAEL, &
  & CVDAES=>YDEAERD%CVDAES, CVDAEU=>YDEAERD%CVDAEU, RAEDC=>YDEAERD%RAEDC, &
@@ -160,10 +151,27 @@ ASSOCIATE(CVDAED=>YDEAERD%CVDAED, CVDAEL=>YDEAERD%CVDAEL, &
  & RCVOBGA=>YDEAERD%RCVOBGA, &
  & CVDAEBC=>YDERAD%CVDAEBC, CVDAEDU=>YDERAD%CVDAEDU, CVDAEOM=>YDERAD%CVDAEOM, &
  & CVDAESS=>YDERAD%CVDAESS, CVDAESU=>YDERAD%CVDAESU, &
- & LAERADJDU=>YDERAD%LAERADJDU, LHVOLCA=>YDERAD%LHVOLCA, &
+ & LAERADJDU=>YDERAD%LAERADJDU, LHVOLCA=>YDERAD%LHVOLCA, NVOLCVERT=>YDERAD%NVOLCVERT, &
+ & LVOLCDAMP=>YDERAD%LVOLCDAMP, LVOLCSPEC=>YDERAD%LVOLCSPEC, &
+ & RVOLCSPEC=>YDERAD%RVOLCSPEC, STBKG=>YDERAD%STBKG, &
  & NAERMACC=>YDERAD%NAERMACC, &
- & YDEOZOC=>YDRIP%YREOZOC, YDEAERC=>YDRIP%YREAERC, YDEAERC_TEGEN=>YDRIP%YREAERC_TEGEN)
+ & YDEOZOC=>YDRIP%YREOZOC, YDEAERC=>YDRIP%YREAERC, YDEAERC_TEGEN=>YDRIP%YREAERC_TEGEN, &
+ & RTAEVO=>YDRIP%YRESTRATVOLC%RTAEVO, RLATV=>YDRIP%YRESTRATVOLC%RLATV, &
+ & RPRESSUREV=>YDRIP%YRESTRATVOLC%RPRESSUREV, IVLEV=>YDRIP%YRESTRATVOLC%IVLEV, &
+ & NVOLCFORMAT=>YDRIP%YRESTRATVOLC%NVOLCFORMAT, &
+ & NSTADD=>YDRIP%NSTADD )
+!     ------------------------------------------------------------------
+
+!*         1.     "NEW AEROSOL DISTRIBUTION" PARAMETERS COMPUTATIONS
+!                 --------------------------------------------------
+
+!*         1.1    VOLCANIC AEROSOL DISTRIBUTION PARAMETERS
+!                 ----------------------------------------
+
+!                 GISS CLIMATOLOGY, APPLIED TO SULPHATE AEROSOLS 
+!                 ----------------------------------------------
 IF (LHVOLCA) THEN
+IF(NVOLCFORMAT==1) THEN
   ITLATR=46
   ZGRIDR=180._JPRB/(ITLATR-1)
   DO JLR=1,ITLATR
@@ -172,23 +180,42 @@ IF (LHVOLCA) THEN
   ENDDO
 
   DO JL=KIDIA,KFDIA
-    INLA=0
     ZSILAT(JL)=-9999._JPRB
-    DO JLR=1,ITLATR-1
-      IF (PSIN(JL) <= ZSINR(JLR) .AND. PSIN(JL) > ZSINR(JLR+1)) THEN
-        INLA=JLR
-        ZSILAT(JL)=(PSIN(JL)-ZSINR(INLA))/(ZSINR(INLA+1)-ZSINR(INLA))
-        ZAERVO(JL)=YDEAERC_TEGEN%RTAEVO(INLA)+ZSILAT(JL)*(YDEAERC_TEGEN%RTAEVO(INLA+1)-YDEAERC_TEGEN%RTAEVO(INLA))
+    IF(LVOLCSPEC) THEN
+      IF(PSIN(JL) > 0.64_JPRB) THEN
+        ZAERVO(JL)=RVOLCSPEC(1)
+      ELSEIF(PSIN(JL) > 0.34_JPRB) THEN
+        ZSILAT(JL)=(PSIN(JL)-0.34_JPRB)/(0.3_JPRB)
+        ZAERVO(JL)=RVOLCSPEC(2)+ZSILAT(JL)*(RVOLCSPEC(1)-RVOLCSPEC(2))
+      ELSEIF(PSIN(JL) > -0.34_JPRB) THEN
+        ZAERVO(JL)=RVOLCSPEC(2)
+      ELSEIF(PSIN(JL) > -0.64_JPRB) THEN
+        ZSILAT(JL)=(-PSIN(JL)-0.34_JPRB)/(0.3_JPRB)
+        ZAERVO(JL)=RVOLCSPEC(2)+ZSILAT(JL)*(RVOLCSPEC(3)-RVOLCSPEC(2))
+      ELSE
+        ZAERVO(JL)=RVOLCSPEC(3)
       ENDIF
-    ENDDO
-    IF (PSIN(JL) <= ZSINR(ITLATR-1) .AND. PSIN(JL) >= ZSINR(ITLATR))THEN
-      INLA=ITLATR
-      ZSILAT(JL)=(PSIN(JL)-ZSINR(INLA-1))/(ZSINR(INLA)-ZSINR(INLA-1))
-      ZAERVO(JL)=YDEAERC_TEGEN%RTAEVO(INLA-1)&
-       & +ZSILAT(JL)*(YDEAERC_TEGEN%RTAEVO(INLA)-YDEAERC_TEGEN%RTAEVO(INLA-1))  
-    ENDIF
-    IF (INLA == 0) THEN
-      CALL ABOR1(' Problem with lat. interpolation in radaca!')
+      IF(LVOLCDAMP) THEN
+        ZAERVO(JL)=STBKG+(ZAERVO(JL)-STBKG)*EXP(-NSTADD/400.0_JPRB)
+      ENDIF
+    ELSE
+      INLA=0
+      DO JLR=1,ITLATR-1
+        IF (PSIN(JL) <= ZSINR(JLR) .AND. PSIN(JL) > ZSINR(JLR+1)) THEN
+          INLA=JLR
+          ZSILAT(JL)=(PSIN(JL)-ZSINR(INLA))/(ZSINR(INLA+1)-ZSINR(INLA))
+          ZAERVO(JL)=RTAEVO(INLA,1)+ZSILAT(JL)*(RTAEVO(INLA+1,1)-RTAEVO(INLA,1))
+        ENDIF
+      ENDDO
+      IF (PSIN(JL) <= ZSINR(ITLATR-1) .AND. PSIN(JL) >= ZSINR(ITLATR))THEN
+        INLA=ITLATR
+        ZSILAT(JL)=(PSIN(JL)-ZSINR(INLA-1))/(ZSINR(INLA)-ZSINR(INLA-1))
+        ZAERVO(JL)=RTAEVO(INLA-1,1)&
+         & +ZSILAT(JL)*(RTAEVO(INLA,1)-RTAEVO(INLA-1,1))  
+      ENDIF
+      IF (INLA == 0) THEN
+        CALL ABOR1(' Problem with lat. interpolation in radaca!')
+      ENDIF
     ENDIF
     ZDPO(JL)=PAPRS(JL,0)
     ZAETRO(JL)=1.0_JPRB
@@ -220,14 +247,79 @@ IF (LHVOLCA) THEN
     ZAERVO(JL)=ZAERVO(JL)/ZSTRDEP(JL)
   ENDDO
 
-!                 TANRE ET AL. CLIMATOLOGY 
-!                 ------------------------
+ELSEIF(NVOLCFORMAT==2) THEN
+  ALLOCATE(ZAERVO2D(KLON,IVLEV))
+
+! Interpolate in latitude first, then in pressure
+! WARNING: For now we continue to interpolate in sin(lat), but this should be changed to (lat).
+
+  INLATR=YDRIP%YRESTRATVOLC%IVLAT
+  DO JLR=1,INLATR
+    ZSINR(JLR)=SIN(RLATV(JLR)*RPI/180._JPRB)
+  ENDDO
+
+  DO JL=KIDIA,KFDIA
+    INLA=0
+    ZSILAT(JL)=-9999._JPRB
+    ZSINSCAL=PSIN(JL)
+
+    DO JLR=1,INLATR-1
+      IF (ZSINSCAL <= ZSINR(JLR) .AND. ZSINSCAL > ZSINR(JLR+1)) THEN
+        INLA=JLR
+        ZSILAT(JL)=(ZSINSCAL-ZSINR(INLA))/(ZSINR(INLA+1)-ZSINR(INLA))
+        DO JK=1,IVLEV
+          ZAERVO2D(JL,JK)=RTAEVO(INLA,JK)+ZSILAT(JL)*(RTAEVO(INLA+1,JK)-RTAEVO(INLA,JK))
+        ENDDO
+      ENDIF
+    ENDDO
+    IF (ZSINSCAL <= ZSINR(INLATR-1) .AND. ZSINSCAL >= ZSINR(INLATR))THEN
+      INLA=INLATR
+      ZSILAT(JL)=(ZSINSCAL-ZSINR(INLA-1))/(ZSINR(INLA)-ZSINR(INLA-1))
+      DO JK=1,IVLEV
+        ZAERVO2D(JL,JK)=RTAEVO(INLA-1,JK)&
+ &      +ZSILAT(JL)*(RTAEVO(INLA,JK)-RTAEVO(INLA-1,JK))
+      ENDDO
+    ENDIF
+    IF (INLA == 0) THEN
+      CALL ABOR1(' Problem with lat. interpolation in radact!')
+    ENDIF
+
+! Input data is defined on a specified set of pressure levels
+! Linear interpolation in pressure with extrapolation for pressures outside rage of data
+
+    IC=0 ! Index to climatology profile
+    DO JK=1,KLEV
+        ! Compute full level pressure
+        ZPRESSUREF = 0.5_JPRB * (PAPRS(JL,JK)+PAPRS(JL,JK+1))
+        ! Seek IC such that ZPRESSUREF is bracketed by climatology
+        ! pressures RPRESSUREV(IC) and RPRESSUREV(IC+1)
+        DO WHILE (RPRESSUREV(IC+1) < ZPRESSUREF)
+          IC = IC+1
+        ENDDO
+        IF (IC==0) THEN
+          ZAERVO2DFULL(JL,JK)=ZAERVO2D(JL,1)
+        ELSEIF(IC==IVLEV) THEN
+          ZAERVO2DFULL(JL,JK)=ZAERVO2D(JL,IVLEV)
+        ELSE
+          ZWEIGHT = (RPRESSUREV(IC+1)-ZPRESSUREF)/(RPRESSUREV(IC+1)-RPRESSUREV(IC))
+          ZAERVO2DFULL(JL,JK) = ZWEIGHT * ZAERVO2D(JL,IC)  &
+             &      + (1.0_JPRB-ZWEIGHT)* ZAERVO2D(JL,IC+1)
+        ENDIF
+     ENDDO
+
+  ENDDO
+
+  DEALLOCATE(ZAERVO2D)
+
+ENDIF
 
 ELSE
+! constant volcanic background
   DO JL=KIDIA,KFDIA
     ZAERVO(JL)=RCSTBGA
   ENDDO
 ENDIF
+
 
 !*         1.2    TROPOSPHERIC AEROSOL DISTRIBUTION PARAMETERS
 !                 --------------------------------------------
@@ -277,7 +369,7 @@ ENDIF
   DO JL=KIDIA,KFDIA
     IINLO1(JL)=0
     IINLO2(JL)=0
-    ZLON(JL)=-9999.
+    ZLON(JL)=-9999._JPRB
     DO JLR=1,71
       IF (PGELAM(JL) < ZLONR(JLR+1) .AND. PGELAM(JL) >= ZLONR(JLR))&
          & THEN  
@@ -465,8 +557,31 @@ DO JK=1,KLEV
     ELSE
       ZAETRN(JL)=ZAETRO(JL)*(MIN(1.0_JPRB,PTH(JL,JK)/PTH(JL,JK+1)))**RCTRPT
     ENDIF
-
     ZAETR=SQRT  (ZAETRN(JL)*ZAETRO(JL))
+
+! Set vertical structure for limiting volcanic aerosol to the stratosphere
+    IF(NVOLCVERT==0) THEN
+      ZAETRV=ZAETR
+    ELSEIF(NVOLCVERT==1) THEN
+! Use temperature profile, but no volcanic aerosol above 10hPa
+      IF ((NVOLCFORMAT==1).AND.(0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 999._JPRB)) THEN
+        ZAETRV=0.0_JPRB
+      ELSE
+        ZAETRV=ZAETR
+      ENDIF
+    ELSEIF(NVOLCVERT==2) THEN
+! Use prognostic ozone to define lower edge of aerosol distribution
+! This option not available in radaca (and will probably not be called anyway, other
+! than when surface visibility calculations are made)
+! but we use option 1 instead. If we update TL/AD to use the latest aerosols,
+! then should pass ozone fields and implement this option.
+      IF ((NVOLCFORMAT==1).AND.(0.5_JPRB*(PAPRS(JL,JK)+PAPRS(JL,JK+1)) < 999._JPRB)) THEN
+        ZAETRV=0.0_JPRB
+      ELSE
+        ZAETRV=ZAETR
+      ENDIF
+    ENDIF
+
     ZQOFN(JL)=ZOZQ(JL)*ZSDPN3/(ZSDPN3+ZOZH(JL))
     ZDPNMO    =ZDPN(JL)-ZDPO(JL)
     PAER(JL,1,JK)=(1.0_JPRB-ZAETR)*(RCTRBGA*ZDPNMO+ ZAEQLN(JL)-ZAEQLO(JL))
@@ -475,10 +590,13 @@ DO JK=1,KLEV
     PAER(JL,4,JK)=(1.0_JPRB-ZAETR)*(ZAEQUN(JL)-ZAEQUO(JL))
 ! time variation applied to volcanic sulphate aerosols only - ash is background value
     PAER(JL,5,JK)= ZAETR * RCVOBGA*ZDPNMO
-    PAER(JL,6,JK)= ZAETR * ZAERVO(JL)*ZDPNMO
-!old RH dependence     
-!         AADS(JL,JK)=MAX(RCAEADM, (RCAEADK(1)*PAER(JL,1,JK)
-!           + RCAEADK(2)*PAER(JL,2,JK)+RCAEADK(3)*PAER(JL,3,JK))/ZDPNMO)
+! volcanic sulphate aerosol either fixed or varying
+    IF(NVOLCFORMAT==1) THEN
+      PAER(JL,6,JK)= ZAETRV * ZAERVO(JL) * ZDPNMO
+    ELSE
+      PAER(JL,6,JK)= ZAETRV * ZAERVO2DFULL(JL,JK) * ZDPNMO
+    ENDIF
+
     POZON(JL,JK)=ZQOFN(JL)-ZQOFO(JL)
   ENDDO
   DO JL=KIDIA,KFDIA
@@ -491,12 +609,17 @@ DO JK=1,KLEV
     ZAETRO(JL)=ZAETRN(JL)
      ENDDO
 
-!-- diagnostics in case of problem  
-  DO JAER=1,6
+!-- limits on Tegen climatology in case of problem
+  DO JAER=1,5
     DO JL=KIDIA,KFDIA
       PAER(JL,JAER,JK)=MAX(PAER(JL,JAER,JK),YDRIP%YREAERC_TEGEN%REPAER)
     ENDDO
   ENDDO   
+!-- limit on volcanic aerosol in case of problem
+  JAER=6
+  DO JL=KIDIA,KFDIA
+    PAER(JL,JAER,JK)=MAX(PAER(JL,JAER,JK),REPAER)
+  ENDDO
 
 ENDDO
 

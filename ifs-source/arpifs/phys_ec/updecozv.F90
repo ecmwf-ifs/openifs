@@ -134,16 +134,16 @@ IDD=KMINUT/1440_JPIM ! The number of days since KINDAT
 ISS=MODULO(KMINUT,1440_JPIM)*60_JPIM ! The number of seconds since the start of the current day
 CALL UPDCALSEC(IH0,IJ0,IM0,IA0,IDD,ISS, IHR,IMIN,ISC,IDY,IMN,IYR,ILMOIS,-1)
 
-ZXTIME=IDY-1+(60*(60*IHR+IMIN)+ISC)/RDAY - 0.5*ILMOIS(IMN) ! Number of days relative to center of the current month
+ZXTIME=IDY-1+(60*(60*IHR+IMIN)+ISC)/RDAY - 0.5_JPRB*ILMOIS(IMN) ! Number of days relative to center of the current month
 IF (ZXTIME < 0.0_JPRB) THEN
   IM1=MODULO(IMN-2,12)+1
   IM2=IMN
-  ZXTIME=ZXTIME + 0.5*(ILMOIS(IM1) + ILMOIS(IM2)) ! Adjust relative time to the center of the previous month
+  ZXTIME=ZXTIME + 0.5_JPRB*(ILMOIS(IM1) + ILMOIS(IM2)) ! Adjust relative time to the center of the previous month
 ELSE
   IM1=IMN
   IM2=MODULO(IMN,12)+1
 ENDIF
-ZTIMI=ZXTIME/(0.5*(ILMOIS(IM1) + ILMOIS(IM2))) ! Compute interpolation weight between the centers of the two months
+ZTIMI=ZXTIME/(0.5_JPRB*(ILMOIS(IM1) + ILMOIS(IM2))) ! Compute interpolation weight between the centers of the two months
 
 IF (IMN == 1.AND.IM1 == 12) THEN
   IM1=0

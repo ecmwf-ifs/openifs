@@ -50,6 +50,7 @@ SUBROUTINE SUVERTFE3D(YDGEOMETRY)
 !        Original : 2004-10
 !        K. Yessad (Sep 2008): use VFE_ETAH and VFE_ETAF
 !        T. Wilhelmsson (Sept 2013) Geometry and setup refactoring.
+!        R. El Khatib 08-Aug-2023 Bugfix : initialize YDVFE%RDERB with ZDERI
 !     ------------------------------------------------------------------
 
 USE GEOMETRY_MOD , ONLY : GEOMETRY
@@ -107,7 +108,7 @@ FDD(XX,XA,XB,XC,XD,YA,YB,YC,YD)=&
 
 !     ------------------------------------------------------------------
 IF (LHOOK) CALL DR_HOOK('SUVERTFE3D',0,ZHOOK_HANDLE)
-ASSOCIATE(YDVETA=>YDGEOMETRY%YRVETA,YDVFE=>YDGEOMETRY%YRVFE)
+ASSOCIATE(YDVETA=>YDGEOMETRY%YRVERT_GEOM%YRVETA,YDVFE=>YDGEOMETRY%YRVERT_GEOM%YRVFE)
 ASSOCIATE(NFLEVG=>YDGEOMETRY%YRDIMV%NFLEVG)!     ------------------------------------------------------------------
 
 IDIM=NFLEVG+4
@@ -384,6 +385,12 @@ DO JC=1,IDIM
     DO JK=1,IDIM
       ZDERI(JR,JC)=ZDERI(JR,JC)+ZSD(JR,JK)*ZPROD(JK,JC)
     ENDDO
+  ENDDO
+ENDDO
+
+DO JR=1,NFLEVG
+  DO JC=1,NFLEVG+2
+    YDVFE%RDERB(JR,JC)=ZDERI(JR+2,JC+1)
   ENDDO
 ENDDO
 

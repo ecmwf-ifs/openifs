@@ -66,6 +66,11 @@ SAVE
 !            base 48_main, scatterometer multi-grids support (50, 25 km,...)
 !        Marcin Chrust  2022-06-20  Add REDNMC
 !        Bruce Ingleby  2022-10-25  Add LT2_TAILS
+!        Vivien Pourret 20230817, add FL_MINSPEED, LSPROBG and RFIND_CLSTR for
+!        MODE-S
+!        A. Bucanek    23/06/2023 Air Density fix key for radar obsop, 
+!            store OMG radar refl, inflation radar dry obs error, assimilate
+!            refl when rain in model or in obs only.
 
 !     NAME      TYPE                  MEANING
 !     ----      ----                  -------
@@ -95,12 +100,29 @@ SAVE
 !     RFIND_AIREP - Average distance (degrees) between AIREP obs - by flight
 !     RMIND_AIRCRAFT - Minimum distance (degrees) between AIRCRAFT obs - box thinning
 !     RFIND_AIRCRAFT - Average distance (degrees) between AIRCRAFT obs - box thinning
+!     RMIND_SURF  - Onethin distance (degrees) between surface obs
 !     RMIND_SCATT - Minimum distance (degrees) between SCAT obs
 !     RFIND_SCATT - Average distance (degrees) between SCAT obs
 !     RMIND_GPSRO - Minimum distance (degrees) between GPSRO obs
 !     RFIND_GPSRO - Average distance (degrees) between GPSRO obs
 !     RMIND_RADAR - Minimum distance (degrees) between RADAR obs
 !     RFIND_RADAR - Average distance (degrees) between RADAR obs
+!     RDUPD_SURF  - Maximum distance (degrees) in older redrp duplicate check
+!     (cmt. abuc) the name ZRADARXSIG resembles local variable
+!     ZRADARXSIG - sigma in 1D Bayesian inversion of radar reflectivity 
+!     RRADAR_DIST - set the value of distance where we want to find a profile
+!     LRADAR_RAINTHR - remove model profiles that have no significant rain (DBZ)
+!                      in obs or model
+!     RRADAR_RAINTHR  - threshold (in DBZ) for LRAINTHR
+!     LRADAR_NMBDO    - T to Not Moisten By Dry Observation the model (flgdyn==0)
+!     LRADAR_STORE_REAL_FG - T to store real values of FG in odb [no rewriting 
+!                           of FG refl in inv_refl1dstat.F90] (default F)
+!     LRADAR_SIGMA3CHECK - T profiles which are too far from obs removed from averaging (default F)
+!     LRADAR_PROFCHECK   - T check profiles /= RMDI before averaging (default F)
+!     LRADAR_DENSITYFIX  - T to fix density in reflsim_2dop.F90 (default F)    
+!     LRADAR_CDOF        - Check Dry Obs Flip of sign [only works when LRADAR_STORE_REAL_FG=.T.] (default F)
+!     LRADAR_MAXHEIGHT   - Use limitation of heigh for reflectivity assimilation (default F)
+!     RRADAR_MAXHEIGHT   - max height in meters when LRADAR_MAXHEIGHT=.T. (default = 100000 to not assimilate all vertical)
 !     RDUPD_SURF  - Maximum distance (degrees) in surface duplicate check
 !     RDUPD_BTEM  - Maximum distance (degrees) in BTEM duplicate check
 !     RDUPT_BTEM  - Maximum time diff (minutes) in BTEM duplicate check
@@ -138,6 +160,7 @@ SAVE
 !     NSCAT5_RQC  - /1,2/ Quikscat RainQC based on /raincontamination,dist2cone/
 !     LDFS - if T, perturbation of all observations (active + passive) in order to perturbate also radar reflecivity data for AROME analysis
 !     FL_MAXSPEED - Maximum speed expected for aircrafts in km/hour
+!     FL_MINSPEED - Minimum speed expected for aircrafts in km/hour
 !                   (used to remove unrealistic AIREP reports)
 !     SELAIREPPRE - Pressure levels used for aircraft thinning
 !     RAIREPTHIN  - Vertical thinning distance in pressure [Pa] used for aircraft thinning (default 1500.)
@@ -156,8 +179,11 @@ SAVE
 !     RGPSROTHIN - Vertical thinning distance [m] used for GPSRO thinning
 !     BC_QCSAPHIR - fixed bias correction coefficient for SAPHIR/Megha-Tropiques MW sounder quality control
 
-!     XYSHIFT_THIBOX - In thinning, coeff. for calculating a 2nd box shift from the 1st box size
-!      optimal when RMIND=RFIND and XYSHIFT_THIBOX=0.5 (0: no shift)
+!     XYSHIFT_THIBOX((/xshift,yshift/),jbox,jobtype) - In thinning, coeff. for calculating a shift from the 1st box size
+!      optimal when RMIND=RFIND and:
+!      - 2 boxes case: XYSHIFT_THIBOX=((/0.5,0.5/),jbox=2);
+!      - 3 boxes case: XYSHIFT_THIBOX=((/0.36,0.36/),jbox=2),  XYSHIFT_THIBOX=((/0.67,0.67/),jbox=3)
+!      Where XYSHIFT_THIBOX(1:2,3,:)==0 then 2 boxes (only) thinning scheme
 
 LOGICAL :: LSCDPR
 LOGICAL :: LSCRE4D
@@ -180,6 +206,7 @@ LOGICAL :: LSSCAT_OUTERSWATH_REJ
 LOGICAL :: LFSCAT_OUTERSWATH_REJ
 LOGICAL :: LWSCAT_OUTERSWATH_REJ
 LOGICAL :: LDFS
+LOGICAL :: LSPROBG
 
 REAL(KIND=JPRB) :: REDNMC
 REAL(KIND=JPRB) :: RMIND_TOV
@@ -195,7 +222,9 @@ REAL(KIND=JPRB) :: RMIND_SATAM
 REAL(KIND=JPRB) :: RFIND_SATAM
 REAL(KIND=JPRB) :: RMIND_AIRCRAFT
 REAL(KIND=JPRB) :: RFIND_AIRCRAFT
+REAL(KIND=JPRB) :: RMIND_SURF
 REAL(KIND=JPRB) :: RFIND_AIREP
+REAL(KIND=JPRB) :: RFIND_CLSTR
 REAL(KIND=JPRB) :: RMIND_SCATT
 REAL(KIND=JPRB) :: RFIND_SCATT
 REAL(KIND=JPRB) :: RMIND_GPSRO
@@ -203,6 +232,17 @@ REAL(KIND=JPRB) :: RFIND_GPSRO
 REAL(KIND=JPRB) :: RMIND_RADAR
 REAL(KIND=JPRB) :: RFIND_RADAR
 REAL(KIND=JPRB) :: ZRADARXSIG
+REAL(KIND=JPRB) :: RRADAR_DIST
+LOGICAL :: LRADAR_RAINTHR
+REAL(KIND=JPRB) ::  RRADAR_RAINTHR
+LOGICAL :: LRADAR_NMBDO
+LOGICAL :: LRADAR_STORE_REAL_FG
+LOGICAL :: LRADAR_SIGMA3CHECK
+LOGICAL :: LRADAR_PROFCHECK
+LOGICAL :: LRADAR_DENSITYFIX
+LOGICAL :: LRADAR_CDOF
+LOGICAL :: LRADAR_MAXHEIGHT
+REAL(KIND=JPRB) :: RRADAR_MAXHEIGHT
 REAL(KIND=JPRB) :: RDUPD_SURF
 REAL(KIND=JPRB) :: RDUPD_BTEM
 REAL(KIND=JPRB) :: RDUPT_BTEM
@@ -211,6 +251,7 @@ REAL(KIND=JPRB) :: RDUPT_DROP
 REAL(KIND=JPRB) :: RFACV_TEMP
 REAL(KIND=JPRB) :: RFACV_BDROP
 REAL(KIND=JPRB) :: FL_MAXSPEED
+REAL(KIND=JPRB) :: FL_MINSPEED
 REAL(KIND=JPRB), ALLOCATABLE :: SELAIREPPRE(:)
 REAL(KIND=JPRB) :: RAIREPTHIN
 REAL(KIND=JPRB) :: RAIREPPCENTTHIN
@@ -219,7 +260,7 @@ REAL(KIND=JPRB) :: RGPSROTHIN
 REAL(KIND=JPRB) :: BC_QCSAPHIR(1:6)
 REAL(KIND=JPRB) :: BC_QCMTVZAGY(1:29)
 REAL(KIND=JPRB) :: BC_QCAMSR2(1:14)
-REAL(KIND=JPRB) :: XYSHIFT_THIBOX(JPMXOTP)
+REAL(KIND=JPRB) :: XYSHIFT_THIBOX(2,3,JPMXOTP)
 REAL(KIND=JPRD) :: ASCAT_XYGRID ,OSCAT_XGRID &
  & ,HSCAT_XGRID ,SSCAT_XGRID ,FSCAT_XGRID
 

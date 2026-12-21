@@ -9,7 +9,7 @@
 ! (C) Copyright 1989- Meteo-France.
 ! 
 
-SUBROUTINE LAISMOO(KPROMA,KPROMB,KSTART,KPROF,KFLEV,&
+SUBROUTINE LAISMOO(KSLB1,KPROMA,KST,KEND,KFLEV,&
  & KFLDN,KFLDX,PDLAT,PDLO,KL0,PDVER,&
  & PXSL,PXF)  
 
@@ -28,12 +28,12 @@ SUBROUTINE LAISMOO(KPROMA,KPROMB,KSTART,KPROF,KFLEV,&
 !        --------------------
 
 !        INPUT:
-!          KPROMA  - horizontal dimension for grid-point quantities.
-!          KPROMB  - horizontal dimension for interpolation point
+!          KSLB1  - horizontal dimension for grid-point quantities.
+!          KPROMA  - horizontal dimension for interpolation point
 !                    quantities.
-!          KSTART  - first element of arrays where
+!          KST  - first element of arrays where
 !                    computations are performed.
-!          KPROF   - depth of work.
+!          KEND   - depth of work.
 !          KFLEV   - vertical dimension.
 !          KFLDN   - number of the first field.
 !          KFLDX   - number of the last field.
@@ -72,30 +72,30 @@ SUBROUTINE LAISMOO(KPROMA,KPROMB,KSTART,KPROF,KFLEV,&
 !       K. Yessad (Sep 2008): update comments + cleanings.
 !     ------------------------------------------------------------------
 
-USE PARKIND1  ,ONLY : JPIM     ,JPRB     ,JPIA
+USE PARKIND1  ,ONLY : JPIM     ,JPRB     ,JPIB
 USE YOMHOOK   ,ONLY : LHOOK,   DR_HOOK, JPHOOK
 
 !     ------------------------------------------------------------------
 
 IMPLICIT NONE
 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KSLB1 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KPROMA 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KPROMB 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFLEV 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFLDN 
 INTEGER(KIND=JPIM),INTENT(IN)    :: KFLDX 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KSTART 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KPROF 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PDLAT(KPROMB,KFLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PDLO(KPROMB,KFLEV,0:3) 
-INTEGER(KIND=JPIM),INTENT(IN)    :: KL0(KPROMB,KFLEV,0:3) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PDVER(KPROMB,KFLEV) 
-REAL(KIND=JPRB)   ,INTENT(IN)    :: PXSL(KPROMA*(KFLDX-KFLDN+1)) 
-REAL(KIND=JPRB)   ,INTENT(OUT)   :: PXF(KPROMB,KFLEV) 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KST 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KEND 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDLAT(KPROMA,KFLEV) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDLO(KPROMA,KFLEV,0:3) 
+INTEGER(KIND=JPIM),INTENT(IN)    :: KL0(KPROMA,KFLEV,0:3) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PDVER(KPROMA,KFLEV) 
+REAL(KIND=JPRB)   ,INTENT(IN)    :: PXSL(KSLB1*(KFLDX-KFLDN+1)) 
+REAL(KIND=JPRB)   ,INTENT(OUT)   :: PXF(KPROMA,KFLEV) 
 
 !     ------------------------------------------------------------------
 
-INTEGER(KIND=JPIA) :: IV1L0, IV1L1, IV1L2, IV1L3,&
+INTEGER(KIND=JPIB) :: IV1L0, IV1L1, IV1L2, IV1L3,&
  & IV2L0, IV2L1, IV2L2, IV2L3  
 INTEGER(KIND=JPIM) :: JLEV, JROF
 
@@ -104,23 +104,9 @@ REAL(KIND=JPRB) :: ZPOI(0:3,0:3,2)
 REAL(KIND=JPRB) :: ZDVER, ZIS, ZISLO, ZISLO1, ZISLO2, ZISLO3, &
  & ZSI, ZSILO, ZSILO1, ZSILO2, ZSILO3  
 
-REAL(KIND=JPRB) :: PD
-REAL(KIND=JPRB) :: FSLO1
-REAL(KIND=JPRB) :: FSLO2
-REAL(KIND=JPRB) :: FSLO3
-REAL(KIND=JPRB) :: FSLO4
+#include "laismoo.func.h"
 
-REAL(KIND=JPRB),PARAMETER :: Z10_R=1.0_JPRB/10._JPRB
 REAL(KIND=JPHOOK) :: ZHOOK_HANDLE
-
-!     ------------------------------------------------------------------
-
-FSLO1(PD)=(4._JPRB-3._JPRB*PD)*Z10_R
-FSLO2(PD)=(3._JPRB-PD)*Z10_R
-FSLO3(PD)=(2.0_JPRB+PD)*Z10_R
-FSLO4(PD)=(1.0_JPRB+3._JPRB*PD)*Z10_R
-
-!     ------------------------------------------------------------------
 
 IF (LHOOK) CALL DR_HOOK('LAISMOO',0,ZHOOK_HANDLE)
 
@@ -129,17 +115,17 @@ IF (LHOOK) CALL DR_HOOK('LAISMOO',0,ZHOOK_HANDLE)
 !*       1.    INTERPOLATIONS.
 !              ---------------
 
-IV1L0=  KPROMA
-IV1L1=1+KPROMA
-IV1L2=2+KPROMA
-IV1L3=3+KPROMA
-IV2L0=IV1L0+KPROMA
-IV2L1=IV1L1+KPROMA
-IV2L2=IV1L2+KPROMA
-IV2L3=IV1L3+KPROMA
+IV1L0=  KSLB1
+IV1L1=1+KSLB1
+IV1L2=2+KSLB1
+IV1L3=3+KSLB1
+IV2L0=IV1L0+KSLB1
+IV2L1=IV1L1+KSLB1
+IV2L2=IV1L2+KSLB1
+IV2L3=IV1L3+KSLB1
 
 DO JLEV=1,KFLEV
-  DO JROF=KSTART,KPROF
+  DO JROF=KST,KEND
 
     ZPOI(1,1,1)=PXSL(KL0(JROF,JLEV,1)+IV1L1)
     ZPOI(2,1,1)=PXSL(KL0(JROF,JLEV,1)+IV1L2)

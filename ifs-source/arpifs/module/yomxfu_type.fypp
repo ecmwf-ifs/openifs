@@ -1,0 +1,391 @@
+! (C) Copyright 1989- ECMWF.
+! This software is licensed under the terms of the Apache Licence Version 2.0
+! which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+! 
+! In applying this licence, ECMWF does not waive the privileges and immunities
+! granted to it by virtue of its status as an intergovernmental organisation
+! nor does it submit to any jurisdiction
+! 
+! (C) Copyright 1989- Meteo-France.
+! 
+
+MODULE YOMXFU_TYPE
+
+USE PARKIND1  ,ONLY : JPIM, JPRB
+USE YOMHOOK   ,ONLY : LHOOK, JPHOOK, DR_HOOK
+
+USE TYPE_FLUXES, ONLY : FLUXES_DESCRIPTOR
+USE PTRXFU, ONLY : TXFUPTR
+USE FIELD_MODULE, ONLY: FIELD_2RB, FIELD_3RB
+USE FIELD_FACTORY_MODULE, ONLY: FIELD_NEW, FIELD_DELETE
+
+IMPLICIT NONE
+
+PRIVATE
+
+SAVE
+
+#:include "ptrxfu_list.hypp"
+
+!     ------------------------------------------------------------
+
+!*    Contains variables to control activation of instantaneous fluxes.
+
+INTEGER(KIND=JPIM), PARAMETER, PUBLIC :: JPFUXT=250  ! maximum number of timesteps where XFU can be activated
+
+TYPE, PUBLIC :: TXFU_KEYS
+
+LOGICAL :: LXFU=.FALSE.                      ! controls switch on/off all XFU
+LOGICAL :: LXTRD=.FALSE.                     ! activates gravity wave drag momentum XFU if .T.
+LOGICAL :: LXTRC=.FALSE.                     ! activates contribution of convection to U, V, q and (cp T) XFU if .T.
+LOGICAL :: LXTRT=.FALSE.                     ! activates contribution of turbulence to U, V, q and (cp T) XFU if .T.
+LOGICAL :: LXPLC=.FALSE.                     ! activates convective precipitation XFU if .T.
+LOGICAL :: LXPLCG=.FALSE.                    ! activates convective graupels CFU if .T.
+LOGICAL :: LXPLCH=.FALSE.                    ! activates convective hail CFU if .T.
+LOGICAL :: LXPLS=.FALSE.                     ! activates stratiform precipitation XFU if .T.
+LOGICAL :: LXPLSG=.FALSE.                    ! activates stratiform graupels CFU if .T.
+LOGICAL :: LXPLSH=.FALSE.                    ! activates stratiform hail CFU if .T.
+LOGICAL :: LXR=.FALSE.                       ! activates radiation XFU if .T.
+LOGICAL :: LXNEBTT=.FALSE.                   ! activates total cloudiness XFU if .T.
+LOGICAL :: LXNEBPA=.FALSE.                   ! activates partial cloudiness XFU if .T.
+LOGICAL :: LXCLS=.FALSE.                     ! activates U, V, T, q and relative humidity at 2 or 10 m (time t-dt) if .T.
+LOGICAL :: LXMWINDCLS=.FALSE.                ! activates mean of U and V at 10 m if .T., also NU/NV if LXNUVCLS
+LOGICAL :: LXNUVCLS=.FALSE.                  ! activates neutral U and V at 10 m (time t-dt) if .T.
+LOGICAL :: LXTTCLS=.FALSE.                   ! activates extreme temperatures at 2 m if .T.
+LOGICAL :: LXHHCLS=.FALSE.                   ! activates extreme relative moistures at 2 m if .T
+LOGICAL :: LXTPWCLS=.FALSE.                  ! activates T'w at 2 m if .T
+LOGICAL :: LXSOIL=.FALSE.                    ! activates soil XFU if .T.
+LOGICAL :: LTXTRD=.FALSE.                    ! activates gravity wave drag momentum XFU at all levels if .T.
+LOGICAL :: LTXTRC=.FALSE.                    ! activates contribution of convection to U, V, q and (cp T) XFU if .T.
+LOGICAL :: LTXTRT=.FALSE.                    ! activates contribution of turbulence to U, V, q and (cp T) XFU if .T.
+LOGICAL :: LTXR=.FALSE.                      ! activates radiation XFU at all levels if .T.
+LOGICAL :: LTXNEB=.FALSE.                    ! activates cloudiness XFU at all levels if .T.
+LOGICAL :: LTXQICE=.FALSE.                   ! total ice water content at all levels
+LOGICAL :: LTXQLI=.FALSE.                    ! total liquid water content at all levels
+LOGICAL :: LXICV=.FALSE.                     ! activates indices of convection
+                                             ! (CAPE and moisture convergence) XFU at all levels if .T.
+LOGICAL :: LXCTOP=.FALSE.                    ! activates pressure of top deep convection
+LOGICAL :: LXCLP=.FALSE.                     ! activates height (in meters) of PBL XFU at all levels if .T.
+LOGICAL :: LXCLPMF=.FALSE.                   ! activates height (in meters) of CBL XFU if .T.
+LOGICAL :: LXVMAXTH=.FALSE.                  ! activates maximal BL thermal velocity (in ms-1) if .T.
+LOGICAL :: LXVEIN=.FALSE.                    ! activates ventilation index
+LOGICAL :: LXTGST=.FALSE.                    ! activates gusts as U and V components XFU at all levels if .T.
+LOGICAL :: LXXGST=.FALSE.                    ! activates extreme gusts as U and V components XFU at all levels if .T.
+LOGICAL :: LXXGST2=.FALSE.                   ! activates extreme gusts2 as U and V components XFU at all levels if .T.
+LOGICAL :: LXQCLS=.FALSE.                    ! activates specific moisture at 2 meters
+LOGICAL :: LXTHW=.FALSE.                     ! activates "theta'_w" surface flux
+LOGICAL :: LXXDIAGH=.FALSE.                  ! activates extreme value of hail diagnostic
+LOGICAL :: LXMRT=.FALSE.                     ! activates mean radiant temperature
+LOGICAL :: LXVISI=.FALSE.                    ! activates visibilities diagnostic
+LOGICAL :: LXVISI2=.FALSE.                   ! activates visibilities diagnostic
+LOGICAL :: LXPRECIPS1=.FALSE.                ! activates precipitations types nr 1 diagnostic
+LOGICAL :: LXPRECIPS2=.FALSE.                ! activates precipitations types nr 2 diagnostic
+LOGICAL :: LXSNOWDEPTH=.FALSE.               ! activates snow depth diagnostic
+
+END TYPE TXFU_KEYS
+
+TYPE, EXTENDS(TXFU_KEYS), PUBLIC :: TXFU
+
+TYPE(FLUXES_DESCRIPTOR), ALLOCATABLE :: TYPE_XFU(:) ! contains the fluxes descriptor for the XFU
+
+REAL(KIND=JPRB), POINTER :: RMWINDCALC_B(:,:)  => NULL ()  ! needed for mean wind calculation
+REAL(KIND=JPRB), POINTER :: RMWINDCALC(:)  => NULL () 
+CLASS (FIELD_2RB), POINTER :: F_RMWINDCALC => NULL ()
+
+REAL(KIND=JPRB), POINTER :: RMNWINDCALC_B(:,:)  => NULL ()  ! needed for mean neutral wind calculation
+REAL(KIND=JPRB), POINTER :: RMNWINDCALC(:)  => NULL () 
+CLASS (FIELD_2RB), POINTER :: F_RMNWINDCALC => NULL ()
+
+
+INTEGER(KIND=JPIM) :: MEANPERIOD             ! period (in seconds) for the mean calculation
+INTEGER(KIND=JPIM) :: NMEANSTEPS             ! number of timesteps involved in mean calculation
+INTEGER(KIND=JPIM) :: NXGSTPERIOD            ! period for maximum gusts
+INTEGER(KIND=JPIM) :: NXGSTPERIOD2           ! period for second maximum gusts
+INTEGER(KIND=JPIM) :: NVISIPERIOD            ! period for visibilities
+INTEGER(KIND=JPIM) :: NVISIPERIOD2           ! period for second visibilities
+INTEGER(KIND=JPIM) :: NXGSTTS                ! number of timesteps involved in max gust calculation
+INTEGER(KIND=JPIM) :: NTYPXFU                ! number of fluxes types in buffer
+INTEGER(KIND=JPIM) :: NXFUTS(0:JPFUXT)       ! array containing flux accumulation write-up steps
+INTEGER(KIND=JPIM) :: NFRXFU                 ! frequency of write up of flux diagnostics
+INTEGER(KIND=JPIM) :: NRAZTS(0:JPFUXT)       ! array containing instantaneous flux reset steps
+INTEGER(KIND=JPIM) :: NFRRAZ                 ! frequency of reset of flux diagnostics
+INTEGER(KIND=JPIM) :: N1RAZ                  ! over-riding switch for instantaneous flux reset (0 = false)
+INTEGER(KIND=JPIM) :: NFDXFU                 ! total number of fields in buffer
+
+LOGICAL :: LRESET                            ! reset extreme temperatures to zero
+LOGICAL :: LRESET_GST                        ! reset Gust calculation
+LOGICAL :: LRESET_GST2                       ! reset Gust2 calculation
+LOGICAL :: LRESET_PRECIP                     ! reset Precips type calcultation
+LOGICAL :: LRESET_PRECIP2                    ! reset Precips type calcultation
+LOGICAL :: LRESET_VISI                       ! reset visibilities calculations
+LOGICAL :: LRESET_VISI2                      ! reset visibilities calculations
+
+LOGICAL :: LREAXFU                           ! read first input on historic file if .T.
+
+TYPE(TXFUPTR) :: YXFUPT
+
+REAL (KIND=JPRB), POINTER :: XFUBUF_B(:,:,:)  => NULL () ! Buffer for instantaneous diagnostics
+
+#:for var in xfu_list 
+! ${var[COMM]}$
+REAL (KIND=JPRB), POINTER :: ${var[NAME]}$ (${','.join ([':'] * var[DIMS])}$) => NULL ()
+CLASS (FIELD_${var[DIMS]+1}$RB), POINTER :: F_${var[NAME]}$ => NULL ()
+TYPE (FLUXES_DESCRIPTOR) :: Y${var[NAME]}$
+
+#:endfor
+
+CONTAINS
+  PROCEDURE :: INIT => TXFU_TYPE_INIT
+  PROCEDURE :: UPDATE_VIEW => TXFU_TYPE_UPDATE_VIEW
+  PROCEDURE :: FINAL => TXFU_TYPE_FINAL
+  PROCEDURE :: RESET => TXFU_TYPE_RESET
+END TYPE TXFU
+
+!     ------------------------------------------------------------
+
+CONTAINS
+
+SUBROUTINE TXFU_TYPE_INIT (SELF)
+
+CLASS (TXFU), INTENT (INOUT) :: SELF
+
+INTEGER (KIND=JPIM) :: ILEV, IOFF
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_INIT', 0, ZHOOK_HANDLE)
+
+IF (ASSOCIATED (SELF%RMWINDCALC_B)) THEN
+  CALL FIELD_NEW (SELF%F_RMWINDCALC, DATA=SELF%RMWINDCALC_B, PERSISTENT=.TRUE.)
+ENDIF
+
+IF (ASSOCIATED (SELF%RMNWINDCALC_B)) THEN
+  CALL FIELD_NEW (SELF%F_RMNWINDCALC, DATA=SELF%RMNWINDCALC_B, PERSISTENT=.TRUE.)
+ENDIF
+
+#:for var in xfu_list 
+IOFF = SELF%YXFUPT%MX${var[NAME]}$
+IF (IOFF > 0) THEN
+#:if var[DIMS] == 1
+  CALL FIELD_NEW (SELF%F_${var[NAME]}$, DATA=SELF%XFUBUF_B (:, IOFF, :), PERSISTENT=.TRUE.)
+#:else
+  ILEV = SELF%Y${var[NAME]}$%ILEV
+  CALL FIELD_NEW (SELF%F_${var[NAME]}$, DATA=SELF%XFUBUF_B (:, IOFF:IOFF+ILEV-1, :), PERSISTENT=.TRUE.)
+#:endif
+ENDIF
+
+#:endfor
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_INIT', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE TXFU_TYPE_INIT
+
+SUBROUTINE TXFU_TYPE_UPDATE_VIEW (SELF, BLOCK_INDEX)
+
+CLASS (TXFU), INTENT (INOUT) :: SELF
+INTEGER (KIND=JPIM), INTENT (IN) :: BLOCK_INDEX
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_UPDATE_VIEW', 0, ZHOOK_HANDLE)
+
+IF (ASSOCIATED (SELF%F_RMWINDCALC)) THEN
+  SELF%RMWINDCALC => SELF%F_RMWINDCALC%GET_VIEW (BLOCK_INDEX)
+ENDIF
+
+IF (ASSOCIATED (SELF%F_RMNWINDCALC)) THEN
+  SELF%RMNWINDCALC => SELF%F_RMNWINDCALC%GET_VIEW (BLOCK_INDEX)
+ENDIF
+
+#:for var in xfu_list 
+IF (ASSOCIATED (SELF%F_${var[NAME]}$)) THEN
+  SELF%${var[NAME]}$ => SELF%F_${var[NAME]}$%GET_VIEW (BLOCK_INDEX)
+ENDIF
+
+#:endfor
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_UPDATE_VIEW', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE TXFU_TYPE_UPDATE_VIEW
+
+SUBROUTINE TXFU_TYPE_FINAL (SELF)
+
+CLASS (TXFU), INTENT (INOUT) :: SELF
+
+REAL (KIND=JPHOOK) :: ZHOOK_HANDLE
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_FINAL', 0, ZHOOK_HANDLE)
+
+IF (ASSOCIATED (SELF%F_RMWINDCALC)) THEN
+  CALL FIELD_DELETE (SELF%F_RMWINDCALC)
+  SELF%F_RMWINDCALC => NULL () 
+  SELF%RMWINDCALC => NULL ()
+ENDIF
+
+IF (ASSOCIATED (SELF%F_RMNWINDCALC)) THEN
+  CALL FIELD_DELETE (SELF%F_RMNWINDCALC)
+  SELF%F_RMNWINDCALC => NULL () 
+  SELF%RMNWINDCALC => NULL ()
+ENDIF
+
+#:for var in xfu_list 
+IF (ASSOCIATED (SELF%F_${var[NAME]}$)) THEN
+  CALL FIELD_DELETE (SELF%F_${var[NAME]}$)
+  SELF%F_${var[NAME]}$ => NULL () 
+  SELF%${var[NAME]}$ => NULL ()
+ENDIF
+
+#:endfor
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_FINAL', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE TXFU_TYPE_FINAL
+
+SUBROUTINE TXFU_TYPE_RESET (SELF, LDCONFX, LDFSTEP, YDRIP, YDPHY, YDMCC)
+
+USE PARKIND1           , ONLY : JPIM, JPRB
+USE YOMHOOK            , ONLY : LHOOK, JPHOOK, DR_HOOK
+USE YOMCT1             , ONLY : N1HIS
+USE YOMCT0             , ONLY : NFRHIS  ,NHISTS  ,NHISTSMIN
+USE YOMCT3             , ONLY : NSTEP
+USE YOMRIP             , ONLY : TRIP
+USE YOMPHY             , ONLY : TPHY
+USE YOMMCC             , ONLY : TMCC
+
+CLASS(TXFU)         ,INTENT(INOUT) :: SELF
+LOGICAL             ,INTENT(IN)    :: LDCONFX
+LOGICAL             ,INTENT(IN)    :: LDFSTEP
+TYPE(TRIP)          ,INTENT(IN)    :: YDRIP
+TYPE(TPHY)          ,INTENT(IN)    :: YDPHY
+TYPE(TMCC)          ,INTENT(IN)    :: YDMCC
+
+! - IRAZTS : CONTROLS INSTANTANEOUS FLUX RESET
+INTEGER(KIND=JPIM) :: IRAZTS(NSTEP/SELF%NFRRAZ:NSTEP/SELF%NFRRAZ)
+! - IHISTS : ARRAY CONTAINING TRAJECTORY TIME STEPS
+INTEGER(KIND=JPIM), ALLOCATABLE :: IHISTS(:)
+INTEGER(KIND=JPIM) :: JJ, IFRGST, IFRGST2, IPERIOD,IFRVISI,IFRVISI2,IFRPRECIP,IFRPRECIP2
+LOGICAL :: LLMEAN, LLMLPP
+
+REAL(KIND=JPHOOK)    :: ZHOOK_HANDLE
+
+!     ------------------------------------------------------------------
+
+#include "monio_t.intfb.h"
+
+!     ------------------------------------------------------------------
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_RESET', 0, ZHOOK_HANDLE)
+
+
+
+!*    XFU CONTROL UPDATE
+
+IF (.NOT.LDCONFX) THEN
+
+  ! INSTANTANEOUS FLUX RESET
+  CALL MONIO_T(NSTEP, YDRIP, IRAZTS(NSTEP:), SELF%N1RAZ, SELF%NFRRAZ, SELF%NRAZTS)
+  SELF%LRESET=LDFSTEP.OR.(IRAZTS(NSTEP/SELF%NFRRAZ) == 1.AND.MOD(NSTEP,SELF%NFRRAZ) == 0)
+
+  IF (SELF%LXMWINDCLS) THEN !WE WANT TO COMPUTE MEAN CLS WIND
+    IPERIOD=MAX(0,NINT(REAL(SELF%MEANPERIOD,JPRB)/YDRIP%TSTEP)-1)
+    ! HISTORY EVENTS FOR ATMOSPHERE
+    ALLOCATE(IHISTS(NSTEP/NFRHIS:(NSTEP+1+IPERIOD)/NFRHIS))
+    CALL MONIO_T(NSTEP/NFRHIS, YDRIP, IHISTS(NSTEP/NFRHIS:), N1HIS, NFRHIS, NHISTS, KN___TSMIN=NHISTSMIN&
+    & )
+    !IF WE SAVE HISTORY FILE THIS TIME STEP, WE REINIT MEAN CALCUL
+    LLMLPP =IHISTS(NSTEP/NFRHIS) == 1.AND.MOD(NSTEP,NFRHIS) == 0
+    IF(YDRIP%NSTART/=0.AND..NOT.YDMCC%LMULTIYR)THEN
+      LLMLPP = LLMLPP.AND.NSTEP/=YDRIP%NSTART
+    ENDIF
+    IF(LLMLPP) THEN
+      SELF%NMEANSTEPS=0
+    ENDIF
+    !IF WE WILL SAVE HISTORY FILE IN THE NEXT MEANPERIOD SECONDS
+    LLMEAN=.FALSE.
+    DO JJ=0,IPERIOD
+      IF(NSTEP+JJ+1<=YDRIP%NSTOP) THEN
+        IF(IHISTS((NSTEP+JJ+1)/NFRHIS)==1.AND.MOD(NSTEP+JJ+1,NFRHIS) == 0) THEN
+          LLMEAN=.TRUE.
+        ENDIF
+      ENDIF
+    ENDDO
+    IF (LLMEAN) THEN
+      SELF%NMEANSTEPS=SELF%NMEANSTEPS+1
+    ENDIF
+    !IF WE RESET FLUXES WE WILL TRUNC THE MEAN PERIOD, SO NMEANSTEPS=1
+    IF (SELF%NMEANSTEPS/=0 .AND. SELF%LRESET) THEN
+      SELF%NMEANSTEPS=1
+    ENDIF
+  ENDIF
+
+  !IF WE WANT TO COMPUTE MAX GUST OVER A DEFINED PERIOD (NXGSTPERIOD)
+  IF((SELF%LXXGST.OR.SELF%LXXDIAGH) .AND. SELF%NXGSTPERIOD>0) THEN
+    !IF WE SAVE HISTORY OR FULLPOS FILE THIS TIME STEP, WE REINIT MAX CALCULATION
+    IFRGST=NINT(REAL(SELF%NXGSTPERIOD,JPRB)/YDRIP%TSTEP)
+    SELF%LRESET_GST=.FALSE.
+    IF(MOD(NSTEP,IFRGST)==0) SELF%LRESET_GST=.TRUE.
+  ENDIF
+
+  IF(SELF%LXXGST2.AND.SELF%NXGSTPERIOD2>0) THEN
+    !IF WE SAVE HISTORY OR FULLPOS FILE THIS TIME STEP, WE REINIT MAX CALCULATION
+    IFRGST2=NINT(REAL(SELF%NXGSTPERIOD2,JPRB)/YDRIP%TSTEP)
+    SELF%LRESET_GST2=.FALSE.
+    IF(MOD(NSTEP,IFRGST2)==0) SELF%LRESET_GST2=.TRUE.
+  ENDIF
+
+  IF(SELF%LXVISI .AND. SELF%NVISIPERIOD>0) THEN
+    !IF WE SAVE HISTORY OR FULLPOS FILE THIS TIME STEP, WE REINIT 
+    !CALCULATION
+    IFRVISI=NINT(REAL(SELF%NVISIPERIOD,JPRB)/YDRIP%TSTEP)
+    !WRITE(20,*),'IFRVISI=',IFRVISI,NVISIPERIOD,TSTEP,JSTEP
+    SELF%LRESET_VISI=.FALSE.
+    IF(MOD(NSTEP,IFRVISI)==0) SELF%LRESET_VISI=.TRUE.
+
+  ENDIF
+  IF(SELF%LXVISI2 .AND.SELF%NVISIPERIOD2>0) THEN
+    !IF WE SAVE HISTORY OR FULLPOS FILE THIS TIME STEP, WE REINIT MAX
+    !CALCULATION
+    IFRVISI2=NINT(REAL(SELF%NVISIPERIOD2,JPRB)/YDRIP%TSTEP)
+    !WRITE(20,*),'IFRVISI2=',IFRVISI2,NVISIPERIOD2,TSTEP,JSTEP
+    SELF%LRESET_VISI2=.FALSE.
+    IF(MOD(NSTEP,IFRVISI2)==0) SELF%LRESET_VISI2=.TRUE.
+  ENDIF
+
+  !IF WE WANT TO COMPUTE PRECIPS TYPE OVER A DEFINED PERIOD (NDPRECPERIOD)
+  IF (YDPHY%LDPRECIPS.AND.YDPHY%NDPRECPERIOD>0) THEN
+     !IF WE SAVE HISTORY OR FULLPOS FILE THIS TIME STEP, WE REINIT 
+     ! PRECIPS TYPE
+     IFRPRECIP=NINT(REAL(YDPHY%NDPRECPERIOD,JPRB)/YDRIP%TSTEP)
+     SELF%LRESET_PRECIP=.FALSE.
+    IF(MOD(NSTEP,IFRPRECIP)==0) SELF%LRESET_PRECIP=.TRUE.
+  ENDIF
+
+  !IF WE WANT TO COMPUTE PRECIPS TYPE OVER A DEFINED PERIOD (NDPRECPERIOD2)
+  IF (YDPHY%LDPRECIPS2.AND.YDPHY%NDPRECPERIOD2>0) THEN
+     !IF WE SAVE HISTORY OR FULLPOS FILE THIS TIME STEP, WE REINIT 
+     ! PRECIPS TYPE
+     IFRPRECIP2=NINT(REAL(YDPHY%NDPRECPERIOD2,JPRB)/YDRIP%TSTEP)
+     SELF%LRESET_PRECIP2=.FALSE.
+    IF(MOD(NSTEP,IFRPRECIP2)==0) SELF%LRESET_PRECIP2=.TRUE.
+  ENDIF
+
+
+ELSE
+
+  SELF%LRESET=.TRUE.
+  SELF%LRESET_GST=.TRUE.
+  SELF%LRESET_GST2=.TRUE.
+  SELF%LRESET_VISI=.TRUE.
+  SELF%LRESET_VISI2=.TRUE.
+  SELF%LRESET_PRECIP=.TRUE.
+  SELF%LRESET_PRECIP2=.TRUE.
+
+ENDIF
+
+
+
+IF (LHOOK) CALL DR_HOOK('TXFU_TYPE_RESET', 1, ZHOOK_HANDLE)
+
+END SUBROUTINE TXFU_TYPE_RESET
+
+END MODULE YOMXFU_TYPE
