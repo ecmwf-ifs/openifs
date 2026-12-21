@@ -1,0 +1,6 @@
+Commit: 3fc19c7657bc48a79096d4dc78587063dfb2ae8f (3fc19c7 (upgrade-cycle/CY50R1))
+Commands used to generate these snapshots:
+  git show 3fc19c7:scripts/ci/host_ci/config/ci_test_host.yml > scripts/ci/tests/fixtures/heads/cy50r1-3fc19c7/scripts/ci/host_ci/config/ci_test_host.yml
+  git show 3fc19c7:scripts/ci/docker_ci/config/ci_test_docker.yml > scripts/ci/tests/fixtures/heads/cy50r1-3fc19c7/scripts/ci/docker_ci/config/ci_test_docker.yml
+  git show 3fc19c7:scripts/ci/docker_ci/config/ci_test_docker_49r1.yml > scripts/ci/tests/fixtures/heads/cy50r1-3fc19c7/scripts/ci/docker_ci/config/ci_test_docker_49r1.yml
+  git show 3fc19c7:scripts/ci/docker_ci/config/ci_test_docker_50r1.yml > scripts/ci/tests/fixtures/heads/cy50r1-3fc19c7/scripts/ci/docker_ci/config/ci_test_docker_50r1.yml

@@ -1,0 +1,62 @@
+#
+# (C) Copyright 2011- ECMWF.
+#
+# This software is licensed under the terms of the Apache Licence Version 2.0
+# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# In applying this licence, ECMWF does not waive the privileges and immunities
+# granted to it by virtue of its status as an intergovernmental organisation
+# nor does it submit to any jurisdiction.
+#
+
+# Shared CI defaults for both host (ci-oifs-host.py) and Docker
+# (ci-oifs-docker.py) bit-comparison drivers.
+#
+# Layered merge order (lowest to highest precedence):
+#   1. scripts/ci/config/defaults.yml            (this file)
+#   2. scripts/ci/<driver>_ci/config/defaults.yml
+#   3. scripts/ci/config/cycles/<cycle>.yml      (plus its optional host:/docker: block)
+#   4. Optional -c/--config local override
+#   5. Programmatic workflow overrides
+
+# OpenIFS repository.
+openifs_repo_url: "https://github.com/ecmwf-ifs/openifs.git"
+
+# Branch or local checkout to test against control_branch.
+# test_branch accepts:
+#   - empty            -> auto-resolves to the OpenIFS tree containing the CI driver
+#   - a directory path -> used as a local source (~ and env vars expanded)
+#   - anything else    -> treated as a remote branch name to clone
+# Local sources are copied into the build directory, ignoring transient
+# artefacts (.git, build/, .cache, .bootstrap, __pycache__, openifs-env).
+test_branch: ""
+
+# Whether to clone the control branch from the remote (True), or use an
+# existing pre-populated source tree at
+#   <build_work_dir>/build_dir_control/<openifs_version>/
+# (False). Leave True for a known reference unless you know what you are
+# doing. The test side has no equivalent flag — it is auto-detected from
+# the test_branch value above.
+clone_openifs_control: True
+
+# Force removal of an existing per-branch clone directory without prompting.
+force_reclone: True
+
+# Reuse the control SAVED_NORMS tarball from a previous run if it already
+# exists. The cached filename is keyed on openifs_version + compiler/image
+# version so different (version, compiler) combinations cache independently:
+#   <control_saved_norms_dir>/control_saved_norms_<openifs_version>_gcc<ver>.tgz
+# When True and the matching tarball exists, the entire control phase
+# (stage/clone, build, test) is skipped — handy when iterating on the test
+# branch against a stable control. Delete the tarball (or set this to False)
+# to force a fresh control run.
+reuse_control_if_present: True
+
+# Remove the control build directory (and control container/image on Docker)
+# after exporting SAVED_NORMS to reclaim disk space before the test build
+# (default False locally; GitHub CI overrides to True).
+cleanup_control_build: False
+
+# Optional override for the control branch only. Leave empty ("") to inherit
+# openifs_test_extra_flags unchanged.
+control_openifs_test_extra_flags: ""
